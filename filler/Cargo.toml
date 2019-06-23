@@ -1,0 +1,8 @@
+[package]
+name = "filler"
+version = "0.1.0"
+authors = ["Robert Forsman <git@thoth.purplefrog.com>"]
+
+[dependencies]
+"image" = "0.21.2"
+"embroidery_stitcher" = { path = "/home/thoth/art/2019/radial-embroidery/embroidery_stitcher"}
