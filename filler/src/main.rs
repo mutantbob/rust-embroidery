@@ -294,12 +294,12 @@ fn stitch_horiz_run(es: &mut EmbroideryStitcher, start_x:f32, end_x: f32, anchor
     let mut x1;
     if (stride<0.) {
         cmp = |x, before| x < before;
-        x1 = quantize_down(start_x, anchor_x, stride, 0.0, 0.1);
+        x1 = quantize_up(start_x, anchor_x, stride, 0.0, 0.1);
     } else {
         cmp = |x, before| x > before;
         x1 = quantize_up(start_x, anchor_x, stride, 0.0, 0.1);
     }
-    if cmp(start_x, x1) && stitch_first {
+    if cmp(x1, start_x) && stitch_first {
         if jump {
             es.jump( (start_x,y) );
             jump=false;
@@ -307,7 +307,7 @@ fn stitch_horiz_run(es: &mut EmbroideryStitcher, start_x:f32, end_x: f32, anchor
             es.stitch((start_x, y));
         }
     }
-    while cmp(end_x , x1) {
+    while cmp(end_x, x1) {
         if jump {
             es.jump( (x1, y) );
             jump=false;
@@ -328,39 +328,14 @@ fn tatami_rect(es:&mut EmbroideryStitcher, x1:f32, x2:f32, y1:f32, y2:f32, run:f
     let mut first:bool = true;
 
     while (y< y2) {
-        if true {
-            stitch_horiz_run(es, x1, x2, x1, y, run, square_sides, square_sides, first);
-            first=false;
-        } else {
-            let mut x = x1;
-            while (x < x2) {
-                if first {
-                    es.jump((x, y));
-                    first = false;
-                } else {
-                    es.stitch((x, y));
-                }
-                x += run;
-            }
-            if square_sides {
-                es.stitch((x2, y));
-            }
-        }
+        stitch_horiz_run(es, x1, x2, x1, y, run,
+                         square_sides, square_sides, first);
+        first=false;
 
         y += pitch;
 
-        let mut x = x2;
-        while (x>x1+run*0.1) {
-            es.stitch( (x,y) );
-            if x==x2 {
-                x = last_tatami_before( x1, run, x, 0.5);
-            } else {
-                x -= run;
-            }
-        }
-        if square_sides {
-            es.stitch((x1, y));
-        }
+        stitch_horiz_run(es, x2, x1, x1+0.5*run, y, -run,
+                         square_sides, square_sides, false);
 
         y += pitch;
     }
