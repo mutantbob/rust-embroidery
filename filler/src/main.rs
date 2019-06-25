@@ -88,6 +88,62 @@ fn tatami_split_rect(es:&mut EmbroideryStitcher, x1:f32, x2:f32, x3:f32, y1:f32,
     let mut y=y1;
     let mut first:bool = true;
 
+    let x2a = last_tatami_before(x1, run, x2+0.5*run, 0.50);
+    println!("x2a = {}", x2a);
+    // going down
+    while (y< y2) {
+        stitch_horiz_run(es, x1, x2a, x1, y, run, true, square_sides, first);
+        first = false;
+
+        y += pitch;
+
+        stitch_horiz_run(es, x2a, x1, x1+0.5*run, y, -run, square_sides, square_sides, false);
+
+        y += pitch;
+    }
+
+    // bottom string
+    {
+        stitch_horiz_run(es, x1, x3, x1, y, run, square_sides, square_sides, false);
+        y -= pitch;
+    }
+
+    // going up
+    let fudge = 0.01;
+    let mut x2b = x2a-fudge;
+    if !square_sides {
+        x2b -= 0.5*run;
+    }
+    let gap_fn :Box<Fn(f32)->f32>;
+    if (square_sides) {
+        gap_fn = Box::new(|y:f32| ->f32 {
+            let t = (y - y1) / (y2 - y1);
+
+            return pitch * (t*2.-1.);
+        });
+    } else {
+        gap_fn = Box::new(|y:f32| ->f32 { pitch * (y - y1) / (y2 - y1)});
+    }
+    while (y>y1) {
+        let gap = gap_fn(y);
+        stitch_horiz_run(es, x3, x2a- fudge + gap, x1+0.5*run+gap, y, -run, true, square_sides, false );
+
+        y -= pitch;
+
+        let gap = gap_fn(y);
+        //let mut x = last_tatami_before(x1, run, x2, 0.);
+        stitch_horiz_run(es, x2b+gap, x3, x1+gap, y, run, square_sides, square_sides, false);
+
+        y -= pitch;
+    }
+
+}
+
+fn tatami_split_rect2(es:&mut EmbroideryStitcher, x1:f32, x2:f32, x3:f32, y1:f32, y2:f32, run:f32, pitch:f32, square_sides:bool)
+{
+    let mut y=y1;
+    let mut first:bool = true;
+
     let x2a = last_tatami_before(x1, run, x2, 0.5);
     // going down
     while (y< y2) {
@@ -132,7 +188,6 @@ fn tatami_split_rect(es:&mut EmbroideryStitcher, x1:f32, x2:f32, x3:f32, y1:f32,
         y -= pitch;
     }
 
-    first = true;
     // going up
     while (y>y1) {
         let mut x = x3;
