@@ -8,7 +8,7 @@ use image::ImageDecoder;
 use embroidery_stitcher::{EmbroideryStitcher,ThreadColor};
 
 fn main() {
-    mission3()
+    mission4()
 }
 
 fn mission2()
@@ -81,6 +81,29 @@ fn mission3()
         }
     }
 
+}
+
+fn mission4()
+{
+    let mut es:EmbroideryStitcher = EmbroideryStitcher::new(vec![
+        ThreadColor::new(1, 255, 0,0, "red"),
+    ThreadColor::new(1, 0, 255, 0, "green"),
+    ], String::from("/tmp/rects.csv"));
+
+    es.set_svg("/tmp/rects.svg");
+
+    let pitch = 0.3;
+
+    let y1 = -40.;
+    let y2 = -10.;
+
+    tatami_split_rect(& mut es, -49., -35., -20., y1, y2, 4., pitch, false);
+
+    tatami_split_rect(&mut es, -10., 5., 20., y1, y2, 4., pitch, true);
+
+    es.next_color();
+    es.jump( (-50.,-50.));
+    es.jump( (50.,50.) );
 }
 
 fn tatami_split_rect(es:&mut EmbroideryStitcher, x1:f32, x2:f32, x3:f32, y1:f32, y2:f32, run:f32, pitch:f32, square_sides:bool)
