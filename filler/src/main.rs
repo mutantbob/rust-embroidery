@@ -3,7 +3,6 @@ extern crate embroidery_stitcher;
 
 use image::png::*;
 use std::fs::File;
-use std::io::Read;
 use image::ImageDecoder;
 use embroidery_stitcher::{EmbroideryStitcher,ThreadColor};
 
@@ -128,7 +127,7 @@ fn stitch_point_list(es: &mut EmbroideryStitcher, point_list: &mut Vec<(f32,f32)
 {
     let mut first : bool = true;
     for p in (&point_list).iter() {
-        if (first) {
+        if first {
             es.jump(*p);
             first=false;
         } else {
@@ -145,7 +144,7 @@ fn tatami_split_rect(stitch_points:&mut Vec< (f32,f32) >, x1:f32, x2:f32, x3:f32
 
     let x2a = last_tatami_before(x1, run, x2+0.5*run, 0.50);
     // going down
-    while (y< y2) {
+    while y< y2 {
         stitch_horiz_run(stitch_points, x1, x2a, x1, y, run, true, square_sides);
 
         y += pitch;
@@ -168,7 +167,7 @@ fn tatami_split_rect(stitch_points:&mut Vec< (f32,f32) >, x1:f32, x2:f32, x3:f32
         x2b -= 0.5*run;
     }
     let gap_fn :Box<Fn(f32)->f32>;
-    if (square_sides) {
+    if square_sides {
         gap_fn = Box::new(|y:f32| ->f32 {
             let t = (y - y1) / (y2 - y1);
 
@@ -177,7 +176,7 @@ fn tatami_split_rect(stitch_points:&mut Vec< (f32,f32) >, x1:f32, x2:f32, x3:f32
     } else {
         gap_fn = Box::new(|y:f32| ->f32 { pitch * (y - y1) / (y2 - y1)});
     }
-    while (y>y1) {
+    while y>y1 {
         let gap = gap_fn(y);
         stitch_horiz_run(stitch_points, x3, x2a- fudge + gap, x1+0.5*run+gap, y, -run, true, square_sides);
 
@@ -198,9 +197,9 @@ fn tatami_split_rect2(stitch_points:&mut Vec< (f32,f32) >, x1:f32, x2:f32, x3:f3
 
     let x2a = last_tatami_before(x1, run, x2, 0.5);
     // going down
-    while (y< y2) {
+    while y< y2 {
         let mut x = x1;
-        while (x < x2) {
+        while x < x2 {
             stitch_points.push( (x,y) );
             x += run;
         }
@@ -211,7 +210,7 @@ fn tatami_split_rect2(stitch_points:&mut Vec< (f32,f32) >, x1:f32, x2:f32, x3:f3
         y += pitch;
 
         let mut x = x2a;
-        while (x>x1) {
+        while x>x1 {
             stitch_points.push( (x,y) );
             x -= run;
         }
@@ -225,7 +224,7 @@ fn tatami_split_rect2(stitch_points:&mut Vec< (f32,f32) >, x1:f32, x2:f32, x3:f3
     // bottom string
     {
         let mut x = x1;
-        while (x<x3) {
+        while x<x3 {
             stitch_points.push( (x,y) );
             x += run;
         }
@@ -236,11 +235,11 @@ fn tatami_split_rect2(stitch_points:&mut Vec< (f32,f32) >, x1:f32, x2:f32, x3:f3
     }
 
     // going up
-    while (y>y1) {
+    while y>y1 {
         let mut x = x3;
-        while (x > x2a-0.01) {
+        while x > x2a-0.01 {
             stitch_points.push( (x,y) );
-            if (x==x3) {
+            if x==x3 {
                 x = pitch + last_tatami_before(x1, run, x3-pitch, 0.5);
             } else {
                 x -= run;
@@ -258,7 +257,7 @@ fn tatami_split_rect2(stitch_points:&mut Vec< (f32,f32) >, x1:f32, x2:f32, x3:f3
             x += run;
         }
 
-        while (x<x3) {
+        while x<x3 {
             stitch_points.push( (x,y) );
             x += run;
         }
@@ -282,17 +281,17 @@ fn tatami_jiggy_rect(stitch_points:&mut Vec< (f32,f32) >, x1:f32, x3:f32, y1:f32
     let x2a = last_tatami_before(x1, run, x1*0.4+x3*0.6, 0.5);
     let x2b = last_tatami_before(x1, run, x1*0.6+x3*0.4, 0.5);
     // going down
-    while (y< y2) {
+    while y< y2 {
         let mut x = x1;
 
-        let mut x2;
-        if (jiggy(row)) {
+        let x2;
+        if jiggy(row) {
             x2 = x2a;
         } else {
             x2 = x2b;
         }
 
-        while (x < x2) {
+        while x < x2 {
             stitch_points.push( (x,y) );
             x += run;
         }
@@ -301,7 +300,7 @@ fn tatami_jiggy_rect(stitch_points:&mut Vec< (f32,f32) >, x1:f32, x3:f32, y1:f32
         row += 1;
 
         let mut x = x2;
-        while (x>x1) {
+        while x>x1 {
             stitch_points.push( (x,y) );
             x -= run;
         }
@@ -313,7 +312,7 @@ fn tatami_jiggy_rect(stitch_points:&mut Vec< (f32,f32) >, x1:f32, x3:f32, y1:f32
     // bottom string
     {
         let mut x = x1;
-        while (x<x3) {
+        while x<x3 {
             stitch_points.push( (x,y) );
             x += run;
         }
@@ -322,18 +321,18 @@ fn tatami_jiggy_rect(stitch_points:&mut Vec< (f32,f32) >, x1:f32, x3:f32, y1:f32
     }
 
     // going up
-    while (row >=0) {
+    while row >=0 {
         let x2;
-        if (jiggy(row)) {
+        if jiggy(row) {
             x2 = x2a;
         } else {
             x2 = x2b;
         }
 
         let mut x = x3;
-        while (x > x2-0.01) {
+        while x > x2-0.01 {
             stitch_points.push( (x,y) );
-            if (x==x3) {
+            if x==x3 {
                 x = last_tatami_before(x1, run, x3, 0.5);
             } else {
                 x -= run;
@@ -344,7 +343,7 @@ fn tatami_jiggy_rect(stitch_points:&mut Vec< (f32,f32) >, x1:f32, x3:f32, y1:f32
         row -= 1;
 
         let mut x = last_tatami_before(x1, run, x2, 0.);
-        while (x<x3) {
+        while x<x3 {
             stitch_points.push( (x,y) );
             x += run;
         }
@@ -377,7 +376,7 @@ fn stitch_horiz_run(stitch_points: &mut Vec< (f32,f32)>, start_x:f32, end_x: f32
 {
     let cmp :fn(f32,f32)->bool;
     let mut x1;
-    if (stride<0.) {
+    if stride<0. {
         cmp = |x, before| x < before;
         x1 = quantize_up(start_x, anchor_x, stride, 0.0, 0.1);
     } else {
@@ -399,12 +398,10 @@ fn stitch_horiz_run(stitch_points: &mut Vec< (f32,f32)>, start_x:f32, end_x: f32
 fn tatami_rect(stitch_points: &mut Vec< (f32,f32)>, x1:f32, x2:f32, y1:f32, y2:f32, run:f32, pitch:f32, square_sides:bool)
 {
     let mut y=y1;
-    let mut first:bool = true;
 
-    while (y< y2) {
+    while y< y2 {
         stitch_horiz_run(stitch_points, x1, x2, x1, y, run,
                          square_sides, square_sides);
-        first=false;
 
         y += pitch;
 
