@@ -7,7 +7,7 @@ use image::ImageDecoder;
 use embroidery_stitcher::{EmbroideryStitcher,ThreadColor};
 
 fn main() {
-    mission2("/tmp/rects.csv", "/tmp/rects.svg")
+    mission_rect_holes("/tmp/rects.csv", "/tmp/rects.svg");
 }
 
 fn mission2(csv_fname: &str, svg_fname: &str)
@@ -121,6 +121,85 @@ fn mission4(csv_fname: &str, svg_fname: &str)
     es.next_color();
     es.jump( (-50.,-50.));
     es.jump( (50.,50.) );
+}
+
+fn mission_rect_holes(csv_fname: &str, svg_fname: &str)
+{
+    let mut es: EmbroideryStitcher = EmbroideryStitcher::new(vec![
+        ThreadColor::new(1, 255, 0, 0, "red"),
+        ThreadColor::new(1, 0, 255, 0, "green"),
+    ], String::from(csv_fname));
+
+    es.set_svg(svg_fname);
+    es.stroke_width=0.1;
+
+    let mut stitch_points = Vec::<(f32, f32)>::new();
+
+    let pitch = 0.3;
+
+    let y1 = -20.;
+    let run = 4.;
+    let x1 = -49.;
+    let x2 = -20.;
+
+    if (true) {
+        tatami_rect_fancy(&mut stitch_points, x1, x2, y1, y1 + pitch * 18.5, run, pitch, true, false, x1);
+
+        tatami_rect_fancy(&mut stitch_points, -27., x2, y1 + 39. * pitch, y1 + pitch * 19.5, run, -pitch, true, true, x1);
+    }
+    let x1b = x1 + 0.5 * run;
+    stitch_horiz_run(&mut stitch_points, x2, x1, x1b, y1 + pitch * 19., -run, true, true);
+
+    tatami_rect_fancy(&mut stitch_points, x1, -35., y1 + 20. * pitch, y1 + 28.5 * pitch, run, pitch, true, false, x1);
+
+    let x3 = quantize_up(-40., x1, run, 0.5, 0.);
+    stitch_horiz_run(&mut stitch_points, -35., x3, x1b, y1 + 29.*pitch, -run, true, true);
+
+    if (false) {
+        stitch_points.push((-37., y1 + 44. * pitch));
+        stitch_points.push((-22., y1 + 46. * pitch));
+
+        tatami_rect_fancy(&mut stitch_points, -25., -20., y1 + 79. * pitch, y1 + 49.5 * pitch, run, -pitch, true, true, x1);
+
+        let x3 = quantize_down(-33., x1, run, 0.5, 0.);
+        stitch_horiz_run(&mut stitch_points, x2, x3, x1b, y1 + 49. * pitch, -run, true, true);
+        tatami_rect_fancy(&mut stitch_points, -40., -33., y1 + 59. * pitch, y1 + 49.5 * pitch, run, -pitch, true, true, x1);
+        stitch_horiz_run(&mut stitch_points, x3, -40., x1b, y1 + 49. * pitch, -run, true, true);
+
+        tatami_rect_fancy(&mut stitch_points, -40., x2, y1 + 48. * pitch, y1 + 39.5 * pitch, run, -pitch, true, false, x1);
+    } else {
+        detour1(&mut stitch_points, x1, x2, x1b, y1, run, pitch);
+
+    }
+    tatami_rect_fancy(&mut stitch_points, -40., -35., y1 + 40.*pitch, y1+29.5*pitch, run, -pitch, true, true, x1b);
+    stitch_horiz_run(&mut stitch_points, x3, x1, x1b, y1+29.*pitch, -run, true, true);
+
+    tatami_rect_fancy(&mut stitch_points, x1, -46., y1 + 30.*pitch, y1+59.5*pitch, run, pitch, true, false, x1);
+    tatami_rect_fancy(&mut stitch_points, x1, -33., y1+60.*pitch, y1+79.5*pitch, run, pitch, true, false, x1);
+    tatami_rect_fancy(&mut stitch_points, x1, x2, y1+80.*pitch, y1+99.5*pitch, run, pitch, true, false, x1);
+
+    stitch_point_list(&mut es, &mut stitch_points);
+
+    es.next_color();
+    es.jump( (-50.,-50.));
+    es.jump( (50.,50.) );
+}
+
+fn detour1(mut stitch_points: &mut Vec< (f32,f32) >, x1: f32, x2: f32, x1b: f32, y1: f32, run: f32, pitch: f32)
+{
+    stitch_points.push((-37., y1 + 44. * pitch));
+    stitch_points.push((-36., y1 + 48. * pitch));
+
+    tatami_rect_fancy(&mut stitch_points, -40., -33., y1 + 59. * pitch, y1 + 49.5 * pitch, run, -pitch, true, false, x1b);
+
+    let x3 = quantize_up(-25., x1, run, 0.5, 0.);
+    stitch_horiz_run(&mut stitch_points, -40., x3, x1b, y1 + 49. * pitch, run, true, true);
+
+    tatami_rect_fancy(&mut stitch_points, -25., -20., y1 + 79. * pitch, y1 + 49.5 * pitch, run, -pitch, true, false, x1b);
+
+    stitch_horiz_run(&mut stitch_points, x3, x2, x1b, y1 + 49. * pitch, run, true, true);
+
+    tatami_rect_fancy(&mut stitch_points, -40., x2, y1 + 48. * pitch, y1 + 39.5 * pitch, run, -pitch, true, true, x1b);
 }
 
 fn stitch_point_list(es: &mut EmbroideryStitcher, point_list: &mut Vec<(f32,f32)>)
@@ -409,6 +488,25 @@ fn tatami_rect(stitch_points: &mut Vec< (f32,f32)>, x1:f32, x2:f32, y1:f32, y2:f
                          square_sides, square_sides);
 
         y += pitch;
+    }
+}
+
+fn tatami_rect_fancy(stitch_points: &mut Vec< (f32,f32)>, x1:f32, x2:f32, y1:f32, y2:f32, run:f32, pitch:f32, square_sides:bool, zag_zig: bool, anchor_x0: f32)
+{
+    let mut y=y1;
+    let mut row = 0;
+
+    while if pitch>0. {y<y2} else {y>y2} {
+        let anchor_x = anchor_x0 + if (row%2!=0)!=zag_zig { 0.5*run } else {0.};
+        if (row%2 ==0) != zag_zig {
+            stitch_horiz_run(stitch_points, x1, x2, anchor_x, y, run,
+                             square_sides, square_sides);
+        } else {
+            stitch_horiz_run(stitch_points, x2, x1, anchor_x, y, -run,
+                             square_sides, square_sides);
+        }
+        row += 1;
+        y = y1 + row as f32*pitch;
     }
 }
 
