@@ -137,46 +137,16 @@ fn mission_rect_holes(csv_fname: &str, svg_fname: &str)
 
     let pitch = 0.3;
 
-    let y1 = -20.;
     let run = 4.;
+
     let x1 = -49.;
-    let x2 = -20.;
+    let y1 = -20.;
 
-    if (true) {
-        tatami_rect_fancy(&mut stitch_points, x1, x2, y1, y1 + pitch * 18.5, run, pitch, true, false, x1);
+    let plan;
+    //plan = StitchFillPlan::new(y1, pitch, StitchFillPattern::new (vec![ vec![0.,1.], vec![2.,3.]], 4.), x1);
+    plan = StitchFillPlan::new(y1, pitch, StitchFillPattern::new (vec![ vec![0.], vec![1.4], vec![2.8]], 4.2), x1);
 
-        tatami_rect_fancy(&mut stitch_points, -27., x2, y1 + 39. * pitch, y1 + pitch * 19.5, run, -pitch, true, true, x1);
-    }
-    let x1b = x1 + 0.5 * run;
-    stitch_horiz_run(&mut stitch_points, x2, x1, x1b, y1 + pitch * 19., -run, true, true);
-
-    tatami_rect_fancy(&mut stitch_points, x1, -35., y1 + 20. * pitch, y1 + 28.5 * pitch, run, pitch, true, false, x1);
-
-    let x3 = quantize_up(-40., x1, run, 0.5, 0.);
-    stitch_horiz_run(&mut stitch_points, -35., x3, x1b, y1 + 29.*pitch, -run, true, true);
-
-    if (false) {
-        stitch_points.push((-37., y1 + 44. * pitch));
-        stitch_points.push((-22., y1 + 46. * pitch));
-
-        tatami_rect_fancy(&mut stitch_points, -25., -20., y1 + 79. * pitch, y1 + 49.5 * pitch, run, -pitch, true, true, x1);
-
-        let x3 = quantize_down(-33., x1, run, 0.5, 0.);
-        stitch_horiz_run(&mut stitch_points, x2, x3, x1b, y1 + 49. * pitch, -run, true, true);
-        tatami_rect_fancy(&mut stitch_points, -40., -33., y1 + 59. * pitch, y1 + 49.5 * pitch, run, -pitch, true, true, x1);
-        stitch_horiz_run(&mut stitch_points, x3, -40., x1b, y1 + 49. * pitch, -run, true, true);
-
-        tatami_rect_fancy(&mut stitch_points, -40., x2, y1 + 48. * pitch, y1 + 39.5 * pitch, run, -pitch, true, false, x1);
-    } else {
-        detour1(&mut stitch_points, x1, x2, x1b, y1, run, pitch);
-
-    }
-    tatami_rect_fancy(&mut stitch_points, -40., -35., y1 + 40.*pitch, y1+29.5*pitch, run, -pitch, true, true, x1b);
-    stitch_horiz_run(&mut stitch_points, x3, x1, x1b, y1+29.*pitch, -run, true, true);
-
-    tatami_rect_fancy(&mut stitch_points, x1, -46., y1 + 30.*pitch, y1+59.5*pitch, run, pitch, true, false, x1);
-    tatami_rect_fancy(&mut stitch_points, x1, -33., y1+60.*pitch, y1+79.5*pitch, run, pitch, true, false, x1);
-    tatami_rect_fancy(&mut stitch_points, x1, x2, y1+80.*pitch, y1+99.5*pitch, run, pitch, true, false, x1);
+    three_hole_rect(&mut stitch_points, &plan);
 
     stitch_point_list(&mut es, &mut stitch_points);
 
@@ -185,21 +155,55 @@ fn mission_rect_holes(csv_fname: &str, svg_fname: &str)
     es.jump( (50.,50.) );
 }
 
-fn detour1(mut stitch_points: &mut Vec< (f32,f32) >, x1: f32, x2: f32, x1b: f32, y1: f32, run: f32, pitch: f32)
+fn three_hole_rect(mut stitch_points: &mut Vec<(f32,f32)>, plan: &StitchFillPlan) {
+    let y1 = -20.;
+    let x1 = -49.;
+    let x2 = -20.;
+    if true {
+        tatami_rect_fancy(&mut stitch_points, x1, x2, 0, 18, &plan, true);
+        stitch_points.push( (x2-2., plan.y_for_row(25) ) );
+        tatami_rect_fancy(&mut stitch_points, x2, -27., 39, 20, &plan, true);
+    }
+    stitch_horiz_run2(&mut stitch_points, x2, x1, 19, plan, true, true);
+    tatami_rect_fancy(&mut stitch_points, x1, -35., 20, 28, &plan, true);
+    let mut row29 = Vec::new();
+    stitch_horiz_run2(&mut row29, -35., x1, 29, &plan, true, true);
+    let mut split29 = crack_stitch_points(&row29, &vec![-40.]);
+    stitch_points.append(& mut split29.remove(0));
+
+    detour1(&mut stitch_points, x1, x2, y1, &plan);
+    //return;
+    tatami_rect_fancy(&mut stitch_points, -40., -35., 40, 30, &plan, true);
+    stitch_points.append(&mut split29.remove(0));
+    //stitch_horiz_run(&mut stitch_points, x3, x1, x1b, y1 + 29. * pitch, -run, true, true);
+    tatami_rect_fancy(&mut stitch_points, x1, -46., 30, 59, &plan, true);
+    tatami_rect_fancy(&mut stitch_points, x1, -33., 60, 79, &plan, true);
+    tatami_rect_fancy(&mut stitch_points, x1, x2, 80, 99, &plan, true);
+}
+
+fn detour1(mut stitch_points: &mut Vec< (f32,f32) >, x1: f32, x2: f32, y1: f32, plan: &StitchFillPlan)
 {
-    stitch_points.push((-37., y1 + 44. * pitch));
-    stitch_points.push((-36., y1 + 48. * pitch));
+    stitch_points.push( (-37., plan.y_for_row(44)) );
+    stitch_points.push( (-36., plan.y_for_row(48)) );
 
-    tatami_rect_fancy(&mut stitch_points, -40., -33., y1 + 59. * pitch, y1 + 49.5 * pitch, run, -pitch, true, false, x1b);
+    tatami_rect_fancy(&mut stitch_points, -40., -33., 59, 50, plan, true);
 
-    let x3 = quantize_up(-25., x1, run, 0.5, 0.);
-    stitch_horiz_run(&mut stitch_points, -40., x3, x1b, y1 + 49. * pitch, run, true, true);
+    let mut row49 = Vec::new();
+    stitch_horiz_run2(&mut row49, -40., x2, 49, &plan, true, true);
+    let x3 ;//= quantize_up(-25., x1, plan.pattern_cycle_size(), 0.5, 0.);
+    x3 = plan.x_for_pos(49, plan.next_col_after_x(49, -25.));
+    let mut split49 = crack_stitch_points(&row49, &vec![-25.]);
+    stitch_points.append(&mut split49.remove(0));
+    //stitch_horiz_run(&mut stitch_points, -40., x3, x1b, plan.y_for_row(49), plan.pattern_cycle_size(), true, true);
 
-    tatami_rect_fancy(&mut stitch_points, -25., -20., y1 + 79. * pitch, y1 + 49.5 * pitch, run, -pitch, true, false, x1b);
+    tatami_rect_fancy(&mut stitch_points, -25., -20., 79, 50, plan, true);
 
-    stitch_horiz_run(&mut stitch_points, x3, x2, x1b, y1 + 49. * pitch, run, true, true);
+    //return;
 
-    tatami_rect_fancy(&mut stitch_points, -40., x2, y1 + 48. * pitch, y1 + 39.5 * pitch, run, -pitch, true, true, x1b);
+    stitch_points.append(&mut split49.remove(0));
+    //stitch_horiz_run(&mut stitch_points, x3, x2, x1b, plan.y_for_row(49), plan.pattern_cycle_size(), true, true);
+
+    tatami_rect_fancy(&mut stitch_points, -40., x2, 48, 40, plan, true);
 }
 
 fn stitch_point_list(es: &mut EmbroideryStitcher, point_list: &mut Vec<(f32,f32)>)
@@ -474,6 +478,42 @@ fn stitch_horiz_run(stitch_points: &mut Vec< (f32,f32)>, start_x:f32, end_x: f32
     }
 }
 
+fn stitch_horiz_run2(stitch_points: &mut Vec< (f32,f32)>, start_x:f32, end_x: f32, row:i32, plan: &StitchFillPlan, stitch_first: bool, stitch_last: bool)
+{
+    let y = plan.y_for_row(row);
+    if end_x > start_x {
+        let mut col = plan.next_col_after_x(row, start_x);
+        let mut x = plan.x_for_pos(row, col);
+        if  stitch_first && start_x < x {
+            stitch_points.push( (start_x,y) )
+        }
+        while x<end_x {
+            stitch_points.push( (x,y) );
+
+            col += 1;
+            x = plan.x_for_pos(row,col);
+        }
+        if x==end_x || stitch_last && x>end_x {
+            stitch_points.push( (end_x,y) );
+        }
+    } else {
+        let mut col = plan.prev_col_before_x(row, start_x);
+        let mut x = plan.x_for_pos(row, col);
+        if  stitch_first && start_x > x {
+            stitch_points.push( (start_x,y) )
+        }
+        while x>end_x {
+            stitch_points.push( (x,y) );
+
+            col -= 1;
+            x = plan.x_for_pos(row,col);
+        }
+        if x==end_x || stitch_last && end_x>x {
+            stitch_points.push( (end_x,y) );
+        }
+    }
+}
+
 fn tatami_rect(stitch_points: &mut Vec< (f32,f32)>, x1:f32, x2:f32, y1:f32, y2:f32, run:f32, pitch:f32, square_sides:bool)
 {
     let mut y=y1;
@@ -491,23 +531,56 @@ fn tatami_rect(stitch_points: &mut Vec< (f32,f32)>, x1:f32, x2:f32, y1:f32, y2:f
     }
 }
 
-fn tatami_rect_fancy(stitch_points: &mut Vec< (f32,f32)>, x1:f32, x2:f32, y1:f32, y2:f32, run:f32, pitch:f32, square_sides:bool, zag_zig: bool, anchor_x0: f32)
+fn tatami_rect_fancy(stitch_points: &mut Vec< (f32,f32)>, x1:f32, x2:f32, start_row:i32, end_row:i32, plan:&StitchFillPlan, square_sides:bool)
 {
-    let mut y=y1;
-    let mut row = 0;
+    let mut row = start_row;
+    let increasing_rows = start_row < end_row;
 
-    while if pitch>0. {y<y2} else {y>y2} {
-        let anchor_x = anchor_x0 + if (row%2!=0)!=zag_zig { 0.5*run } else {0.};
-        if (row%2 ==0) != zag_zig {
-            stitch_horiz_run(stitch_points, x1, x2, anchor_x, y, run,
-                             square_sides, square_sides);
+    while if increasing_rows {row<=end_row} else {row>=end_row} {
+        let y = plan.y_for_row(row);
+        if (row%2==0) == increasing_rows {
+            stitch_horiz_run2(stitch_points, x1, x2, row, &plan,
+                              square_sides, square_sides);
         } else {
-            stitch_horiz_run(stitch_points, x2, x1, anchor_x, y, -run,
-                             square_sides, square_sides);
+            stitch_horiz_run2(stitch_points, x2, x1, row, &plan,
+                              square_sides, square_sides);
         }
-        row += 1;
-        y = y1 + row as f32*pitch;
+
+        if increasing_rows { row += 1; } else { row -=1; }
     }
+}
+
+fn crack_stitch_points(stitch_points: &Vec<(f32,f32)>, cracks:&Vec<f32>) -> Vec<Vec<(f32,f32)>>
+{
+    let increasing_x = stitch_points[0].0 < stitch_points[1].0;
+
+    let mut rval = Vec::new();
+
+    let mut mark=0;
+    let mut i=0;
+    while i<cracks.len() {
+        let mut cursor = mark;
+        let crack = cracks[i];
+        while cursor < stitch_points.len() {
+            let fracture = if increasing_x { stitch_points[cursor].0 >= crack } else {stitch_points[cursor].0 <= crack};
+            if fracture {
+                println!("break at {} for {}", cursor, crack);
+                cursor += 1;
+                break;
+            }
+            cursor += 1;
+        }
+
+        let mut piece: Vec<(f32, f32)> = stitch_points[mark..cursor].to_vec();
+        rval.push(piece);
+        mark = if cursor>0 { cursor -1 } else {0};
+        i+=1;
+    }
+
+    let mut piece:Vec<(f32,f32)> = stitch_points[mark..].to_vec();
+    rval.push(piece);
+
+    return rval;
 }
 
 fn last_tatami_before(left_x: f32, stitch_length: f32, right_x: f32, phase :f32) -> f32 {
@@ -533,4 +606,204 @@ fn mission1() {
             }
         }
     }
+}
+
+fn i_div_mod(num: i32, denom:i32) -> (i32, i32)
+{
+    let mut remainder = num%denom;
+    let mut whole = num/denom;
+
+    if remainder<0 {
+        remainder += denom;
+        whole -=1;
+    }
+
+    return (whole, remainder);
+}
+
+struct StitchFillPattern
+{
+    rows : Vec<Vec<f32>>,
+    length: f32,
+}
+
+impl StitchFillPattern
+{
+    fn new(rows: Vec<Vec<f32>>, length:f32) ->StitchFillPattern
+    {
+        return StitchFillPattern {
+            rows:rows,
+            length:length,
+        };
+    }
+
+    fn pattern_for_row(&self, row:i32) -> &Vec<f32>
+    {
+        let n_rows = self.rows.len() as i32;
+        let r2:usize = (row%n_rows) as usize;
+        return & self.rows[r2];
+    }
+
+    fn x_for_pos(&self, row:i32, col:i32) -> f32
+    {
+        let pattern = self.pattern_for_row(row);
+        let p_len:i32 = pattern.len() as i32;
+        let (u,j) = i_div_mod(col, p_len);
+        return (u as f32)*self.length + pattern[j as usize];
+    }
+
+    fn next_col_after_x(&self, row: i32, x:f32) -> i32
+    {
+        let pattern = self.pattern_for_row(row);
+
+        let cycles = (x/self.length).floor();
+        let remainder = x - cycles*self.length;
+
+        for i in 0..pattern.len() {
+            println!("next_col_after({},{})  check {} <= pattern[{}]:{}", row, x, remainder, i, pattern[i]);
+            if remainder <=pattern[i] {
+                println!("return {}*{} + {}", cycles, pattern.len(), i);
+                return (cycles as i32) * pattern.len()as i32 + i as i32 ;
+            }
+        }
+        println!("return (1+{})*{} ", cycles, pattern.len());
+        return ( 1+ cycles as i32) * pattern.len()as i32 ;
+    }
+
+    fn prev_col_before_x(&self, row:i32, x:f32) -> i32
+    {
+        let pattern = self.pattern_for_row(row);
+
+        let cycles = (x/self.length).floor();
+        let remainder = x - cycles*self.length;
+
+        for i in 0..pattern.len() {
+            println!("prev_col_before_x({},{})  check {} < pattern[{}]", row, x, remainder, i);
+            if remainder <pattern[i] {
+                return (cycles as i32) * pattern.len()as i32 + i as i32 -1;
+            }
+        }
+        println!("return {}*{} + {} -1", cycles, pattern.len(), pattern.len());
+        return cycles as i32 * pattern.len()as i32 + pattern.len() as i32 -1;
+    }
+
+    fn tatami(length: f32) -> StitchFillPattern
+    {
+        return StitchFillPattern::new(vec![ vec![0.], vec![0.5*length]], length);
+    }
+}
+
+struct StitchFillPlan
+{
+    y0: f32,
+    pitch: f32,
+    pattern: StitchFillPattern,
+    pattern_anchor_x: f32,
+}
+
+impl StitchFillPlan
+{
+    fn new(y0:f32, pitch:f32, pattern: StitchFillPattern, pattern_anchor_x:f32) -> StitchFillPlan
+    {
+        return StitchFillPlan {
+            y0:y0,
+            pitch:pitch,
+            pattern:pattern,
+            pattern_anchor_x: pattern_anchor_x,
+        };
+    }
+
+    fn y_for_row(&self, row: i32) -> f32
+    {
+        return self.y0 + row as f32 * self.pitch;
+    }
+
+    fn next_col_after_x(&self, row:i32, x:f32) -> i32
+    {
+        return self.pattern.next_col_after_x(row, x-self.pattern_anchor_x);
+    }
+
+    fn prev_col_before_x(&self, row:i32, x:f32) -> i32
+    {
+        return self.pattern.prev_col_before_x(row, x-self.pattern_anchor_x);
+    }
+
+    fn x_for_pos(&self, row:i32, col:i32) -> f32
+    {
+        return self.pattern.x_for_pos(row, col) + self.pattern_anchor_x;
+    }
+
+    fn pattern_cycle_size(&self) ->f32
+    {
+        return self.pattern.length;
+    }
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn test1()
+    {
+        let sfp = StitchFillPattern::tatami(4.);
+        assert_eq!( sfp.next_col_after_x(0, 0.0), 0);
+        assert_eq!( sfp.next_col_after_x(0, 0.1), 1);
+        assert_eq!( sfp.next_col_after_x(0, 4.), 1);
+        assert_eq!( sfp.next_col_after_x(0, 4.1), 2);
+
+        assert_eq!(sfp.prev_col_before_x(0, 0.0), 0);
+        assert_eq!(sfp.prev_col_before_x(0, 0.1), 0);
+        assert_eq!(sfp.prev_col_before_x(0, 3.9), 0);
+        assert_eq!(sfp.prev_col_before_x(0, 4.0), 1);
+        assert_eq!(sfp.prev_col_before_x(0, 4.1), 1);
+
+        assert_eq!( sfp.next_col_after_x(1, 0.0), 0);
+        assert_eq!( sfp.next_col_after_x(1, 2.0), 0);
+        assert_eq!( sfp.next_col_after_x(1, 2.1), 1);
+        assert_eq!( sfp.next_col_after_x(1, 4.), 1);
+        assert_eq!( sfp.next_col_after_x(1, 6.0), 1);
+        assert_eq!( sfp.next_col_after_x(1, 6.1), 2);
+    }
+
+    #[test]
+    fn test2()
+    {
+        let y=7.6;
+        let stitch_points = vec![ (0.,y), (1.,y), (2.,y), (3.,y)];
+        let plan = StitchFillPlan::new(0., 1., StitchFillPattern::new(vec![], 1.), 0.);
+        let cracks = crack_stitch_points(&stitch_points, &vec![-4., 0.9, 2., 77.]);
+
+        assert_eq!(cracks.len(), 5);
+
+        assert_eq!(cracks[0].as_slice(), &stitch_points[0..1]);
+        assert_eq!(cracks[1].as_slice(), &stitch_points[0..2]);
+        {
+            let c2 = &cracks[2];
+            assert_eq!(c2.as_slice(), &stitch_points[1..3]);
+        }
+        assert_eq!(cracks[3].as_slice(), &stitch_points[2..4]);
+
+        assert_eq!(cracks[4], &stitch_points[3..]); // ugh, not sure I like this
+    }
+
+    #[test]
+    fn test_crack_backwards()
+    {
+        let y=7.6;
+        let stitch_points = vec![ (3.,y), (2.,y), (1.,y), (0.,y)];
+        let plan = StitchFillPlan::new(0., 1., StitchFillPattern::new(vec![], 1.), 0.);
+        let cracks = crack_stitch_points(&stitch_points, &vec![77., 2., 0.9, -4.]);
+
+        assert_eq!(cracks.len(), 5);
+
+        assert_eq!(cracks[0].as_slice(), &stitch_points[0..1]);
+        assert_eq!(cracks[1].as_slice(), &stitch_points[0..2]);
+        assert_eq!(cracks[2].as_slice(), &stitch_points[1..4]);
+        assert_eq!(cracks[3].as_slice(), &stitch_points[3..4]);
+        assert_eq!(cracks[4].as_slice(), &stitch_points[3..]);
+
+    }
+
 }
