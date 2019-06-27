@@ -168,7 +168,7 @@ fn three_hole_rect(mut stitch_points: &mut Vec<(f32,f32)>, plan: &StitchFillPlan
     tatami_rect_fancy(&mut stitch_points, x1, -35., 20, 28, &plan, true);
     let mut row29 = Vec::new();
     stitch_horiz_run2(&mut row29, -35., x1, 29, &plan, true, true);
-    let mut split29 = crack_stitch_points(&row29, &vec![-40.]);
+    let mut split29 = crack_stitch_points(&row29, &vec![ (-40.,CrackDirection::OrGreater) ]);
     stitch_points.append(& mut split29.remove(0));
 
     detour1(&mut stitch_points, x1, x2, y1, &plan);
@@ -192,7 +192,7 @@ fn detour1(mut stitch_points: &mut Vec< (f32,f32) >, x1: f32, x2: f32, y1: f32, 
     stitch_horiz_run2(&mut row49, -40., x2, 49, &plan, true, true);
     let x3 ;//= quantize_up(-25., x1, plan.pattern_cycle_size(), 0.5, 0.);
     x3 = plan.x_for_pos(49, plan.next_col_after_x(49, -25.));
-    let mut split49 = crack_stitch_points(&row49, &vec![-25.]);
+    let mut split49 = crack_stitch_points(&row49, &vec![(-25.,CrackDirection::OrGreater)]);
     stitch_points.append(&mut split49.remove(0));
     //stitch_horiz_run(&mut stitch_points, -40., x3, x1b, plan.y_for_row(49), plan.pattern_cycle_size(), true, true);
 
@@ -550,34 +550,71 @@ fn tatami_rect_fancy(stitch_points: &mut Vec< (f32,f32)>, x1:f32, x2:f32, start_
     }
 }
 
-fn crack_stitch_points(stitch_points: &Vec<(f32,f32)>, cracks:&Vec<f32>) -> Vec<Vec<(f32,f32)>>
+#[derive(Copy, Clone, Debug)]
+pub enum CrackDirection
+{
+    OrLesser,
+    OrGreater
+}
+
+pub fn index_to_crack(stitch_points: &Vec<(f32,f32)>, crack: (f32, CrackDirection) ) -> i32
+{
+    let increasing_x = stitch_points[0].0 < stitch_points[1].0;
+    if increasing_x {
+        for i in 0..stitch_points.len() {
+            let x = stitch_points[i].0;
+            match crack.1 {
+                CrackDirection::OrGreater => {
+                    if crack.0 <=x { return i as i32; }
+                }
+                CrackDirection::OrLesser => {
+                    if crack.0 < x {
+                        return i as i32-1;
+                    }
+                }
+            }
+        }
+    } else {
+        // ex: 100, 90 , 80, 65
+        for i in 0..stitch_points.len() {
+            let x = stitch_points[i].0;
+            println!("checking {} to {} at {}",crack.0, x, i);
+            match crack.1 {
+                CrackDirection::OrGreater => {
+                    if crack.0 == x { return i as i32; }
+                    if crack.0 > x { return i as i32 -1; }
+                }
+                CrackDirection::OrLesser => {
+                    if crack.0 >= x { return i as i32; }
+                }
+            }
+        }
+    }
+    return stitch_points.len() as i32-1;
+}
+
+pub fn crack_stitch_points(stitch_points: &Vec<(f32,f32)>, cracks:&Vec<(f32, CrackDirection)>) -> Vec<Vec<(f32,f32)>>
 {
     let increasing_x = stitch_points[0].0 < stitch_points[1].0;
 
     let mut rval = Vec::new();
 
-    let mut mark=0;
+    let mut mark:usize=0;
     let mut i=0;
     while i<cracks.len() {
-        let mut cursor = mark;
-        let crack = cracks[i];
-        while cursor < stitch_points.len() {
-            let fracture = if increasing_x { stitch_points[cursor].0 >= crack } else {stitch_points[cursor].0 <= crack};
-            if fracture {
-                println!("break at {} for {}", cursor, crack);
-                cursor += 1;
-                break;
-            }
-            cursor += 1;
-        }
+        let crack:f32 = cracks[i].0;
+        let polarity:CrackDirection = cracks[i].1;
 
-        let mut piece: Vec<(f32, f32)> = stitch_points[mark..cursor].to_vec();
+        let cursor = index_to_crack(stitch_points, cracks[i]);
+        println!(" crack stitch_points at {} for ({},{:?})", cursor, cracks[i].0, cracks[i].1);
+
+        let piece: Vec<(f32, f32)> = stitch_points[mark..(cursor+1)as usize].to_vec();
         rval.push(piece);
-        mark = if cursor>0 { cursor -1 } else {0};
+        mark = if cursor>=0 {cursor as usize} else {0};
         i+=1;
     }
 
-    let mut piece:Vec<(f32,f32)> = stitch_points[mark..].to_vec();
+    let piece:Vec<(f32,f32)> = stitch_points[mark..].to_vec();
     rval.push(piece);
 
     return rval;
@@ -621,7 +658,7 @@ fn i_div_mod(num: i32, denom:i32) -> (i32, i32)
     return (whole, remainder);
 }
 
-struct StitchFillPattern
+pub struct StitchFillPattern
 {
     rows : Vec<Vec<f32>>,
     length: f32,
@@ -629,7 +666,7 @@ struct StitchFillPattern
 
 impl StitchFillPattern
 {
-    fn new(rows: Vec<Vec<f32>>, length:f32) ->StitchFillPattern
+    pub fn new(rows: Vec<Vec<f32>>, length:f32) ->StitchFillPattern
     {
         return StitchFillPattern {
             rows:rows,
@@ -637,14 +674,14 @@ impl StitchFillPattern
         };
     }
 
-    fn pattern_for_row(&self, row:i32) -> &Vec<f32>
+    pub fn pattern_for_row(&self, row:i32) -> &Vec<f32>
     {
         let n_rows = self.rows.len() as i32;
         let r2:usize = (row%n_rows) as usize;
         return & self.rows[r2];
     }
 
-    fn x_for_pos(&self, row:i32, col:i32) -> f32
+    pub fn x_for_pos(&self, row:i32, col:i32) -> f32
     {
         let pattern = self.pattern_for_row(row);
         let p_len:i32 = pattern.len() as i32;
@@ -652,7 +689,7 @@ impl StitchFillPattern
         return (u as f32)*self.length + pattern[j as usize];
     }
 
-    fn next_col_after_x(&self, row: i32, x:f32) -> i32
+    pub fn next_col_after_x(&self, row: i32, x:f32) -> i32
     {
         let pattern = self.pattern_for_row(row);
 
@@ -670,7 +707,7 @@ impl StitchFillPattern
         return ( 1+ cycles as i32) * pattern.len()as i32 ;
     }
 
-    fn prev_col_before_x(&self, row:i32, x:f32) -> i32
+    pub fn prev_col_before_x(&self, row:i32, x:f32) -> i32
     {
         let pattern = self.pattern_for_row(row);
 
@@ -687,13 +724,13 @@ impl StitchFillPattern
         return cycles as i32 * pattern.len()as i32 + pattern.len() as i32 -1;
     }
 
-    fn tatami(length: f32) -> StitchFillPattern
+    pub fn tatami(length: f32) -> StitchFillPattern
     {
         return StitchFillPattern::new(vec![ vec![0.], vec![0.5*length]], length);
     }
 }
 
-struct StitchFillPlan
+pub struct StitchFillPlan
 {
     y0: f32,
     pitch: f32,
@@ -703,7 +740,7 @@ struct StitchFillPlan
 
 impl StitchFillPlan
 {
-    fn new(y0:f32, pitch:f32, pattern: StitchFillPattern, pattern_anchor_x:f32) -> StitchFillPlan
+    pub fn new(y0:f32, pitch:f32, pattern: StitchFillPattern, pattern_anchor_x:f32) -> StitchFillPlan
     {
         return StitchFillPlan {
             y0:y0,
@@ -713,27 +750,27 @@ impl StitchFillPlan
         };
     }
 
-    fn y_for_row(&self, row: i32) -> f32
+    pub fn y_for_row(&self, row: i32) -> f32
     {
         return self.y0 + row as f32 * self.pitch;
     }
 
-    fn next_col_after_x(&self, row:i32, x:f32) -> i32
+    pub fn next_col_after_x(&self, row:i32, x:f32) -> i32
     {
         return self.pattern.next_col_after_x(row, x-self.pattern_anchor_x);
     }
 
-    fn prev_col_before_x(&self, row:i32, x:f32) -> i32
+    pub fn prev_col_before_x(&self, row:i32, x:f32) -> i32
     {
         return self.pattern.prev_col_before_x(row, x-self.pattern_anchor_x);
     }
 
-    fn x_for_pos(&self, row:i32, col:i32) -> f32
+    pub fn x_for_pos(&self, row:i32, col:i32) -> f32
     {
         return self.pattern.x_for_pos(row, col) + self.pattern_anchor_x;
     }
 
-    fn pattern_cycle_size(&self) ->f32
+    pub fn pattern_cycle_size(&self) ->f32
     {
         return self.pattern.length;
     }
@@ -743,6 +780,7 @@ impl StitchFillPlan
 mod tests
 {
     use super::*;
+    use CrackDirection::*;
 
     #[test]
     fn test1()
@@ -767,43 +805,88 @@ mod tests
         assert_eq!( sfp.next_col_after_x(1, 6.1), 2);
     }
 
+    fn forwards_4() -> Vec<(f32,f32)> {
+        let y = 7.6;
+        let stitch_points = vec![(0., y), (1., y), (2., y), (3., y)];
+        stitch_points
+    }
+
     #[test]
     fn test2()
     {
-        let y=7.6;
-        let stitch_points = vec![ (0.,y), (1.,y), (2.,y), (3.,y)];
-        let plan = StitchFillPlan::new(0., 1., StitchFillPattern::new(vec![], 1.), 0.);
-        let cracks = crack_stitch_points(&stitch_points, &vec![-4., 0.9, 2., 77.]);
+        use CrackDirection::*;
+        let stitch_points = forwards_4();
 
-        assert_eq!(cracks.len(), 5);
+        assert_eq!(index_to_crack(&stitch_points, (2., OrLesser)), 2);
+        assert_eq!(index_to_crack(&stitch_points, (2., OrGreater)), 2);
+        assert_eq!(index_to_crack(&stitch_points, (0.9, OrLesser)), 0);
+        assert_eq!(index_to_crack(&stitch_points, (0.9, OrGreater)), 1);
 
-        assert_eq!(cracks[0].as_slice(), &stitch_points[0..1]);
-        assert_eq!(cracks[1].as_slice(), &stitch_points[0..2]);
-        {
-            let c2 = &cracks[2];
-            assert_eq!(c2.as_slice(), &stitch_points[1..3]);
-        }
-        assert_eq!(cracks[3].as_slice(), &stitch_points[2..4]);
+        let cracks = crack_stitch_points(&stitch_points, &vec![
+            //(-4.,Before),
+            (0.9, OrGreater),
+            (2., OrGreater),
+            //(77.,After)
+        ]);
 
-        assert_eq!(cracks[4], &stitch_points[3..]); // ugh, not sure I like this
+        assert_eq!(cracks.len(), 3);
+
+        assert_eq!(cracks[0].as_slice(), &stitch_points[0..2]);
+        assert_eq!(cracks[1].as_slice(), &stitch_points[1..3]);
+        assert_eq!(cracks[2].as_slice(), &stitch_points[2..4]);
     }
 
     #[test]
     fn test_crack_backwards()
     {
+        use CrackDirection::*;
         let y=7.6;
         let stitch_points = vec![ (3.,y), (2.,y), (1.,y), (0.,y)];
         let plan = StitchFillPlan::new(0., 1., StitchFillPattern::new(vec![], 1.), 0.);
-        let cracks = crack_stitch_points(&stitch_points, &vec![77., 2., 0.9, -4.]);
+        let cracks = crack_stitch_points(&stitch_points, &vec![
+            //(77., OrLesser),
+            (2.,OrLesser),
+            (0.9,OrGreater),
+            //(-4., OrLesser),
+        ]);
 
-        assert_eq!(cracks.len(), 5);
+        assert_eq!(cracks.len(), 3);
 
-        assert_eq!(cracks[0].as_slice(), &stitch_points[0..1]);
-        assert_eq!(cracks[1].as_slice(), &stitch_points[0..2]);
-        assert_eq!(cracks[2].as_slice(), &stitch_points[1..4]);
-        assert_eq!(cracks[3].as_slice(), &stitch_points[3..4]);
-        assert_eq!(cracks[4].as_slice(), &stitch_points[3..]);
+        assert_eq!(cracks[0].as_slice(), &stitch_points[0..2]);
+        assert_eq!(cracks[1].as_slice(), &stitch_points[1..3]);
+        assert_eq!(cracks[2].as_slice(), &stitch_points[2..4]);
 
     }
 
+    #[test]
+    fn test_crack_backwards2()
+    {
+        let stitch_points = backwards_4();
+
+        assert_eq!(index_to_crack(&stitch_points, (2., OrLesser)), 1);
+        assert_eq!(index_to_crack(&stitch_points, (2., OrGreater)), 1);
+        assert_eq!(index_to_crack(&stitch_points, (0.9, OrLesser)), 3);
+        assert_eq!(index_to_crack(&stitch_points, (0.9, OrGreater)), 2);
+
+        //let plan = StitchFillPlan::new(0., 1., StitchFillPattern::new(vec![], 1.), 0.);
+        let cracks = crack_stitch_points(&stitch_points, &vec![
+            //(77., OrLesser),
+            (2.,OrLesser),
+            (0.9,OrLesser),
+            //(-4., OrLesser),
+        ]);
+
+        assert_eq!(cracks.len(), 3);
+
+        assert_eq!(cracks[0].as_slice(), &stitch_points[0..2]);
+        assert_eq!(cracks[1].as_slice(), &stitch_points[1..4]);
+        assert_eq!(cracks[2].as_slice(), &stitch_points[3..4]);
+
+    }
+
+    fn backwards_4() -> Vec<(f32,f32)> {
+        let y = 7.6;
+        let stitch_points = vec![(3., y), (2., y), (1., y), (0., y)];
+        stitch_points
+    }
 }
