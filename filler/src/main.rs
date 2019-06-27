@@ -254,7 +254,7 @@ fn tatami_split_rect(stitch_points:&mut Vec< (f32,f32) >, x1:f32, x2:f32, x3:f32
         gap_fn = Box::new(|y:f32| ->f32 {
             let t = (y - y1) / (y2 - y1);
 
-            return pitch * (t*2.-1.);
+            return pitch * (t*4.-3.);
         });
     } else {
         gap_fn = Box::new(|y:f32| ->f32 { pitch * (y - y1) / (y2 - y1)});
