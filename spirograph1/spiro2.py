@@ -16,7 +16,7 @@ def L2(vec):
 
 
 def nextSpiroT(spiro, oldT, distance):
-
+    """ return the t value that is distance away from spiro.eval(oldT) """
     rval = oldT
     x1,y1 = spiro.pos(rval)
 
@@ -42,7 +42,9 @@ def threadCSVLine(*args):
 def mission1(svgFname, csvFname):
     h = w = 100
 
-    svg = """<svg width="%d" height="%d">\n"""%(w,h)
+    svg = """<svg
+    xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+    width="%d" height="%d">\n"""%(w,h)
 
     spiro = spirograph.Spirograph(15, 7, 17, 25)
     #spiro = pointy(17, 7, 45)
@@ -86,56 +88,6 @@ def correctPolarity(t1, t2):
     return delta<0.5
 
 
-def advancedPath(spiro, thick):
-
-    dt=0
-    t= 0* 0.041
-    left=True
-    d="M"
-    doom=""
-    doom2=""
-    csv = threadCSVLine("$", 1, 0,0,0, "Unknown")
-    while t<0.085:
-        x,y = spiro.pos(t)
-        dx, dy = normalized(spiro.derivative(t))
-        if left:
-            x1 = x-thick*dy
-            y1 = y+thick*dx
-        else:
-            x1 = x+thick*dy
-            y1 = y-thick*dx
-
-        if "0.0792" == "%.4f"%t:
-            print("debug %f"%t)
-        t2, d2 = spiro.closestOtherPoint(t,x1,y1)
-        if t2 is None:
-            safe=True
-        else:
-            x2,y2 = spiro.pos(t2)
-            if "54.509,71.641" == "%.3f,%.3f"%(x2,100-y2):
-                print(t, t2)
-            safe = L2( [x2-x1, y2-y1]) > thick
-            safe = safe or correctPolarity(t, t2)
-            if safe:
-                doom2 += "M %f,%f %f,%f" % (x1, y1, x2, y2)
-
-        if safe:
-            d += " %.3f,%.3f"%(x1,y1)
-            csv_line = threadCSVLine("*", "STITCH", x1, y1)
-            csv += csv_line
-            print(t, csv_line, end="")
-        else:
-            doom += "M %f,%f %f,%f"%(x1,y1, x2,y2)
-
-        t = nextSpiroT(spiro, t, 0.2)
-        left = not left
-
-    csv +=  threadCSVLine("*", "TRIM", 0,0)
-    csv +=  threadCSVLine("*", "END", 0,0)
-
-    return d, csv, doom, doom2
-
-
 class EmbroideryStroker:
     def __init__(self, path, thick):
         self.path = path
@@ -145,17 +97,16 @@ class EmbroideryStroker:
 
     def calc(self, advance = 0.3):
         self.csv=""
-        self.d="M"
+        self.d=""
         self.doom=""
         self.doom2=""
 
         t=0.0001
-        t=0.100
 
         left=True
         self.trim=False
 
-        while t<0.140: #  should be 1
+        while t< 1:
             self.calculateFor(t, left)
 
             t = nextSpiroT(self.path, t, advance)
@@ -197,6 +148,8 @@ class EmbroideryStroker:
                 self.trim= False
             else:
                 verb = "STITCH"
+                if self.d=="":
+                    self.d = "M"
             self.d += " %.3f,%.3f" % (x1, y1)
             self.addCSV("*", verb, x1, y1)
         else:
