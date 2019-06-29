@@ -4,7 +4,7 @@ extern crate embroidery_stitcher;
 use image::png::*;
 use std::fs::File;
 use image::ImageDecoder;
-use embroidery_stitcher::{EmbroideryStitcher,ThreadColor};
+use embroidery_stitcher::{EmbroideryStitcher};
 
 pub fn stitch_point_list(es: &mut EmbroideryStitcher, point_list: &mut Vec<(f32,f32)>)
 {
@@ -337,7 +337,6 @@ pub fn tatami_rect_fancy(stitch_points: &mut Vec< (f32,f32)>, x1:f32, x2:f32, st
     let increasing_rows = start_row < end_row;
 
     while if increasing_rows {row<=end_row} else {row>=end_row} {
-        let y = plan.y_for_row(row);
         if (row%2==0) == increasing_rows {
             stitch_horiz_run2(stitch_points, x1, x2, row, &plan,
                               square_sides, square_sides);
@@ -395,15 +394,11 @@ pub fn index_to_crack(stitch_points: &Vec<(f32,f32)>, crack: (f32, CrackDirectio
 
 pub fn crack_stitch_points(stitch_points: &Vec<(f32,f32)>, cracks:&Vec<(f32, CrackDirection)>) -> Vec<Vec<(f32,f32)>>
 {
-    let increasing_x = stitch_points[0].0 < stitch_points[1].0;
-
     let mut rval = Vec::new();
 
     let mut mark:usize=0;
     let mut i=0;
     while i<cracks.len() {
-        let crack:f32 = cracks[i].0;
-        let polarity:CrackDirection = cracks[i].1;
 
         let cursor = index_to_crack(stitch_points, cracks[i]);
         println!(" crack stitch_points at {} for ({},{:?})", cursor, cracks[i].0, cracks[i].1);

@@ -159,8 +159,6 @@ fn mission_rect_holes(csv_fname: &str, svg_fname: &str)
 
     let pitch = 0.3;
 
-    let run = 4.;
-
     let x1 = -49.;
     let y1 = -20.;
 
@@ -178,7 +176,6 @@ fn mission_rect_holes(csv_fname: &str, svg_fname: &str)
 }
 
 fn three_hole_rect(mut stitch_points: &mut Vec<(f32,f32)>, plan: &StitchFillPlan) {
-    let y1 = -20.;
     let x1 = -49.;
     let x2 = -20.;
     if true {
@@ -193,7 +190,7 @@ fn three_hole_rect(mut stitch_points: &mut Vec<(f32,f32)>, plan: &StitchFillPlan
     let mut split29 = crack_stitch_points(&row29, &vec![ (-40.,CrackDirection::OrGreater) ]);
     stitch_points.append(& mut split29.remove(0));
 
-    detour1(&mut stitch_points, x1, x2, y1, &plan);
+    detour1(&mut stitch_points, x2, &plan);
     //return;
     tatami_rect_fancy(&mut stitch_points, -40., -35., 40, 30, &plan, true);
     stitch_points.append(&mut split29.remove(0));
@@ -203,7 +200,7 @@ fn three_hole_rect(mut stitch_points: &mut Vec<(f32,f32)>, plan: &StitchFillPlan
     tatami_rect_fancy(&mut stitch_points, x1, x2, 80, 99, &plan, true);
 }
 
-fn detour1(mut stitch_points: &mut Vec< (f32,f32) >, x1: f32, x2: f32, y1: f32, plan: &StitchFillPlan)
+fn detour1(mut stitch_points: &mut Vec< (f32,f32) >, x2: f32, plan: &StitchFillPlan)
 {
     stitch_points.push( (-37., plan.y_for_row(44)) );
     stitch_points.push( (-36., plan.y_for_row(48)) );
@@ -212,18 +209,13 @@ fn detour1(mut stitch_points: &mut Vec< (f32,f32) >, x1: f32, x2: f32, y1: f32, 
 
     let mut row49 = Vec::new();
     stitch_horiz_run2(&mut row49, -40., x2, 49, &plan, true, true);
-    let x3 ;//= quantize_up(-25., x1, plan.pattern_cycle_size(), 0.5, 0.);
-    x3 = plan.x_for_pos(49, plan.next_col_after_x(49, -25.));
+
     let mut split49 = crack_stitch_points(&row49, &vec![(-25.,CrackDirection::OrGreater)]);
     stitch_points.append(&mut split49.remove(0));
-    //stitch_horiz_run(&mut stitch_points, -40., x3, x1b, plan.y_for_row(49), plan.pattern_cycle_size(), true, true);
 
     tatami_rect_fancy(&mut stitch_points, -25., -20., 79, 50, plan, true);
 
-    //return;
-
     stitch_points.append(&mut split49.remove(0));
-    //stitch_horiz_run(&mut stitch_points, x3, x2, x1b, plan.y_for_row(49), plan.pattern_cycle_size(), true, true);
 
     tatami_rect_fancy(&mut stitch_points, -40., x2, 48, 40, plan, true);
 }

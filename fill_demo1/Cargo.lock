@@ -94,7 +94,7 @@ name = "embroidery_stitcher"
 version = "0.1.0"
 
 [[package]]
-name = "fillDemo1"
+name = "fill_demo1"
 version = "0.1.0"
 dependencies = [
  "embroidery_stitcher 0.1.0",
