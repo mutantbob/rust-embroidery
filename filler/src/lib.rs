@@ -1,24 +1,22 @@
-extern crate image;
 extern crate embroidery_stitcher;
 
-use image::png::*;
-use std::fs::File;
-use image::ImageDecoder;
 use embroidery_stitcher::{EmbroideryStitcher};
 
-pub fn stitch_point_list(es: &mut EmbroideryStitcher, point_list: &mut Vec<(f32,f32)>)
+pub fn stitch_point_list(es: &mut EmbroideryStitcher, point_list: &mut Vec<(f32,f32)>) -> Result<(), std::io::Error>
 {
     let mut first : bool = true;
     for p in (&point_list).iter() {
         if first {
-            es.jump(*p);
+            es.jump(*p)?;
             first=false;
         } else {
-            es.stitch(*p);
+            es.stitch(*p)?;
         }
     }
 
     point_list.clear();
+
+    Ok(())
 }
 
 pub fn tatami_split_rect(stitch_points:&mut Vec< (f32,f32) >, x1:f32, x2:f32, x3:f32, y1:f32, y2:f32, run:f32, pitch:f32, square_sides:bool)
