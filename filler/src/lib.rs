@@ -470,13 +470,13 @@ impl StitchFillPattern
         let remainder = x - cycles*self.length;
 
         for i in 0..pattern.len() {
-            println!("next_col_after({},{})  check {} <= pattern[{}]:{}", row, x, remainder, i, pattern[i]);
+            //println!("next_col_after({},{})  check {} <= pattern[{}]:{}", row, x, remainder, i, pattern[i]);
             if remainder <=pattern[i] {
-                println!("return {}*{} + {}", cycles, pattern.len(), i);
+                //println!("return {}*{} + {}", cycles, pattern.len(), i);
                 return (cycles as i32) * pattern.len()as i32 + i as i32 ;
             }
         }
-        println!("return (1+{})*{} ", cycles, pattern.len());
+        //println!("return (1+{})*{} ", cycles, pattern.len());
         return ( 1+ cycles as i32) * pattern.len()as i32 ;
     }
 
@@ -488,12 +488,12 @@ impl StitchFillPattern
         let remainder = x - cycles*self.length;
 
         for i in 0..pattern.len() {
-            println!("prev_col_before_x({},{})  check {} < pattern[{}]", row, x, remainder, i);
+            //println!("prev_col_before_x({},{})  check {} < pattern[{}]", row, x, remainder, i);
             if remainder <pattern[i] {
                 return (cycles as i32) * pattern.len()as i32 + i as i32 -1;
             }
         }
-        println!("return {}*{} + {} -1", cycles, pattern.len(), pattern.len());
+        //println!("return {}*{} + {} -1", cycles, pattern.len(), pattern.len());
         return cycles as i32 * pattern.len()as i32 + pattern.len() as i32 -1;
     }
 
