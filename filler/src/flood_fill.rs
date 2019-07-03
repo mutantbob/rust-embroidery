@@ -75,7 +75,37 @@ impl VisitedMap
 
 //
 
-type FloodStitchRegion = Vec<PixelRun>;
+pub struct FloodStitchRegion
+{
+    min_row: i32,
+    row_count: i32,
+    x_spans: Vec<(i32,i32)>,
+}
+
+impl FloodStitchRegion
+{
+    pub fn new(runs: &Vec<PixelRun>) -> FloodStitchRegion
+    {
+        let row1 = runs[0].row;
+        let row2 = runs[runs.len()-1].row;
+        let mut x_spans:Vec<(i32,i32)> = runs.iter().map(|run| (run.min_x, run.max_x)).collect();
+
+        let (min_row, row_count) = if row1<row2 {
+            (row1, row2-row1+1)
+        } else {
+            x_spans.reverse();
+            (row2, row1-row2+1)
+        };
+
+        return FloodStitchRegion {
+            min_row:min_row,
+            row_count:row_count,
+            x_spans:x_spans,
+        }
+    }
+}
+
+//
 
 pub struct RegionAssembler
 {
@@ -178,6 +208,10 @@ impl RegionAssembler
         if accum.len()>0 {
             rval.push(accum);
         }
+
+        let rval = rval.iter()
+            .map(|r| FloodStitchRegion::new(r))
+            .collect();
 
         if true {
             SVGRegionDebug::dump_regions(&rval, "/tmp/regions.svg");
@@ -532,20 +566,20 @@ impl SVGRegionDebug
     {
         let mut d:String = String::from("M");
 
-        for i in 0..region.len() {
-            d.push_str( &format!(" {},{}", region[i].min_x, region[i].row));
+        for i in 0..region.x_spans.len() {
+            d.push_str( &format!(" {},{}", region.x_spans[i].0, region.min_row+i as i32));
         }
-        for i in (0..region.len()).rev() {
-            d.push_str( &format!(" {},{}", region[i].max_x, region[i].row));
+        for i in (0..region.x_spans.len()).rev() {
+            d.push_str( &format!(" {},{}", region.x_spans[i].1, region.min_row+i as i32));
         }
         d.push_str(" Z");
 
         let mut svg = format!(r#"<path d="{}" style="fill:none; stroke:#000; stroke-width: 0.8px; stroke-linejoin: round"/>\n"#, d);
 
         if let Some(label) = label {
-            let mid = &region[region.len()/2];
-            let x = (mid.min_x as f32 + mid.max_x as f32)/2.0;
-            let y = mid.row;
+            let mid = &region.x_spans[region.row_count as usize/2];
+            let x = (mid.0 as f32 + mid.1 as f32)/2.0;
+            let y = region.min_row + region.row_count/2;
             let svg2 = format!(r#"<text x="{}" y="{}" style="fill:#0c0; stroke:none; font-family: serif; font-size: 8px">{}</text>"#,
                                x,y, label);
             svg.push_str(&svg2);
