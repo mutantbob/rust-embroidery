@@ -323,6 +323,7 @@ pub struct SVGRegionDebug
 {
     f: File,
     finished: bool,
+    fname:String,
 }
 
 impl SVGRegionDebug
@@ -334,7 +335,11 @@ impl SVGRegionDebug
 
         f.write_all(embroidery_stitcher::svg_header(400,400).as_bytes())?;
 
-        Ok( SVGRegionDebug{f:f, finished:false} )
+        Ok( SVGRegionDebug{
+            f:f,
+            finished:false,
+            fname:String::from(fname),
+        } )
     }
 
     pub fn dump(strips: &Vec<PixelRun>, fname:&str) ->Result<(), std::io::Error>
@@ -360,6 +365,8 @@ impl SVGRegionDebug
     {
         self.f.write(b"</svg>\n")?;
         self.finished = true;
+
+        println!("wrote {}", self.fname);
 
         Ok(())
     }
