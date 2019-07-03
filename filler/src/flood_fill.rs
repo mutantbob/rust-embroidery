@@ -107,6 +107,11 @@ pub fn regionize(img: RGBImage, color: (u8, u8, u8))
 
         searches.append(&mut more);
     }
+
+    match SVGRegionDebug::dump(&all_found, "/tmp/regions.svg") {
+        Ok(_) => {},
+        Err(e) => println!("disappointment {}", e)
+    }
 }
 
 pub fn find_first_pixel(img: &RGBImage, color: &(u8, u8, u8)) -> Option< (i32, i32) >
@@ -308,5 +313,62 @@ pub fn skip_gap_right(img: &RGBImage, mut x: i32, row:i32, color: (u8,u8,u8), vi
         return Some(x);
     } else {
         return None;
+    }
+}
+
+use std::fs::File;
+use std::io::Write;
+
+pub struct SVGRegionDebug
+{
+    f: File,
+    finished: bool,
+}
+
+impl SVGRegionDebug
+{
+
+    pub fn new(fname:&str) -> Result<SVGRegionDebug, std::io::Error>
+    {
+        let mut f = File::create(fname)?;
+
+        f.write_all(embroidery_stitcher::svg_header(400,400).as_bytes())?;
+
+        Ok( SVGRegionDebug{f:f, finished:false} )
+    }
+
+    pub fn dump(strips: &Vec<PixelRun>, fname:&str) ->Result<(), std::io::Error>
+    {
+        let mut svg = SVGRegionDebug::new(fname)?;
+
+        for strip in strips.iter() {
+            svg.dump_strip(&strip)?;
+        }
+
+        Ok(())
+    }
+
+    pub fn dump_strip(&mut self, strip:&PixelRun)->Result<(), std::io::Error>
+    {
+        let d = format!("M {},{} H {}", strip.min_x, strip.row, strip.max_x+1);
+        let svg = format!(r#"<path d="{}" style="fill:none; stroke:#000; stroke-width: 0.2px"/>\n"#, d);
+
+        return self.f.write_all(svg.as_bytes());
+    }
+
+    pub fn finish(&mut self) -> Result<(), std::io::Error>
+    {
+        self.f.write(b"</svg>\n")?;
+        self.finished = true;
+
+        Ok(())
+    }
+}
+
+impl Drop for SVGRegionDebug
+{
+    fn drop(&mut self)
+    {
+        self.finish(); // ignore Result
     }
 }
