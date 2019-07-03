@@ -480,6 +480,8 @@ pub fn stitch_fill(es: &mut EmbroideryStitcher, img:RGBImage, color:(u8,u8,u8), 
 
 pub mod flood_fill
 {
+    use super::RGBImage;
+
     #[derive(PartialEq)]
     pub enum SearchDirection
     {
@@ -552,7 +554,7 @@ pub mod flood_fill
         }
     }
 
-    pub fn regionize(img: super::RGBImage, color: (u8, u8, u8))
+    pub fn regionize(img: RGBImage, color: (u8, u8, u8))
     {
         println!("regionize");
         let w = img.width;
@@ -594,7 +596,7 @@ pub mod flood_fill
         }
     }
 
-    pub fn find_first_run(row: i32, col: i32, img: &super::RGBImage, color: (u8, u8, u8)) -> (PixelRun, Vec<SearchFront>)
+    pub fn find_first_run(row: i32, col: i32, img: &RGBImage, color: (u8, u8, u8)) -> (PixelRun, Vec<SearchFront>)
     {
         let w = img.width;
         let mut x = col;
@@ -628,7 +630,7 @@ pub mod flood_fill
         return (found, searches);
     }
 
-    pub fn search_for_more_runs(prev: &SearchFront, img: &super::RGBImage, color: (u8,u8,u8), visited: &mut VisitedMap)
+    pub fn search_for_more_runs(prev: &SearchFront, img: &RGBImage, color: (u8,u8,u8), visited: &mut VisitedMap)
     -> (Vec<PixelRun>, Vec<SearchFront>)
     {
         let verbose = true;
@@ -724,7 +726,7 @@ pub mod flood_fill
         return (runs, search_fronts);
     }
 
-    pub fn scan_left(img: &super::RGBImage, mut x:i32, row:i32, color: (u8,u8,u8), visited: &mut VisitedMap) -> i32
+    pub fn scan_left(img: &RGBImage, mut x:i32, row:i32, color: (u8,u8,u8), visited: &mut VisitedMap) -> i32
     {
         while x>=0 && img.match_at(x, row, color) && ! visited.at(x,row) {
             x -= 1;
@@ -732,7 +734,7 @@ pub mod flood_fill
         return x+1;
     }
 
-    pub fn scan_right(img: &super::RGBImage, mut x: i32, row:i32, color: (u8,u8,u8), visited: &mut VisitedMap) -> i32
+    pub fn scan_right(img: &RGBImage, mut x: i32, row:i32, color: (u8,u8,u8), visited: &mut VisitedMap) -> i32
     {
         while x<img.width && img.match_at(x, row, color) && ! visited.at(x,row) {
             x += 1;
@@ -740,7 +742,7 @@ pub mod flood_fill
         return x-1;
     }
 
-    pub fn skip_gap_left(img: &super::RGBImage, mut x: i32, row:i32, color: (u8,u8,u8), visited: &mut VisitedMap, min_x:i32) -> Option<i32>
+    pub fn skip_gap_left(img: &RGBImage, mut x: i32, row:i32, color: (u8,u8,u8), visited: &mut VisitedMap, min_x:i32) -> Option<i32>
     {
         while x>=0 {
             if visited.at(x, row) {
@@ -761,7 +763,7 @@ pub mod flood_fill
         }
     }
 
-    pub fn skip_gap_right(img: &super::RGBImage, mut x: i32, row:i32, color: (u8,u8,u8), visited: &mut VisitedMap, max_x:i32) -> Option<i32>
+    pub fn skip_gap_right(img: &RGBImage, mut x: i32, row:i32, color: (u8,u8,u8), visited: &mut VisitedMap, max_x:i32) -> Option<i32>
     {
         while x<img.width {
             if visited.at(x, row) {
