@@ -564,21 +564,12 @@ pub mod flood_fill
 
         println!(" p[0][0] = {:?}", &img[(0,0)]);
 
-        let mut addr = (-1, -1);
-        'outer: for r in 0..h {
-            for c in 0..w {
+        let addr = find_first_pixel(&img, &color);
 
-                if img.match_at(c,r, color) {
-                    println!("found color at r{},c{}", r, c);
-                    addr = (r, c);
-                    break 'outer;
-                }
-            }
-        }
-
-        if addr.0 < 0 {
-            return;
-        }
+        let addr = match addr {
+            None => return,
+            Some(a) => a,
+        };
 
         let (found, mut searches) = find_first_run(addr.0, addr.1, &img, color);
         println!(" pixel run {:?}", found);
@@ -594,6 +585,19 @@ pub mod flood_fill
 
             searches.append(&mut more);
         }
+    }
+
+    pub fn find_first_pixel(img: &RGBImage, color: &(u8, u8, u8)) -> Option< (i32, i32) >
+    {
+        for r in 0..img.height {
+            for c in 0..img.width {
+                if img.match_at(c, r, *color) {
+                    println!("found color at r{},c{}", r, c);
+                    return Some((r, c));
+                }
+            }
+        }
+        None
     }
 
     pub fn find_first_run(row: i32, col: i32, img: &RGBImage, color: (u8, u8, u8)) -> (PixelRun, Vec<SearchFront>)
