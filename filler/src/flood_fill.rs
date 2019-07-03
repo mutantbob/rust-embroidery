@@ -224,10 +224,10 @@ impl RegionAssembler
 //
 //
 
-pub fn regionize(img: RGBImage, color: (u8, u8, u8))
+pub fn regionize(img: RGBImage, color: (u8, u8, u8)) ->Option<Vec<FloodStitchRegion>>
 {
     let all_found = match find_horiz_runs(&img, color) {
-        None => return,
+        None => return None,
         Some(x) => x,
     };
 
@@ -236,11 +236,15 @@ pub fn regionize(img: RGBImage, color: (u8, u8, u8))
         Err(e) => println!("disappointment {}", e)
     }
 
-    let mut ra = RegionAssembler::new(all_found);
-    ra.assemble_regions_();
+    let rval = RegionAssembler::assemble_regions(all_found);
+    if rval.len()>0 {
+        return Some(rval);
+    } else {
+        return None;
+    }
 }
 
-fn find_horiz_runs(img: &RGBImage, color: (u8, u8, u8)) -> Option<Vec<PixelRun>> {
+pub fn find_horiz_runs(img: &RGBImage, color: (u8, u8, u8)) -> Option<Vec<PixelRun>> {
 //println!("regionize");
     let mut visited = VisitedMap::new(img.width, img.height);
     let addr = find_first_pixel(&img, &color)?;

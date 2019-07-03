@@ -473,9 +473,10 @@ impl std::ops::Index<(i32,i32)> for RGBImage
 
 pub fn stitch_fill(es: &mut EmbroideryStitcher, img:RGBImage, color:(u8,u8,u8), plan: &StitchFillPlan)
 {
+    let regions = flood_fill::regionize(img, color);
+
     let mut stitch_points = Vec::new();
 
-    flood_fill::regionize(img, color);
 
     stitch_point_list(es, &mut stitch_points);
 }
