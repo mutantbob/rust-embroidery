@@ -431,6 +431,362 @@ fn i_div_mod(num: i32, denom:i32) -> (i32, i32)
     return (whole, remainder);
 }
 
+
+pub struct RGBImage
+{
+    pub width:i32,
+    pub height:i32,
+    pub rgbs: Vec<u8>
+}
+
+impl RGBImage
+{
+    pub fn new(w:i32, h:i32, rgbs: Vec<u8> ) ->RGBImage
+    {
+        return RGBImage{
+            width:w,
+            height:h,
+            rgbs:rgbs
+        };
+    }
+
+    pub fn match_at(&self, x:i32, y:i32, color:(u8,u8,u8)) ->bool
+    {
+        let rgb = & self[(x,y)];
+        return rgb[0]==color.0
+        && rgb[1] == color.1
+        && rgb[2] == color.2;
+    }
+}
+
+impl std::ops::Index<(i32,i32)> for RGBImage
+{
+    type Output = [u8];
+    fn index<'a>(&'a self, xy:(i32,i32)) -> &'a [u8]
+    {
+        let idx = ((xy.1*self.width + xy.0)*3) as usize;
+        return &self.rgbs[idx..idx+3];
+    }
+}
+
+pub fn stitch_fill(es: &mut EmbroideryStitcher, img:RGBImage, color:(u8,u8,u8), plan: &StitchFillPlan)
+{
+    let mut stitch_points = Vec::new();
+
+    flood_fill::regionize(img, color);
+
+    stitch_point_list(es, &mut stitch_points);
+}
+
+pub mod flood_fill
+{
+    #[derive(PartialEq)]
+    pub enum SearchDirection
+    {
+        RowIncreasing,
+        RowDecreasing,
+    }
+
+    pub struct SearchFront
+    {
+        direction: SearchDirection,
+        src: PixelRun,
+        min_x: i32,
+        max_x: i32
+    }
+
+    impl SearchFront
+    {
+        pub fn new(direction:SearchDirection, src:PixelRun, min_x:i32, max_x:i32) -> SearchFront
+        {
+            return SearchFront {
+                direction:direction,
+                src:src,
+                min_x:min_x,
+                max_x:max_x,
+            }
+        }
+    }
+
+    #[derive(Debug,Clone,Copy)]
+    pub struct PixelRun
+    {
+        row:i32,
+        min_x:i32,
+        max_x:i32,
+    }
+
+    pub struct VisitedMap
+    {
+        width:i32,
+        height:i32,
+        visited: Vec<bool>,
+    }
+
+    impl VisitedMap
+    {
+        pub fn new(width:i32, height:i32) ->VisitedMap
+        {
+            let count = width*height;
+            let visited = vec![false; count as usize];
+            return VisitedMap {
+                width:width,
+                height:height,
+                visited:visited,
+            }
+        }
+
+        pub fn mark_visited(self:&mut VisitedMap, run: &PixelRun)
+        {
+            let first = run.row * self.width + run.min_x;
+            let after_last = run.row*self.width + run.max_x;
+            for i in first..after_last {
+                self.visited[i as usize] = true;
+            }
+        }
+
+        pub fn at(&self, x:i32, y:i32) -> bool
+        {
+            let idx = y * self.width + x;
+            return self.visited[idx as usize];
+        }
+    }
+
+    pub fn regionize(img: super::RGBImage, color: (u8, u8, u8))
+    {
+        println!("regionize");
+        let w = img.width;
+        let h = img.height;
+
+        let mut visited = VisitedMap::new(w,h);
+
+        println!(" p[0][0] = {:?}", &img[(0,0)]);
+
+        let mut addr = (-1, -1);
+        'outer: for r in 0..h {
+            for c in 0..w {
+
+                if img.match_at(c,r, color) {
+                    println!("found color at r{},c{}", r, c);
+                    addr = (r, c);
+                    break 'outer;
+                }
+            }
+        }
+
+        if addr.0 < 0 {
+            return;
+        }
+
+        let (found, mut searches) = find_first_run(addr.0, addr.1, &img, color);
+        println!(" pixel run {:?}", found);
+        visited.mark_visited(&found);
+
+        while searches.len()>0 {
+            let next = searches.pop().unwrap();
+            let (found, mut more) = search_for_more_runs(&next, &img, color, &mut visited);
+            for run in found.iter() {
+                println!("found more {:?}", run);
+                visited.mark_visited(&run);
+            }
+
+            searches.append(&mut more);
+        }
+    }
+
+    pub fn find_first_run(row: i32, col: i32, img: &super::RGBImage, color: (u8, u8, u8)) -> (PixelRun, Vec<SearchFront>)
+    {
+        let w = img.width;
+        let mut x = col;
+        while x >= 0 {
+            if img.match_at(x,row, color) {
+                x -= 1;
+            } else { break; }
+        }
+
+        let min_x = x + 1;
+
+        let mut x = col;
+        while x < w {
+            if img.match_at(x,row, color) {
+                x += 1;
+            } else { break; }
+        }
+
+        let max_x = x - 1;
+
+        let found = PixelRun {
+            row: row,
+            max_x: max_x,
+            min_x: min_x
+        };
+
+        let searches = vec![
+            SearchFront::new(SearchDirection::RowIncreasing, found, 0, w-1),
+        ];
+
+        return (found, searches);
+    }
+
+    pub fn search_for_more_runs(prev: &SearchFront, img: &super::RGBImage, color: (u8,u8,u8), visited: &mut VisitedMap)
+    -> (Vec<PixelRun>, Vec<SearchFront>)
+    {
+        let verbose = true;
+
+        let mut runs = Vec::new();
+        let mut search_fronts = Vec::new();
+        match prev.direction {
+            SearchDirection::RowIncreasing => {
+                let y = prev.src.row + 1;
+                let mut x1 = prev.src.min_x;
+                if verbose {
+                    println!("check left side of {},{}", x1, y);
+                }
+                // check the left side
+                if img.match_at(x1, y, color) && !visited.at(prev.src.min_x, y) {
+                    let min_x = scan_left(img, x1, y, color, visited);
+                    if verbose { println!("scan_left(,{},{},,) = {}", x1, y, min_x); }
+                    let max_x = scan_right(img, x1, y, color, visited);
+                    let new_run = PixelRun { row: y, min_x: min_x, max_x: max_x };
+                    runs.push(new_run);
+                    search_fronts.push(SearchFront::new(SearchDirection::RowDecreasing, new_run, 0, x1 - 1));
+                    search_fronts.push(SearchFront::new(SearchDirection::RowIncreasing, new_run, 0, img.width - 1));
+                    x1 = max_x + 1;
+                }
+                if verbose { println!("sweep right from {},{}", x1, y); }
+                // sweep right
+                while x1 < prev.max_x {
+                    match skip_gap_right(img, x1, y, color, visited, prev.max_x) {
+                        None => {
+                            if verbose { println!("skip_gap_right(,{},{},,,{}) = None", x1, y, prev.max_x) }
+                            break;
+                        },
+                        Some(x2) => {
+                            if verbose { println!("skip_gap_right(,{},{},,,{}) = {}", x1, y, prev.max_x, x2) }
+                            let max_x = scan_right(img, x2, y, color, visited);
+                            if verbose { println!("scan_right(,{},{},,) = {}", x2, y, max_x) }
+
+                            let new_run = PixelRun { row: y, min_x: x2, max_x: max_x };
+                            runs.push(new_run);
+                            if max_x > prev.max_x {
+                                search_fronts.push(SearchFront::new(SearchDirection::RowDecreasing, new_run, prev.max_x + 1, img.width));
+                            }
+                            search_fronts.push(SearchFront::new(SearchDirection::RowIncreasing, new_run, 0, img.width - 1));
+                            x1 = max_x + 1;
+                        }
+                    }
+                }
+            },
+            SearchDirection::RowDecreasing => {
+                let y = prev.src.row - 1;
+                let mut x1 = prev.src.min_x;
+                if verbose {
+                    println!("check left side of {},{}", x1, y);
+                }
+                // check the left side
+                if img.match_at(x1, y, color) && !visited.at(prev.src.min_x, y) {
+                    let min_x = scan_left(img, x1, y, color, visited);
+                    if verbose { println!("scan_left(,{},{},,) = {}", x1, y, min_x); }
+                    let max_x = scan_right(img, x1, y, color, visited);
+                    let new_run = PixelRun { row: y, min_x: min_x, max_x: max_x };
+                    runs.push(new_run);
+                    search_fronts.push(SearchFront::new(SearchDirection::RowIncreasing, new_run, 0, x1 - 1));
+                    search_fronts.push(SearchFront::new(SearchDirection::RowDecreasing, new_run, 0, img.width - 1));
+                    x1 = max_x + 1;
+                }
+                if verbose { println!("sweep right from {},{}", x1, y); }
+                // sweep right
+                while x1 < prev.max_x {
+                    match skip_gap_right(img, x1, y, color, visited, prev.max_x) {
+                        None => {
+                            if verbose { println!("skip_gap_right(,{},{},,,{}) = None", x1, y, prev.max_x) }
+                            break;
+                        },
+                        Some(x2) => {
+                            if verbose { println!("skip_gap_right(,{},{},,,{}) = {}", x1, y, prev.max_x, x2) }
+                            let max_x = scan_right(img, x2, y, color, visited);
+                            if verbose { println!("scan_right(,{},{},,) = {}", x2, y, max_x) }
+
+                            let new_run = PixelRun { row: y, min_x: x2, max_x: max_x };
+                            runs.push(new_run);
+                            if max_x > prev.max_x {
+                                search_fronts.push(SearchFront::new(SearchDirection::RowIncreasing, new_run, prev.max_x + 1, img.width));
+                            }
+                            search_fronts.push(SearchFront::new(SearchDirection::RowDecreasing, new_run, 0, img.width - 1));
+                            x1 = max_x + 1;
+                        }
+                    }
+                }
+
+            }
+        }
+
+        return (runs, search_fronts);
+    }
+
+    pub fn scan_left(img: &super::RGBImage, mut x:i32, row:i32, color: (u8,u8,u8), visited: &mut VisitedMap) -> i32
+    {
+        while x>=0 && img.match_at(x, row, color) && ! visited.at(x,row) {
+            x -= 1;
+        }
+        return x+1;
+    }
+
+    pub fn scan_right(img: &super::RGBImage, mut x: i32, row:i32, color: (u8,u8,u8), visited: &mut VisitedMap) -> i32
+    {
+        while x<img.width && img.match_at(x, row, color) && ! visited.at(x,row) {
+            x += 1;
+        }
+        return x-1;
+    }
+
+    pub fn skip_gap_left(img: &super::RGBImage, mut x: i32, row:i32, color: (u8,u8,u8), visited: &mut VisitedMap, min_x:i32) -> Option<i32>
+    {
+        while x>=0 {
+            if visited.at(x, row) {
+                return None
+            }
+            if img.match_at(x, row, color) {
+                break;
+            }
+            x -= 1;
+            if (x < min_x) {
+                return None
+            }
+        }
+        if x >=0 {
+            return Some(x);
+        } else {
+            return None;
+        }
+    }
+
+    pub fn skip_gap_right(img: &super::RGBImage, mut x: i32, row:i32, color: (u8,u8,u8), visited: &mut VisitedMap, max_x:i32) -> Option<i32>
+    {
+        while x<img.width {
+            if visited.at(x, row) {
+                return None
+            }
+            if img.match_at(x,row, color) {
+                break;
+            }
+            x += 1;
+            if x > max_x {
+                return None
+            }
+        }
+        if x <img.width {
+            //println!("skip_gap_right returns {} ; pix={:?}, v={}", x, &img[ (x,row) ], visited.at(x,row));
+            return Some(x);
+        } else {
+            return None;
+        }
+    }
+
+}
+
+//
+
 pub struct StitchFillPattern
 {
     rows : Vec<Vec<f32>>,
