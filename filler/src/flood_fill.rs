@@ -520,14 +520,15 @@ impl SVGRegionDebug
     {
         let mut svg = SVGRegionDebug::new(fname)?;
 
-        for region in regions.iter() {
-            svg.dump_region(&region)?;
+        for i in 0..regions.len() {
+            let region = &regions[i];
+            svg.dump_region(region, Some(format!("{}", i)))?;
         }
 
         Ok(())
     }
 
-    pub fn dump_region(&mut self, region: &FloodStitchRegion) -> Result<(), std::io::Error>
+    pub fn dump_region(&mut self, region: &FloodStitchRegion, label: Option<String>) -> Result<(), std::io::Error>
     {
         let mut d:String = String::from("M");
 
@@ -539,7 +540,16 @@ impl SVGRegionDebug
         }
         d.push_str(" Z");
 
-        let svg = format!(r#"<path d="{}" style="fill:none; stroke:#000; stroke-width: 0.8px; stroke-linejoin: round"/>\n"#, d);
+        let mut svg = format!(r#"<path d="{}" style="fill:none; stroke:#000; stroke-width: 0.8px; stroke-linejoin: round"/>\n"#, d);
+
+        if let Some(label) = label {
+            let mid = &region[region.len()/2];
+            let x = (mid.min_x as f32 + mid.max_x as f32)/2.0;
+            let y = mid.row;
+            let svg2 = format!(r#"<text x="{}" y="{}" style="fill:#0c0; stroke:none; font-family: serif; font-size: 8px">{}</text>"#,
+                               x,y, label);
+            svg.push_str(&svg2);
+        }
 
         return self.f.write_all(svg.as_bytes());
     }
