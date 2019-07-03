@@ -1,4 +1,5 @@
 use super::RGBImage;
+use std::cmp::{max,min};
 
 #[derive(PartialEq)]
 pub enum SearchDirection
@@ -72,35 +73,188 @@ impl VisitedMap
     }
 }
 
+//
+
+type FloodStitchRegion = Vec<PixelRun>;
+
+pub struct RegionAssembler
+{
+    horiz_runs: Vec<PixelRun>,
+    consumed: Vec<bool>,
+}
+
+impl RegionAssembler
+{
+    pub fn new(hr: Vec<PixelRun>) -> RegionAssembler
+    {
+        let consumed = vec![false; hr.len()];
+        return RegionAssembler {
+            horiz_runs: hr,
+            consumed: consumed,
+        }
+    }
+
+    pub fn assemble_regions(hr: Vec<PixelRun>) ->Vec< FloodStitchRegion >
+    {
+        return RegionAssembler::new(hr).assemble_regions_();
+    }
+
+    pub fn assemble_regions_(&mut self) -> Vec< FloodStitchRegion >
+    {
+        let idx0 = match self.index_of_first_run() {
+            None => return vec![],
+            Some(idx) => idx,
+        };
+
+        let mut curr = self.horiz_runs.remove(idx0);
+
+        let mut accum = Vec::new();
+        let mut rval = Vec::new();
+
+        while self.horiz_runs.len()>0 {
+            let connected_above: Vec<usize> = self.connected_runs(&curr, SearchDirection::RowDecreasing);
+            let connected: Vec<usize> = self.connected_runs(&curr, SearchDirection::RowIncreasing);
+            if connected_above.len()==0 {
+                if connected.len()==0 {
+                    // end of a run.  add curr and start over
+                    accum.push(curr);
+                    rval.push(accum);
+
+                    accum = Vec::new();
+                    curr = match self.index_of_first_run() {
+                        None => break,
+                        Some(idx) => self.horiz_runs.remove(idx),
+                    }
+                } else if connected.len() == 1 {
+                    // unambiguous region continuation
+                    accum.push(curr);
+                    curr = self.horiz_runs.remove(connected[0]);
+                } else {
+                    accum.push(curr);
+                    rval.push(accum);
+
+                    accum = Vec::new();
+                    curr = match self.index_of_first_run() {
+                        None => break,
+                        Some(idx) => self.horiz_runs.remove(idx),
+                    }
+                }
+            } else {
+                // splits above means the curr can't be part of the accumulating region
+                rval.push(accum);
+
+                accum = Vec::new();
+                // let's check what will happen below
+
+                if connected.len() ==0 {
+                    accum.push(curr);
+                    // nothing below.  This run is alone and we should push it onto rval and start over
+                    rval.push(accum);
+
+                    accum = Vec::new();
+                    curr = match self.index_of_first_run() {
+                        None => break,
+                        Some(idx) => self.horiz_runs.remove(idx),
+                    }
+                } else if connected.len() == 1 {
+                    accum.push(curr);
+                    curr = self.horiz_runs.remove(connected[0]);
+                } else {
+                    // multiple below.
+                    accum.push(curr);
+                    rval.push(accum);
+
+                    accum = Vec::new();
+                    curr = match self.index_of_first_run() {
+                        None => break,
+                        Some(idx) => self.horiz_runs.remove(idx),
+                    }
+                }
+
+            }
+        }
+
+        accum.push(curr);
+        if accum.len()>0 {
+            rval.push(accum);
+        }
+
+        if true {
+            SVGRegionDebug::dump_regions(&rval, "/tmp/regions.svg");
+        }
+
+        return rval;
+    }
+
+    pub fn index_of_first_run(&self) ->Option<usize>
+    {
+        if self.horiz_runs.len()<1 {
+            return None;
+        }
+
+        let mut rval = 0;
+
+        for i in 1..self.horiz_runs.len() {
+            if self.horiz_runs[i].row < self.horiz_runs[rval].row {
+                rval = i;
+            }
+        }
+        return Some(rval);
+    }
+
+    pub fn connected_runs(&self, base: &PixelRun, dir: SearchDirection) -> Vec<usize>
+    {
+        let mut rval = Vec::new();
+        let y = match dir {
+            SearchDirection::RowIncreasing => base.row + 1,
+            SearchDirection::RowDecreasing => base.row -1,
+        };
+        for i in 0..self.horiz_runs.len() {
+            let hr1 = &self.horiz_runs[i];
+
+            if hr1.row == y && max(base.min_x,hr1.min_x) <= min(base.max_x,hr1.max_x) {
+                rval.push(i);
+            }
+        }
+
+        return rval;
+    }
+}
+
+//
+//
+
 pub fn regionize(img: RGBImage, color: (u8, u8, u8))
 {
-    println!("regionize");
-    let w = img.width;
-    let h = img.height;
-
-    let mut visited = VisitedMap::new(w,h);
-
-    println!(" p[0][0] = {:?}", &img[(0,0)]);
-
-    let addr = find_first_pixel(&img, &color);
-
-    let addr = match addr {
+    let all_found = match find_horiz_runs(&img, color) {
         None => return,
-        Some(a) => a,
+        Some(x) => x,
     };
 
-    let (found, mut searches) = find_first_run(addr.0, addr.1, &img, color);
-    println!(" pixel run {:?}", found);
-    visited.mark_visited(&found);
+    match SVGRegionDebug::dump_strips(&all_found, "/tmp/runs.svg") {
+        Ok(_) => {},
+        Err(e) => println!("disappointment {}", e)
+    }
 
+    let mut ra = RegionAssembler::new(all_found);
+    ra.assemble_regions_();
+}
+
+fn find_horiz_runs(img: &RGBImage, color: (u8, u8, u8)) -> Option<Vec<PixelRun>> {
+//println!("regionize");
+    let mut visited = VisitedMap::new(img.width, img.height);
+    let addr = find_first_pixel(&img, &color)?;
+
+    let (found, mut searches) = find_first_run(addr.0, addr.1, &img, color);
+    //println!(" pixel run {:?}", found);
+    visited.mark_visited(&found);
     let mut all_found = Vec::new();
     all_found.push(found);
-
-    while searches.len()>0 {
+    while searches.len() > 0 {
         let next = searches.pop().unwrap();
         let (found, mut more) = search_for_more_runs(&next, &img, color, &mut visited);
         for run in found.iter() {
-            println!("found more {:?}", run);
+            //println!("found more {:?}", run);
             visited.mark_visited(&run);
             all_found.push(*run);
         }
@@ -108,10 +262,7 @@ pub fn regionize(img: RGBImage, color: (u8, u8, u8))
         searches.append(&mut more);
     }
 
-    match SVGRegionDebug::dump(&all_found, "/tmp/regions.svg") {
-        Ok(_) => {},
-        Err(e) => println!("disappointment {}", e)
-    }
+    Some(all_found)
 }
 
 pub fn find_first_pixel(img: &RGBImage, color: &(u8, u8, u8)) -> Option< (i32, i32) >
@@ -119,7 +270,7 @@ pub fn find_first_pixel(img: &RGBImage, color: &(u8, u8, u8)) -> Option< (i32, i
     for r in 0..img.height {
         for c in 0..img.width {
             if img.match_at(c, r, *color) {
-                println!("found color at r{},c{}", r, c);
+                //println!("found color at r{},c{}", r, c);
                 return Some((r, c));
             }
         }
@@ -164,7 +315,7 @@ pub fn find_first_run(row: i32, col: i32, img: &RGBImage, color: (u8, u8, u8)) -
 pub fn search_for_more_runs(prev: &SearchFront, img: &RGBImage, color: (u8,u8,u8), visited: &mut VisitedMap)
                             -> (Vec<PixelRun>, Vec<SearchFront>)
 {
-    let verbose = true;
+    let verbose = false;
 
     let mut runs = Vec::new();
     let mut search_fronts = Vec::new();
@@ -342,7 +493,7 @@ impl SVGRegionDebug
         } )
     }
 
-    pub fn dump(strips: &Vec<PixelRun>, fname:&str) ->Result<(), std::io::Error>
+    pub fn dump_strips(strips: &Vec<PixelRun>, fname:&str) ->Result<(), std::io::Error>
     {
         let mut svg = SVGRegionDebug::new(fname)?;
 
@@ -357,6 +508,34 @@ impl SVGRegionDebug
     {
         let d = format!("M {},{} H {}", strip.min_x, strip.row, strip.max_x+1);
         let svg = format!(r#"<path d="{}" style="fill:none; stroke:#000; stroke-width: 0.2px"/>\n"#, d);
+
+        return self.f.write_all(svg.as_bytes());
+    }
+
+    pub fn dump_regions(regions: &Vec<FloodStitchRegion>, fname: &str) ->Result<(), std::io::Error>
+    {
+        let mut svg = SVGRegionDebug::new(fname)?;
+
+        for region in regions.iter() {
+            svg.dump_region(&region)?;
+        }
+
+        Ok(())
+    }
+
+    pub fn dump_region(&mut self, region: &FloodStitchRegion) -> Result<(), std::io::Error>
+    {
+        let mut d:String = String::from("M");
+
+        for i in 0..region.len() {
+            d.push_str( &format!(" {},{}", region[i].min_x, region[i].row));
+        }
+        for i in (0..region.len()).rev() {
+            d.push_str( &format!(" {},{}", region[i].max_x, region[i].row));
+        }
+        d.push_str(" Z");
+
+        let svg = format!(r#"<path d="{}" style="fill:none; stroke:#000; stroke-width: 0.8px; stroke-linejoin: round"/>\n"#, d);
 
         return self.f.write_all(svg.as_bytes());
     }
