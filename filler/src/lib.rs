@@ -1,6 +1,7 @@
 extern crate embroidery_stitcher;
 
 use embroidery_stitcher::{EmbroideryStitcher};
+use flood_fill::FloodStitchRegion;
 
 pub mod flood_fill;
 
@@ -471,7 +472,7 @@ impl std::ops::Index<(i32,i32)> for RGBImage
     }
 }
 
-pub fn stitch_fill(es: &mut EmbroideryStitcher, img:RGBImage, color:(u8,u8,u8), plan: &StitchFillPlan)
+pub fn stitch_fill(es: &mut EmbroideryStitcher, img:RGBImage, color:(u8,u8,u8), plan: &StitchFillPlan, x_scale:f32)
 {
     let regions = flood_fill::regionize(img, color);
 
@@ -480,15 +481,26 @@ pub fn stitch_fill(es: &mut EmbroideryStitcher, img:RGBImage, color:(u8,u8,u8), 
         Some(r) => r,
     };
 
-    let region_sequence = flood_fill::sequence_regions(&regions);
+    let pitch:f32 = plan.pitch;
 
-    let mut stitch_points = Vec::new();
+    if let Some(region_sequence) = flood_fill::sequence_regions(&regions) {
+        let mut stitch_points = Vec::new();
 
+        region_sequence.stitch(&mut stitch_points, plan, x_scale);
 
-    stitch_point_list(es, &mut stitch_points);
+        stitch_point_list(es, &mut stitch_points);
+    }
 }
 
 
+pub fn better_mod(num:i32, denom:usize) ->usize
+{
+    let mut rval = num % denom as i32;
+    while rval<0 {
+        rval += denom as i32;
+    }
+    return rval as usize;
+}
 //
 
 pub struct StitchFillPattern
@@ -509,8 +521,8 @@ impl StitchFillPattern
 
     pub fn pattern_for_row(&self, row:i32) -> &Vec<f32>
     {
-        let n_rows = self.rows.len() as i32;
-        let r2:usize = (row%n_rows) as usize;
+        let n_rows = self.rows.len();
+        let r2:usize = better_mod(row, n_rows);
         return & self.rows[r2];
     }
 
