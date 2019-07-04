@@ -1,5 +1,5 @@
 use super::RGBImage;
-use std::cmp::{max,min};
+use std::cmp::{max,min,Ordering};
 
 #[derive(PartialEq)]
 pub enum SearchDirection
@@ -75,6 +75,7 @@ impl VisitedMap
 
 //
 
+#[derive(Clone)]
 pub struct FloodStitchRegion
 {
     min_row: i32,
@@ -102,6 +103,13 @@ impl FloodStitchRegion
             row_count:row_count,
             x_spans:x_spans,
         }
+    }
+
+    pub fn debug_diagram_middle(&self) ->(f32,f32)
+    {
+        let q =  self.x_spans[self.row_count as usize/2];
+        return ((q.0+ q.1)as f32/2.0,
+                self.min_row as f32 + self.row_count as f32/2.0);
     }
 }
 
@@ -252,6 +260,35 @@ impl RegionAssembler
         }
 
         return rval;
+    }
+}
+
+//
+
+pub struct FloodStitchPlan
+{
+    region: FloodStitchRegion,
+    row_increasing: bool,
+    start_left_to_right: bool,
+    successors: Vec<FloodStitchPlan>,
+}
+
+impl FloodStitchPlan
+{
+    pub fn new(region:FloodStitchRegion, row_increasing:bool, start_left_to_right: bool) -> FloodStitchPlan
+    {
+        return FloodStitchPlan {
+            region: region,
+            row_increasing: row_increasing,
+            start_left_to_right: start_left_to_right,
+            successors: Vec::new(),
+        }
+    }
+
+    pub fn ends_left_to_right(&self) -> bool
+    {
+        let nrows = self.region.row_count;
+        return if nrows%2==0 { ! self.start_left_to_right } else { self.start_left_to_right }
     }
 }
 
@@ -505,6 +542,110 @@ pub fn skip_gap_right(img: &RGBImage, mut x: i32, row:i32, color: (u8,u8,u8), vi
     }
 }
 
+//
+
+pub fn find_first<T,F,I>(mut iter: I, cmp: F ) ->Option<T>
+where
+    F: Fn(T,T)->Ordering,
+    I: Iterator<Item=T>,
+    T: Copy
+{
+    let mut rval = None;
+    while true {
+        match iter.next() {
+            None => return rval,
+            Some(x) => match rval {
+                None => { rval = Some(x) },
+                Some(y) => {
+                    if let Ordering::Less = cmp(x,y) {
+                         rval = Some(x);
+                    }
+                }
+
+            }
+        }
+    }
+
+    return rval;
+}
+
+pub fn find_index_of_least<T,F>(list: &Vec<T>, cmp: F ) ->Option<usize>
+where
+    F: Fn(&T,&T)->Ordering,
+{
+    if list.len()<1 {
+        return None;
+    }
+    let mut rval = 0;
+
+    for i in 1..list.len() {
+        if let Ordering::Less = cmp(&list[i], &list[rval]) {
+            rval = i;
+        }
+    }
+
+    return Some(rval);
+}
+
+pub fn sequence_regions(regions: &Vec<FloodStitchRegion>) -> Option<FloodStitchPlan>
+{
+    let first_idx = find_index_of_least(regions, |a,b| a.min_row.cmp(&b.min_row))?;
+
+    let mut handled = vec![false; regions.len()];
+
+    let rval = recurse_region_sequence(regions, &mut handled, first_idx, true, true);
+
+    if let Ok(mut svg) = SVGRegionDebug::new("/tmp/sequence.svg") {
+        for i in 0..regions.len() {
+            svg.dump_region(&regions[i], Some(format!("{}",i)));
+        }
+
+        svg.dump_flood_plan(&rval);
+    }
+
+    return Some(rval);
+}
+
+pub fn recurse_region_sequence(regions: &Vec<FloodStitchRegion>, handled:&mut Vec<bool>, target_idx: usize, row_increasing:bool, start_left_to_right:bool)
+    ->FloodStitchPlan
+{
+    let curr = & regions[target_idx];
+    handled[target_idx] = true;
+
+    let y1 = curr.min_row + curr.row_count;
+    let mut successor_indices:Vec<usize> = (0..regions.len())
+        .filter(|i:&usize| !handled[*i] && regions[*i].min_row == y1)
+        .collect();
+
+    println!("recurse_region_sequence( [{}] )", target_idx);
+    let mut rval = FloodStitchPlan::new(curr.clone(), true, start_left_to_right);
+    if successor_indices.len()>0 {
+
+        let cmp :Box<Fn(&usize,&usize)->Ordering>;
+        let ends_left_to_right = rval.ends_left_to_right();
+        if ends_left_to_right {
+            cmp = Box::new(|a:&usize,b:&usize| a.cmp(b));
+        } else {
+            cmp = Box::new(|a:&usize,b:&usize| b.cmp(a))
+        }
+        successor_indices.sort_by(|a,b|cmp(a,b));
+
+        println!("successors:\t{:?})", successor_indices);
+
+        let mut successors :Vec<FloodStitchPlan> = Vec::new();
+        successors.push(recurse_region_sequence(regions, handled, successor_indices.remove(0), true, !ends_left_to_right));
+        while successor_indices.len() > 0 {
+            successors.push(recurse_region_sequence(regions, handled, successor_indices.remove(0), false, !ends_left_to_right));
+        }
+        successors.reverse();
+        rval.successors.append(&mut successors);
+    }
+
+    return rval;
+}
+
+//
+
 use std::fs::File;
 use std::io::Write;
 
@@ -577,15 +718,37 @@ impl SVGRegionDebug
         let mut svg = format!(r#"<path d="{}" style="fill:none; stroke:#000; stroke-width: 0.8px; stroke-linejoin: round"/>\n"#, d);
 
         if let Some(label) = label {
-            let mid = &region.x_spans[region.row_count as usize/2];
-            let x = (mid.0 as f32 + mid.1 as f32)/2.0;
-            let y = region.min_row + region.row_count/2;
+            let (x,y) = region.debug_diagram_middle();
             let svg2 = format!(r#"<text x="{}" y="{}" style="fill:#0c0; stroke:none; font-family: serif; font-size: 8px">{}</text>"#,
                                x,y, label);
             svg.push_str(&svg2);
         }
 
         return self.f.write_all(svg.as_bytes());
+    }
+
+    pub fn dump_flood_plan(&mut self, plan: &FloodStitchPlan) ->Result<(), std::io::Error>
+    {
+        let mut d = format!("M{}", self.flood_plan_recurse(plan).0);
+
+        let path = format!(r#"<path style="fill:none; stroke:#00f; stroke-width:2px" d="{}"/>\n"#, d);
+
+        return self.f.write_all(path.as_bytes());
+    }
+
+    pub fn flood_plan_recurse(&self, plan: &FloodStitchPlan) -> (String,String)
+    {
+        let(x,y) = plan.region.debug_diagram_middle();
+        let mut d = format!(" {},{}", x,y );
+        let mut retro = String::new();
+        for i in 0..plan.successors.len() {
+            let subplan = &plan.successors[i];
+            d.push_str(&retro);
+            let (outgoing,retro_) = self.flood_plan_recurse(subplan);
+            retro = format!("{} {},{}",retro_,x,y+5.*i as f32);
+            d.push_str(&outgoing)
+        }
+        return (d,retro);
     }
 
     pub fn finish(&mut self) -> Result<(), std::io::Error>

@@ -475,6 +475,13 @@ pub fn stitch_fill(es: &mut EmbroideryStitcher, img:RGBImage, color:(u8,u8,u8), 
 {
     let regions = flood_fill::regionize(img, color);
 
+    let regions = match regions {
+        None => return,
+        Some(r) => r,
+    };
+
+    let region_sequence = flood_fill::sequence_regions(&regions);
+
     let mut stitch_points = Vec::new();
 
 
