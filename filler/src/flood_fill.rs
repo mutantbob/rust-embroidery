@@ -269,18 +269,18 @@ impl RegionAssembler
 pub struct FloodStitchPlan
 {
     region: FloodStitchRegion,
-    reversed: bool, // should we stitch from region.min_row+region.row_count  to region.min_row instead?
+    row_increasing: bool, // should we stitch from region.min_row+region.row_count  to region.min_row instead?
     row0_left_to_right: bool, // what direction would a forward stitch of region.min_row go?
     successors: Vec<FloodStitchPlan>, // the stuff to stitch after we stitch our core, or maybe before if we're reversed.
 }
 
 impl FloodStitchPlan
 {
-    pub fn new(region:FloodStitchRegion, forward:bool, row0_left_to_right: bool) -> FloodStitchPlan
+    pub fn new(region:FloodStitchRegion, row_increasing:bool, row0_left_to_right: bool) -> FloodStitchPlan
     {
         return FloodStitchPlan {
             region: region,
-            reversed: !forward,
+            row_increasing: row_increasing,
             row0_left_to_right: row0_left_to_right,
             successors: Vec::new(),
         }
@@ -294,12 +294,29 @@ impl FloodStitchPlan
 
     pub fn row_left_to_right(&self, row:usize) ->bool
     {
-        return self.reversed != (self.row0_left_to_right == (row%2==0))
+        return self.row0_left_to_right == (row%2==0)
+    }
+
+    pub fn crack_top<F>(&self, x_mapping: F) -> (f32, CrackDirection)
+        where F:Fn(i32)->f32
+    {
+        let row:usize = 0;//if !self.row_increasing { 0 } else { self.region.row_count -1 };
+        let l2r = self.row_left_to_right(row);
+        let span = self.region.x_spans[row];
+
+        let (col,dir) = if self.row_increasing != l2r {
+            (span.1+1, CrackDirection::OrLesser)
+        } else {
+            (span.0, CrackDirection::OrGreater)
+        };
+
+        println!(" crack = {} for plan {:?}", col, self);
+        return (x_mapping(col), dir);
     }
 
     pub fn stitch(&self, point_list: &mut Vec<(f32,f32)>, plan: &super::StitchFillPlan, x_scale:f32)
     {
-        if self.reversed {
+        if !self.row_increasing {
             self.stitch_backward(point_list, plan, x_scale);
         } else {
             self.stitch_forward(point_list, plan, x_scale);
@@ -309,29 +326,56 @@ impl FloodStitchPlan
     pub fn stitch_forward(&self, point_list: &mut Vec<(f32,f32)>, plan: &super::StitchFillPlan, x_scale:f32)
     {
         println!("forward {}", "{");
-        self.stitch_core(point_list, plan, x_scale);
+        use super::stitch_horiz_run2;
 
-        for successor in self.successors.iter() {
-            successor.stitch(point_list, plan, x_scale);
+        {
+            let (x,y) = self.region.debug_diagram_middle();
+            println!("region {},{} ; row_increasing? {}", x, y, self.row_increasing);
         }
+
+        for i in 0..self.region.row_count-1 {
+            let xspan = self.region.x_spans[i];
+
+            let mut x1 = xspan.0 as f32 * x_scale;
+            let mut x2 = (xspan.1+1) as f32 * x_scale;
+            let left_to_right = self.row_left_to_right(i);
+            if !left_to_right {
+                let tmp = x1;x1 = x2;x2 = tmp;
+            }
+            let row = i as i32 + self.region.min_row;
+            stitch_horiz_run2(point_list, x1, x2, -row, plan, true, true);
+        }
+
+        let cracked_runs = self.cracked_runs_for_row(self.region.row_count-1, x_scale, plan);
+
+        self.stitch_cracked_and_successors(point_list, plan, x_scale, cracked_runs);
+
         println!("{}", "}");
     }
 
-    pub fn crack<F>(&self, x_mapping: F) -> (f32, CrackDirection)
-    where F:Fn(i32)->f32
+    pub fn cracked_runs_for_row(&self, row: usize, x_scale:f32, plan: &super::StitchFillPlan) -> Vec<Vec<(f32,f32)>>
     {
-        let row:usize = if self.reversed { 0 } else { self.region.row_count -1 };
-        let l2r = self.row_left_to_right(row);
-        let span = self.region.x_spans[row];
+        use super::stitch_horiz_run2;
 
-        let (col,dir) = if l2r {
-            (span.1, CrackDirection::OrLesser)
-        } else {
-            (span.0, CrackDirection::OrGreater)
-        };
+        let mut first_row_points = Vec::new();
+        let first_left_to_right = self.row_left_to_right(row);
+        let first_span = self.region.x_spans[row];
+        let (x1, x2) = if first_left_to_right { first_span } else { (first_span.1, first_span.0) };
+        let (x1,x2) = ( x1 as f32 * x_scale, x2 as f32*x_scale);
+        let plan_row = self.region.min_row + row as i32; // the row relative to the stitch plan
+        stitch_horiz_run2(&mut first_row_points, x1, x2, -plan_row, plan, true, true);
 
-        println!(" crack = {} for plan {:?}", col, self);
-        return (x_mapping(col), dir);
+        let cracks:Vec<(f32,CrackDirection)> = self.successors.iter().map( |subplan| subplan.crack_top(|col| col as f32*x_scale) ).collect();
+
+        let rval = crack_stitch_points(&first_row_points, &cracks);
+
+        if plan_row == 36 {
+            println!("cracks for row {} = {:?}", plan_row, cracks);
+            println!("result = {:?}", rval);
+        }
+
+        return rval;
+
     }
 
     pub fn stitch_backward(&self, point_list: &mut Vec<(f32,f32)>, plan: &super::StitchFillPlan, x_scale:f32)
@@ -339,55 +383,41 @@ impl FloodStitchPlan
         use super::stitch_horiz_run2;
         println!("backward {}", "{");
 
-        let mut first_row_points = Vec::new();
-        let mut cracked_runs;
-        {
-            let first_left_to_right = self.row_left_to_right(self.region.row_count - 1);
-            let first_span = self.region.x_spans[self.region.row_count - 1];
-            let (x1, x2) = if !first_left_to_right { first_span } else { (first_span.1, first_span.0) };
-            let (x1,x2) = ( x1 as f32 * x_scale, x2 as f32*x_scale);
-            let plan_row = self.region.min_row + self.region.row_count as i32 - 1; // the row relative to the stitch plan
-            stitch_horiz_run2(&mut first_row_points, x1, x2, -plan_row, plan, true, true);
+        let mut cracked_runs = self.cracked_runs_for_row(self.region.row_count - 1, x_scale, plan);
 
-            let cracks:Vec<(f32,CrackDirection)> = self.successors.iter().map( |subplan| subplan.crack(|col| col as f32*x_scale) ).collect();
+        self.stitch_cracked_and_successors(point_list, plan, x_scale, cracked_runs);
 
-            cracked_runs = crack_stitch_points(&first_row_points, &cracks);
-        }
-
-        for si in 0..self.successors.len() {
-            let mut partial = cracked_runs.remove(0);
-            if si>0 || partial.len()>0 {
-                point_list.append(&mut partial);
-            }
-            let succ = & self.successors[si];
-            succ.stitch(point_list, plan, x_scale);
-        }
-        {
-            let mut partial = cracked_runs.remove(0);
-            if partial.len()>0 {
-                point_list.append(&mut partial);
-            }
-        }
-
-        self.stitch_core(point_list, plan, x_scale);
+        self.stitch_core(point_list, plan, x_scale, (0..self.region.row_count-1).rev());
 
         println!("{}", "}");
     }
 
-    pub fn stitch_core(&self, point_list: &mut Vec<(f32,f32)>, plan: &super::StitchFillPlan, x_scale:f32)
+    fn stitch_cracked_and_successors(&self, point_list: &mut Vec<(f32,f32)>, plan: &StitchFillPlan, x_scale: f32, mut cracked_runs: Vec<Vec<(f32,f32)>>) {
+
+        for si in 0..self.successors.len() {
+            let mut partial = cracked_runs.remove(0);
+            if si > 0 || partial.len() > 1 {
+                point_list.append(&mut partial);
+            }
+            let succ = &self.successors[si];
+            succ.stitch(point_list, plan, x_scale);
+        }
+        {
+            let mut partial = cracked_runs.remove(0);
+            if partial.len() > 1 {
+                point_list.append(&mut partial);
+            }
+        }
+    }
+
+    pub fn stitch_core<I>(&self, point_list: &mut Vec<(f32,f32)>, plan: &super::StitchFillPlan, x_scale:f32, range:I)
+        where I:Iterator<Item=usize>
     {
         use super::stitch_horiz_run2;
 
-        let range: std::ops::Range<usize> = 0..self.region.row_count;
-        let range: Box<Iterator<Item=usize>> = if !self.reversed {
-            Box::new(range)
-        } else {
-            Box::new(range.rev())
-        };
-
         {
             let (x,y) = self.region.debug_diagram_middle();
-            println!("region {},{} ; reversed? {}", x, y, self.reversed);
+            println!("region {},{} ; row_increasing? {}", x, y, self.row_increasing);
         }
 
         for i in range {
@@ -721,7 +751,7 @@ pub fn sequence_regions(regions: &Vec<FloodStitchRegion>) -> Option<FloodStitchP
     return Some(rval);
 }
 
-pub fn recurse_region_sequence(regions: &Vec<FloodStitchRegion>, handled:&mut Vec<bool>, target_idx: usize, forward:bool, row0_left_to_right:bool)
+pub fn recurse_region_sequence(regions: &Vec<FloodStitchRegion>, handled:&mut Vec<bool>, target_idx: usize, row_increasing:bool, row0_left_to_right:bool)
     ->FloodStitchPlan
 {
     let curr = & regions[target_idx];
@@ -736,7 +766,7 @@ pub fn recurse_region_sequence(regions: &Vec<FloodStitchRegion>, handled:&mut Ve
         .collect();
 
     println!("recurse_region_sequence( [{}] )", target_idx);
-    let mut rval = FloodStitchPlan::new(curr.clone(), forward, row0_left_to_right);
+    let mut rval = FloodStitchPlan::new(curr.clone(), row_increasing, row0_left_to_right);
     if successor_indices.len()>0 {
 
         let cmp :Box<Fn(&usize,&usize)->Ordering>;
@@ -760,16 +790,13 @@ pub fn recurse_region_sequence(regions: &Vec<FloodStitchRegion>, handled:&mut Ve
         println!("successors:\t{:?})", successor_indices);
 
         let mut successors :Vec<FloodStitchPlan> = Vec::new();
-        successors.push(recurse_region_sequence(regions, handled, successor_indices.remove(0), true, !ends_left_to_right));
+        successors.push(recurse_region_sequence(regions, handled, successor_indices.remove(0), row_increasing, !ends_left_to_right));
         while successor_indices.len() > 0 {
             successors.push(recurse_region_sequence(regions, handled, successor_indices.remove(0), false, !ends_left_to_right));
         }
         successors.reverse();
         rval.successors.append(&mut successors);
 
-        if target_idx==1 {
-            println!("{:?}", rval);
-        }
     }
 
     return rval;
@@ -940,7 +967,7 @@ mod test
         match sequence_regions(&vec![r1,r2, r3]) {
             None => assert!(false),
             Some(plan) => {
-                assert_eq!(plan.reversed, false);
+                assert_eq!(!plan.row_increasing, false);
 
                 assert_eq!(plan.successors.len(), 2);
 
@@ -948,14 +975,14 @@ mod test
                 println!("{:?}", plan2);
                 assert_eq!(plan2.region.min_row, 2);
                 assert_eq!(plan2.region.x_spans[0].0, 70);
-                assert_eq!(plan2.reversed, true);
+                assert_eq!(!plan2.row_increasing, true);
                 assert_eq!(plan2.row0_left_to_right, true);
 
                 let plan3:&FloodStitchPlan = &plan.successors[1];
                 println!("{:?}", plan3);
                 assert_eq!(plan3.region.min_row, 2);
                 assert_eq!(plan3.region.x_spans[0].0, 10);
-                assert_eq!(plan3.reversed, false);
+                assert_eq!(!plan3.row_increasing, false);
                 assert_eq!(plan3.row0_left_to_right, true);
             }
         }
@@ -990,7 +1017,7 @@ mod test
         match sequence_regions(&vec![r1,r2, r3, r4]) {
             None => assert!(false),
             Some(plan) => {
-                assert_eq!(plan.reversed, false);
+                assert_eq!(!plan.row_increasing, false);
 
                 assert_eq!(plan.successors.len(), 2);
 
@@ -999,13 +1026,13 @@ mod test
                     println!("{:?}", plan2);
                     assert_eq!(plan2.region.min_row, 2);
                     assert_eq!(plan2.region.x_spans[0].0, 70);
-                    assert_eq!(plan2.reversed, true);
+                    assert_eq!(!plan2.row_increasing, true);
                     assert_eq!(plan2.row0_left_to_right, true);
 
                     assert_eq!(plan2.successors.len(), 1);
                     let plan3 = &plan2.successors[0];
                     assert_eq!(plan3.region.min_row, 4);
-                    assert_eq!(plan3.reversed, false);
+                    assert_eq!(!plan3.row_increasing, false);
                     assert_eq!(plan2.row0_left_to_right, true);
                 }
 
@@ -1013,10 +1040,54 @@ mod test
                 println!("{:?}", plan4);
                 assert_eq!(plan4.region.min_row, 2);
                 assert_eq!(plan4.region.x_spans[0].0, 10);
-                assert_eq!(plan4.reversed, false);
+                assert_eq!(!plan4.row_increasing, false);
                 assert_eq!(plan4.row0_left_to_right, true);
             }
         }
 
+    }
+
+    #[test]
+    fn test_crack_direction_1()
+    {
+        let r1 = FloodStitchRegion::new(&vec![
+        PixelRun{
+            row:6,
+            min_x:24,
+            max_x:50,
+        }, PixelRun{
+            row:7,
+            min_x:20,
+            max_x:52,
+        },
+        ]);
+        let fsp = FloodStitchPlan ::new(r1, false, true);
+
+        let crack = fsp.crack_top(|x| x as f32);
+
+        assert_eq!(crack.0, 51.);
+        assert_eq!(crack.1, CrackDirection::OrLesser);
+    }
+
+    #[test]
+    fn test_crack_direction_2()
+    {
+        let r1 = FloodStitchRegion::new(&vec![
+        PixelRun{
+            row:6,
+            min_x:24,
+            max_x:50,
+        }, PixelRun{
+            row:7,
+            min_x:20,
+            max_x:52,
+        },
+        ]);
+        let fsp = FloodStitchPlan ::new(r1, true, true);
+
+        let crack = fsp.crack_top(|x| x as f32);
+
+        assert_eq!(crack.0, 24.);
+        assert_eq!(crack.1, CrackDirection::OrGreater);
     }
 }
