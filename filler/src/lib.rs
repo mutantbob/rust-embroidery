@@ -472,7 +472,7 @@ impl std::ops::Index<(i32,i32)> for RGBImage
     }
 }
 
-pub fn stitch_fill(es: &mut EmbroideryStitcher, img:RGBImage, color:(u8,u8,u8), plan: &StitchFillPlan, x_scale:f32)
+pub fn image_to_stitches(stitch_points: &mut Vec<(f32,f32)>, img:RGBImage, color:(u8,u8,u8), plan: &StitchFillPlan, x_scale:f32)
 {
     let regions = flood_fill::regionize(img, color);
 
@@ -482,12 +482,18 @@ pub fn stitch_fill(es: &mut EmbroideryStitcher, img:RGBImage, color:(u8,u8,u8), 
     };
 
     if let Some(region_sequence) = flood_fill::sequence_regions(&regions) {
-        let mut stitch_points = Vec::new();
-
-        region_sequence.stitch(&mut stitch_points, plan, x_scale);
-
-        stitch_point_list(es, &mut stitch_points);
+        region_sequence.stitch(stitch_points, plan, x_scale);
     }
+}
+
+pub fn stitch_fill(es: &mut EmbroideryStitcher, img:RGBImage, color:(u8,u8,u8), plan: &StitchFillPlan, x_scale:f32)
+{
+    let mut stitch_points = Vec::new();
+
+    image_to_stitches(&mut stitch_points,img, color, plan, x_scale);
+    println!("stitch_fill, {} points", stitch_points.len());
+
+    stitch_point_list(es, &mut stitch_points);
 }
 
 
