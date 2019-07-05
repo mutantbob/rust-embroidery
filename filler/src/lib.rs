@@ -1,9 +1,9 @@
 extern crate embroidery_stitcher;
 
 use embroidery_stitcher::{EmbroideryStitcher};
-use flood_fill::FloodStitchRegion;
 
 pub mod flood_fill;
+pub mod canyon_navigator;
 
 pub fn stitch_point_list(es: &mut EmbroideryStitcher, point_list: &mut Vec<(f32,f32)>) -> Result<(), std::io::Error>
 {

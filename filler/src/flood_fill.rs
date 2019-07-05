@@ -78,9 +78,9 @@ impl VisitedMap
 #[derive(Debug,Clone)]
 pub struct FloodStitchRegion
 {
-    min_row: i32,
-    row_count: usize,
-    x_spans: Vec<(i32,i32)>,
+    pub min_row: i32,
+    pub row_count: usize,
+    pub x_spans: Vec<(i32,i32)>,
 }
 
 impl FloodStitchRegion
@@ -268,10 +268,10 @@ impl RegionAssembler
 #[derive(Debug)]
 pub struct FloodStitchPlan
 {
-    region: FloodStitchRegion,
-    row_increasing: bool, // should we stitch from region.min_row+region.row_count  to region.min_row instead?
-    row0_left_to_right: bool, // what direction would a forward stitch of region.min_row go?
-    successors: Vec<FloodStitchPlan>, // the stuff to stitch after we stitch our core, or maybe before if we're reversed.
+    pub region: FloodStitchRegion,
+    pub row_increasing: bool, // should we stitch from region.min_row+region.row_count  to region.min_row instead?
+    pub row0_left_to_right: bool, // what direction would a forward stitch of region.min_row go?
+    pub successors: Vec<FloodStitchPlan>, // the stuff to stitch after we stitch our core, or maybe before if we're reversed.
 }
 
 impl FloodStitchPlan
@@ -392,14 +392,31 @@ impl FloodStitchPlan
         println!("{}", "}");
     }
 
-    fn stitch_cracked_and_successors(&self, point_list: &mut Vec<(f32,f32)>, plan: &StitchFillPlan, x_scale: f32, mut cracked_runs: Vec<Vec<(f32,f32)>>) {
-
+    fn stitch_cracked_and_successors(&self, point_list: &mut Vec<(f32,f32)>, plan: &StitchFillPlan, x_scale: f32, mut cracked_runs: Vec<Vec<(f32,f32)>>)
+    {
+        use canyon_navigator::calculate_run;
         for si in 0..self.successors.len() {
             let mut partial = cracked_runs.remove(0);
             if si > 0 || partial.len() > 1 {
                 point_list.append(&mut partial);
             }
+
             let succ = &self.successors[si];
+
+            if ! succ.row_increasing {
+                let xy: Option<(f32, f32)> = match point_list.last() {
+                    None => None,
+                    Some(xy2) => Some(*xy2),
+                };
+
+                if let Some(xy) = xy {
+                    /*for i in point_list.len()-5..point_list.len() {
+                    println!("PL tail {:?}", point_list[i]);
+                }*/
+                    calculate_run(point_list, xy, x_scale, plan.pitch, succ, 3.);
+                }
+            }
+
             succ.stitch(point_list, plan, x_scale);
         }
         {
@@ -415,10 +432,12 @@ impl FloodStitchPlan
     {
         use super::stitch_horiz_run2;
 
+/*
         {
             let (x,y) = self.region.debug_diagram_middle();
             println!("region {},{} ; row_increasing? {}", x, y, self.row_increasing);
         }
+*/
 
         for i in range {
 
