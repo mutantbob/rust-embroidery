@@ -108,13 +108,14 @@ fn calc_dxdys(x0:f32, y0:f32, region:&FloodStitchRegion, row:usize, scale_x:f32,
 
 fn calc_clamped_dx_dy_for_length(length: f32, dxdy: f32, max_dy: f32) -> (f32, f32)
 {
-    let (dx, mut dy) = calc_dx_dy_for_length(length, dxdy);
+    let (dx, dy) = calc_dx_dy_for_length(length, dxdy);
     if dy < max_dy {
         let dy2 = max_dy;
         let dx = dx * dy2 / dy;
-        dy = dy2;
+        return (dx,dy2);
+    } else {
+        return (dx, dy);
     }
-    (dx, dy)
 }
 
 fn calc_dx_dy_for_length(length: f32, dxdy: f32) -> (f32, f32) {
