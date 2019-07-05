@@ -380,10 +380,9 @@ impl FloodStitchPlan
 
     pub fn stitch_backward(&self, point_list: &mut Vec<(f32,f32)>, plan: &super::StitchFillPlan, x_scale:f32)
     {
-        use super::stitch_horiz_run2;
         println!("backward {}", "{");
 
-        let mut cracked_runs = self.cracked_runs_for_row(self.region.row_count - 1, x_scale, plan);
+        let cracked_runs = self.cracked_runs_for_row(self.region.row_count - 1, x_scale, plan);
 
         self.stitch_cracked_and_successors(point_list, plan, x_scale, cracked_runs);
 
@@ -715,7 +714,7 @@ where
     T: Copy
 {
     let mut rval = None;
-    while true {
+    loop {
         match iter.next() {
             None => return rval,
             Some(x) => match rval {
@@ -729,8 +728,6 @@ where
             }
         }
     }
-
-    return rval;
 }
 
 pub fn find_index_of_least<T,F>(list: &Vec<T>, cmp: F ) ->Option<usize>
@@ -916,7 +913,7 @@ impl SVGRegionDebug
 
     pub fn dump_flood_plan(&mut self, plan: &FloodStitchPlan) ->Result<(), std::io::Error>
     {
-        let mut d = format!("M{}", self.flood_plan_recurse(plan).0);
+        let d = format!("M{}", self.flood_plan_recurse(plan).0);
 
         let path = format!(r#"<path style="fill:none; stroke:#00f; stroke-width:2px" d="{}"/>\n"#, d);
 

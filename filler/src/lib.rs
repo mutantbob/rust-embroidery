@@ -481,8 +481,6 @@ pub fn stitch_fill(es: &mut EmbroideryStitcher, img:RGBImage, color:(u8,u8,u8), 
         Some(r) => r,
     };
 
-    let pitch:f32 = plan.pitch;
-
     if let Some(region_sequence) = flood_fill::sequence_regions(&regions) {
         let mut stitch_points = Vec::new();
 
