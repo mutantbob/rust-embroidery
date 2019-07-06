@@ -17,6 +17,7 @@ struct CanyonParams
 
 }
 
+#[derive(Debug)]
 enum CanyonResult {
     HitCorner(f32, f32), // dxdy, y2
     HomeRun(f32, f32), //end_x, end_y
@@ -24,54 +25,71 @@ enum CanyonResult {
 
 impl CanyonParams
 {
-    pub fn concat(mut plan: &FloodStitchPlan) -> FloodStitchRegion
+    pub fn concat(mut plan: &FloodStitchPlan) -> FloodStitchPlan
     {
         let min_row = plan.region.min_row;
         let mut row_count=0;
         let mut x_spans:Vec<(i32,i32)> = Vec::new();
 
+        let row0_l2r = plan.row0_left_to_right;
+
         loop {
             row_count += plan.region.row_count;
-            x_spans.append( &mut plan.region.x_spans.clone());
+            let mut spans_copy = plan.region.x_spans.clone();
+            //println!("did it eat ? {}", plan.region.x_spans.len());
+            x_spans.append( &mut spans_copy);
             match plan.successors.first() {
                 None => break,
-                Some(x) => plan = x,
+                Some(succ) => {
+                    if !succ.row_increasing {
+                        plan = succ
+                    } else {
+                        break;
+                    }
+                },
             }
         }
-        return FloodStitchRegion{
+        let region = FloodStitchRegion {
             min_row: min_row,
             row_count: row_count,
             x_spans: x_spans,
         };
+        return FloodStitchPlan ::new(region, false, row0_l2r, 0);
     }
 
     pub fn calculate_run(&self, point_list:&mut Vec<(f32,f32)>,mut start_xy:(f32,f32), mut plan: &FloodStitchPlan)
     {
         let meta = CanyonParams::concat(plan) ;
-        println!("{:?}", meta);
+        //println!("{:?}", meta);
 
         loop {
-            let cr:CanyonResult = self.one_pass(start_xy, plan);
-
+            let cr:CanyonResult = self.one_pass(start_xy, &meta);
+            println!("one_pass() = {:?}", cr);
             match cr {
                 CanyonResult::HitCorner(dxdy, y4) => {
                     let(x0,y0) = start_xy;
                     let max_dy = y4 - y0;
                     let (dx, dy) = calc_clamped_dx_dy_for_length(self.run_quantum, dxdy, max_dy);
+                    //println!("dx={}; dy={}; y4={}; max_dy={}", dx,dy,y4, max_dy);
                     let y1 = y0 + dy;
                     let next_xy = (x0 + dx, y1);
-                    println!("stitch point {:?}", next_xy);
+                    //println!("stitch point {:?}", next_xy);
                     point_list.push(next_xy);
-
-                    let row1 = y1 / self.scale_y - plan.region.min_row as f32;
-                    if row1 > plan.region.row_count as f32 {
-                        plan = & plan.successors[0];
-                    }
+                    start_xy = next_xy;
                 },
                 CanyonResult::HomeRun(x9,y9) => {
                     stitch_home_run_2(point_list, start_xy, (x9,y9), self.run_quantum);
                     break;
                 }
+            }
+        }
+
+        for i in 0..point_list.len() {
+            if point_list[i].0.is_nan() {
+                panic!("NaN at [{}/{}].0",i, point_list.len());
+            }
+            if point_list[i].1.is_nan() {
+                panic!("NaN at [{}].1",i);
             }
         }
     }
@@ -80,50 +98,38 @@ impl CanyonParams
     {
 
         let (x0,y0) = start_xy;
-        println!("calculate_run(,{:?},", start_xy);
+        //println!("calculate_run(,{:?},", start_xy);
         let y_for_subrow = |row:i32| -(plan.region.min_row + row)as f32 * self.scale_y;
 
         let y1 = y_for_subrow(0);
-        let row0 = max(0, 1+ ((y1-y0) / self.scale_y).floor() as i32) as usize;
+        let row0 = max(0, 1+ ((y1-y0) / self.scale_y +0.00001).floor() as i32) as usize;
         println!("row for {} = {} *{} +{} ", y0, row0, self.scale_y, y1);
         if row0 < plan.region.row_count {
-
-
             let (mut min_dxdy, mut max_dxdy) = calc_dxdys(x0, y0, &plan.region, row0, self.scale_x, self.scale_y);
 
             return self.recurse_calculate_run_2(start_xy, plan, min_dxdy, max_dxdy);
 
         } else {
-            match plan.successors.first() {
-                None => {
-                    let (x9, y9) = plan.first_stitch_point(|row| row as f32*self.scale_y);
-                        return CanyonResult::HomeRun(x9, y9);
-                    },
-                Some(succ) => {
-                    return self.one_pass(start_xy, succ);
-                },
-            }
+            let (x9, y9) = plan.first_stitch_point(|row| -(row as f32*self.scale_y));
+            return CanyonResult::HomeRun(x9, y9);
         }
     }
 
-    fn handle_tail(&self, mut start_xy: (f32, f32), plan: &FloodStitchPlan, min_dxdy:f32, max_dxdy:f32) -> CanyonResult {
-        match plan.successors.first() {
-            None => {
-                let (x9, y9) = plan.first_stitch_point(|row| row as f32*self.scale_y);
+    fn handle_tail(&self, mut start_xy: (f32, f32), plan: &FloodStitchPlan, min_dxdy:f32, max_dxdy:f32) -> CanyonResult
+    {
+        //println!("handle_tail({:?},,{},{}", start_xy, min_dxdy, max_dxdy);
 
-                let dxdy = (x9 - start_xy.0) / (y9 - start_xy.1);
+        let (x9, y9) = plan.first_stitch_point(|row| (0.- row as f32*self.scale_y) );
+        //println!("first_stitch_point = {},{}", x9,y9);
 
-                if dxdy < min_dxdy {
-                    return CanyonResult::HitCorner(min_dxdy, y9);
-                } else if dxdy > max_dxdy {
-                    return CanyonResult::HitCorner(max_dxdy, y9)
-                } else {
-                    return CanyonResult::HomeRun(x9, y9);
-                }
-            },
-            Some(succ) => {
-                return self.one_pass(start_xy, succ);
-            },
+        let dxdy = (x9 - start_xy.0) / (y9 - start_xy.1);
+
+        if dxdy < min_dxdy {
+            return CanyonResult::HitCorner(min_dxdy, y9);
+        } else if dxdy > max_dxdy {
+            return CanyonResult::HitCorner(max_dxdy, y9)
+        } else {
+            return CanyonResult::HomeRun(x9, y9);
         }
     }
 
@@ -286,7 +292,7 @@ fn stitch_home_run_2(point_list: &mut Vec<(f32,f32)>, (x0,y0):(f32,f32), (x9,y9)
     let seg_count = (dist/run_quantum).ceil();
 
     let i=1;
-    while (i as f32) <seg_count {
+    for i in 1..(seg_count.ceil().ceil() as i32) {
         let x = x0 + dx * i as f32 / seg_count;
         let y = y0 + dy * i as f32 / seg_count;
         point_list.push( (x,y) );
@@ -299,6 +305,9 @@ fn calc_dxdys(x0:f32, y0:f32, region:&FloodStitchRegion, row:usize, scale_x:f32,
     let x1 = region.x_spans[row].0 as f32 * scale_x;
     let x2 = (region.x_spans[row].1+1) as f32 * scale_x;
     let dy = y1 - y0;
+    if dy==0. {
+        panic!("calc_dxdys {} == {}", y1, y0);
+    }
     let a_dxdy = (x1 - x0) / dy;
     println!("{} = ({}-{})/({}-{})", a_dxdy, x1, x0, y1, y0);
     let b_dxdy = (x2-x0)/ dy;

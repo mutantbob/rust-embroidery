@@ -272,17 +272,19 @@ pub struct FloodStitchPlan
     pub row_increasing: bool, // should we stitch from region.min_row+region.row_count  to region.min_row instead?
     pub row0_left_to_right: bool, // what direction would a forward stitch of region.min_row go?
     pub successors: Vec<FloodStitchPlan>, // the stuff to stitch after we stitch our core, or maybe before if we're reversed.
+    pub tag: usize, // just used in debugging
 }
 
 impl FloodStitchPlan
 {
-    pub fn new(region:FloodStitchRegion, row_increasing:bool, row0_left_to_right: bool) -> FloodStitchPlan
+    pub fn new(region:FloodStitchRegion, row_increasing:bool, row0_left_to_right: bool, tag: usize) -> FloodStitchPlan
     {
         return FloodStitchPlan {
             region: region,
             row_increasing: row_increasing,
             row0_left_to_right: row0_left_to_right,
             successors: Vec::new(),
+            tag:tag,
         }
     }
 
@@ -343,7 +345,7 @@ impl FloodStitchPlan
 
     pub fn stitch_forward(&self, point_list: &mut Vec<(f32,f32)>, plan: &super::StitchFillPlan, x_scale:f32)
     {
-        println!("forward {}", "{");
+        println!("forward_{} {{", self.tag);
         use super::stitch_horiz_run2;
 
         {
@@ -368,7 +370,7 @@ impl FloodStitchPlan
 
         self.stitch_cracked_and_successors(point_list, plan, x_scale, cracked_runs);
 
-        println!("{}", "}");
+        println!("}}{}", self.tag);
     }
 
     pub fn cracked_runs_for_row(&self, row: usize, x_scale:f32, plan: &super::StitchFillPlan) -> Vec<Vec<(f32,f32)>>
@@ -398,7 +400,7 @@ impl FloodStitchPlan
 
     pub fn stitch_backward(&self, point_list: &mut Vec<(f32,f32)>, plan: &super::StitchFillPlan, x_scale:f32)
     {
-        println!("backward {}", "{");
+        println!("backward_{} {{", self.tag);
 
         let cracked_runs = self.cracked_runs_for_row(self.region.row_count - 1, x_scale, plan);
 
@@ -406,7 +408,7 @@ impl FloodStitchPlan
 
         self.stitch_core(point_list, plan, x_scale, (0..self.region.row_count-1).rev());
 
-        println!("{}", "}");
+        println!("}}{}", self.tag);
     }
 
     fn stitch_cracked_and_successors(&self, point_list: &mut Vec<(f32,f32)>, plan: &StitchFillPlan, x_scale: f32, mut cracked_runs: Vec<Vec<(f32,f32)>>)
@@ -800,7 +802,7 @@ pub fn recurse_region_sequence(regions: &Vec<FloodStitchRegion>, handled:&mut Ve
         .collect();
 
     println!("recurse_region_sequence( [{}] )", target_idx);
-    let mut rval = FloodStitchPlan::new(curr.clone(), row_increasing, row0_left_to_right);
+    let mut rval = FloodStitchPlan::new(curr.clone(), row_increasing, row0_left_to_right, target_idx );
     if successor_indices.len()>0 {
 
         let cmp :Box<Fn(&usize,&usize)->Ordering>;
