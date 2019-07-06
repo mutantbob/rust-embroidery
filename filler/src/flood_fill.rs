@@ -359,18 +359,7 @@ impl FloodStitchPlan
             println!("region {},{} ; row_increasing? {}", x, y, self.row_increasing);
         }
 
-        for i in 0..self.region.row_count-1 {
-            let xspan = self.region.x_spans[i];
-
-            let mut x1 = xspan.0 as f32 * x_scale;
-            let mut x2 = (xspan.1+1) as f32 * x_scale;
-            let left_to_right = self.row_left_to_right(i);
-            if !left_to_right {
-                let tmp = x1;x1 = x2;x2 = tmp;
-            }
-            let row = i as i32 + self.region.min_row;
-            stitch_horiz_run2(point_list, x1, x2, -row, plan, true, true);
-        }
+        self.stitch_core(point_list, plan, x_scale, 0..(self.region.row_count-1));
 
         let cracked_runs = self.cracked_runs_for_row(self.region.row_count-1, x_scale, plan);
 
