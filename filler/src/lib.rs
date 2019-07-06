@@ -378,7 +378,7 @@ pub fn index_to_crack(stitch_points: &Vec<(f32,f32)>, crack: (f32, CrackDirectio
         // ex: 100, 90 , 80, 65
         for i in 0..stitch_points.len() {
             let x = stitch_points[i].0;
-            println!("checking {} to {} at {}",crack.0, x, i);
+            //println!("checking {} to {} at {}",crack.0, x, i);
             match crack.1 {
                 CrackDirection::OrGreater => {
                     if crack.0 == x { return i as i32; }

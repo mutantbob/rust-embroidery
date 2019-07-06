@@ -107,7 +107,36 @@ impl CanyonParams
         if row0 < plan.region.row_count {
             let (mut min_dxdy, mut max_dxdy) = calc_dxdys(x0, y0, &plan.region, row0, self.scale_x, self.scale_y);
 
-            return self.recurse_calculate_run_2(start_xy, plan, min_dxdy, max_dxdy);
+            let y_for_subrow = |row:i32| -(plan.region.min_row + row)as f32 * self.scale_y;
+
+            let (x0,y0) = start_xy;
+            let y1 = y_for_subrow(0);
+            let row0 = max(0, 1+((y1-y0) / self.scale_y).floor() as i32) as usize;
+            //println!("row for {} = {} *{} +{} ", y0, row0, self.scale_y, y1);
+
+            if row0 < plan.region.row_count {
+                for i in (row0)..plan.region.row_count {
+                    let (min, max) = calc_dxdys(x0, y0, &plan.region, i, self.scale_x, self.scale_y);
+
+                    if max < min_dxdy {
+                        let y2 = y_for_subrow(i as i32);
+                        return CanyonResult::HitCorner(min_dxdy, y2);
+
+                    } else if min > max_dxdy {
+                        let y2 = y_for_subrow(i as i32);
+                        return CanyonResult::HitCorner(max_dxdy, y2);
+                    }
+
+                    if min>min_dxdy {
+                        min_dxdy = min;
+                    }
+                    if max < max_dxdy {
+                        max_dxdy = max;
+                    }
+                }
+            }
+
+            return self.handle_tail(start_xy, plan, min_dxdy, max_dxdy);
 
         } else {
             let (x9, y9) = plan.first_stitch_point(|row| -(row as f32*self.scale_y));
@@ -132,112 +161,6 @@ impl CanyonParams
             return CanyonResult::HomeRun(x9, y9);
         }
     }
-
-    pub fn recurse_calculate_run_2(&self,start_xy:(f32,f32), plan: &FloodStitchPlan, mut min_dxdy:f32, mut max_dxdy:f32) ->CanyonResult
-    {
-        let y_for_subrow = |row:i32| -(plan.region.min_row + row)as f32 * self.scale_y;
-
-        let (x0,y0) = start_xy;
-        let y1 = y_for_subrow(0);
-        let row0 = max(0, 1+((y1-y0) / self.scale_y).floor() as i32) as usize;
-        println!("row for {} = {} *{} +{} ", y0, row0, self.scale_y, y1);
-
-        if row0 < plan.region.row_count {
-            for i in (row0)..plan.region.row_count {
-                let (min, max) = calc_dxdys(x0, y0, &plan.region, i, self.scale_x, self.scale_y);
-
-                if max < min_dxdy {
-                    let y2 = y_for_subrow(i as i32);
-                    return CanyonResult::HitCorner(min_dxdy, y2);
-
-                } else if min > max_dxdy {
-                    let y2 = y_for_subrow(i as i32);
-                    return CanyonResult::HitCorner(max_dxdy, y2);
-                }
-
-                if min>min_dxdy {
-                    min_dxdy = min;
-                }
-                if max < max_dxdy {
-                    max_dxdy = max;
-                }
-            }
-        }
-
-        return self.handle_tail(start_xy, plan, min_dxdy, max_dxdy);
-
-    }
-
-    pub fn recurse_calculate_run_stage1(&self, point_list:&mut Vec<(f32,f32)>,start_xy:(f32,f32), plan: &FloodStitchPlan)
-    {
-        let (x0,y0) = start_xy;
-        println!("calculate_run(,{:?},", start_xy);
-        let y_for_subrow = |row:i32| -(plan.region.min_row + row)as f32 * self.scale_y;
-
-        let y1 = y_for_subrow(0);
-        let row0 = max(0, 1+ ((y1-y0) / self.scale_y).floor() as i32) as usize;
-        println!("row for {} = {} *{} +{} ", y0, row0, self.scale_y, y1);
-        if row0 >= plan.region.row_count {
-            return
-        }
-
-        let (mut min_dxdy, mut max_dxdy) = calc_dxdys(x0, y0, &plan.region, row0, self.scale_x, self.scale_y);
-
-        self.recurse_calculate_run(point_list, start_xy, plan, min_dxdy, max_dxdy);
-    }
-
-    pub fn recurse_calculate_run(&self, point_list:&mut Vec<(f32,f32)>,start_xy:(f32,f32), plan: &FloodStitchPlan, mut min_dxdy:f32, mut max_dxdy:f32)
-    {
-        let y_for_subrow = |row:i32| -(plan.region.min_row + row)as f32 * self.scale_y;
-
-        let (x0,y0) = start_xy;
-        let y1 = y_for_subrow(0);
-        let row0 = max(0, 1+((y1-y0) / self.scale_y).floor() as i32) as usize;
-        println!("row for {} = {} *{} +{} ", y0, row0, self.scale_y, y1);
-
-        if row0 < plan.region.row_count {
-            for i in (row0)..plan.region.row_count {
-                let (min, max) = calc_dxdys(x0, y0, &plan.region, i, self.scale_x, self.scale_y);
-
-                if max < min_dxdy {
-                    println!("fence : new max {} < old min {}", max, min_dxdy);
-                    let y2 = y_for_subrow(i as i32);
-                    let max_dy = y2 - y0;
-                    let (dx, dy) = calc_clamped_dx_dy_for_length(self.run_quantum, min_dxdy, max_dy);
-                    let next_xy = (x0 + dx, y0 + dy);
-                    println!("stitch point {:?}", next_xy);
-                    point_list.push(next_xy);
-                    return self.recurse_calculate_run_stage1(point_list, next_xy, plan);
-                } else if min > max_dxdy {
-                    println!("fence : new min {} > old max {}", min, max_dxdy);
-
-                    let y2 = y_for_subrow(i as i32);
-                    let max_dy = y2 - y0;
-                    let (dx, dy) = calc_clamped_dx_dy_for_length(self.run_quantum, max_dxdy, max_dy);
-                    let next_xy = (x0 + dx, y0 + dy);
-                    println!("stitch point {:?}", next_xy);
-                    point_list.push(next_xy);
-                    return self.recurse_calculate_run_stage1(point_list, next_xy, plan);
-                }
-
-                if min>min_dxdy {
-                    min_dxdy = min;
-                }
-                if max < max_dxdy {
-                    max_dxdy = max;
-                }
-            }
-        }
-
-        match plan.successors.first() {
-            None => {
-                stitch_home_run(point_list, &plan, self.run_quantum, x0, y0, y_for_subrow, min_dxdy, max_dxdy)
-            },
-            Some(succ) => {
-                self.recurse_calculate_run(point_list, start_xy, succ, min_dxdy, max_dxdy);
-            },
-        }
-    }
 }
 
 pub fn calculate_run(point_list:&mut Vec<(f32,f32)>,start_xy:(f32,f32), scale_x:f32, scale_y:f32, plan: &FloodStitchPlan, run_quantum:f32)
@@ -247,41 +170,8 @@ pub fn calculate_run(point_list:&mut Vec<(f32,f32)>,start_xy:(f32,f32), scale_x:
         scale_y:scale_y,
         run_quantum:run_quantum,
     };
-    if false {
-        params.recurse_calculate_run_stage1(point_list, start_xy, plan);
-    } else {
-        params.calculate_run(point_list, start_xy, plan);
-    }
 
-    //panic!("debug");
-}
-
-fn stitch_home_run<F>(point_list: &mut Vec<(f32,f32)>, plan: &&FloodStitchPlan, run_quantum: f32, x0: f32, y0: f32, y_for_subrow: F, mut min_dxdy: f32, mut max_dxdy: f32) -> ()
-    where F:Fn(i32)->f32
-{
-    let y2 = y_for_subrow(plan.region.row_count as i32);
-    let (dx, dy) = calc_dx_dy_for_length(run_quantum, 0.5 * (min_dxdy + max_dxdy));
-    let mut i = 1.;
-    loop {
-        let y1 = y0 + i * dy;
-        println!("if {} < {} {{ break }}", y1, y2);
-        if y1 < y2 {
-            break
-        }
-        let x1 = x0 + i * dx;
-
-        println!("{},{} for {}", x1, y1, i);
-
-        point_list.push((x1, y1));
-
-        i += 1.;
-    }
-    if let Some(xy) = point_list.last() {
-        println!("end of run {:?}", xy);
-        //let y = y_for_subrow(plan.region.row_count as i32-1);
-        let x_span = &plan.region.x_spans[plan.region.x_spans.len() - 1];
-        println!(" x span {:?}", x_span);
-    }
+    params.calculate_run(point_list, start_xy, plan);
 }
 
 fn stitch_home_run_2(point_list: &mut Vec<(f32,f32)>, (x0,y0):(f32,f32), (x9,y9):(f32,f32), run_quantum:f32)
@@ -295,6 +185,7 @@ fn stitch_home_run_2(point_list: &mut Vec<(f32,f32)>, (x0,y0):(f32,f32), (x9,y9)
     for i in 1..(seg_count.ceil().ceil() as i32) {
         let x = x0 + dx * i as f32 / seg_count;
         let y = y0 + dy * i as f32 / seg_count;
+        println!("{},{} = {},{} + <{},{}>*{}/{}", x,y, x0,y0, dx,dy, i, seg_count);
         point_list.push( (x,y) );
     }
 }
@@ -309,10 +200,10 @@ fn calc_dxdys(x0:f32, y0:f32, region:&FloodStitchRegion, row:usize, scale_x:f32,
         panic!("calc_dxdys {} == {}", y1, y0);
     }
     let a_dxdy = (x1 - x0) / dy;
-    println!("{} = ({}-{})/({}-{})", a_dxdy, x1, x0, y1, y0);
+    //println!("{} = ({}-{})/({}-{})", a_dxdy, x1, x0, y1, y0);
     let b_dxdy = (x2-x0)/ dy;
 
-    println!("from {},{} ;\trow={};\tdx/dy in [{},{}]", x0,y0, row, a_dxdy, b_dxdy);
+    //println!("from {},{} ;\trow={}; y1={};\tdx/dy in [{},{}]", x0,y0, row, y1, a_dxdy, b_dxdy);
 
     if a_dxdy< b_dxdy {
         return (a_dxdy, b_dxdy);
@@ -369,7 +260,7 @@ mod test
         let xy1 = (42. * pitch, -10. * pitch);
         calculate_run(&mut point_list, xy1, pitch, pitch, &plan, 4.);
 
-        panic!("debug {:?}", point_list);
+        //panic!("debug {:?}", point_list);
 
         assert_eq!(point_list.len(), 1);
         assert!(point_list[0].0 > 40.*pitch);
