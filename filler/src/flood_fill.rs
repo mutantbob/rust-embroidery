@@ -323,6 +323,24 @@ impl FloodStitchPlan
         }
     }
 
+    pub fn first_stitch_point<F>(&self, y_mapping:F) -> (f32,f32)
+        where F: Fn(usize) -> f32
+    {
+        let row =
+            if self.row_increasing {
+                0
+            } else {
+                self.region.row_count-1
+            };
+        let left_to_right = self.row_left_to_right(row);
+        let x = if left_to_right {
+            self.region.x_spans[row].0
+        } else {
+            self.region.x_spans[row].1
+        };
+        return (x as f32, y_mapping(row + self.region.min_row as usize));
+    }
+
     pub fn stitch_forward(&self, point_list: &mut Vec<(f32,f32)>, plan: &super::StitchFillPlan, x_scale:f32)
     {
         println!("forward {}", "{");
