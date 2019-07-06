@@ -148,7 +148,7 @@ impl CanyonParams
     {
         //println!("handle_tail({:?},,{},{}", start_xy, min_dxdy, max_dxdy);
 
-        let (x9, y9) = plan.first_stitch_point(|row| (0.- row as f32*self.scale_y) );
+        let (x9, y9) = plan.first_stitch_point(|row| (0.- row as f32*self.scale_y) , self.scale_x);
         //println!("first_stitch_point = {},{}", x9,y9);
 
         let dxdy = (x9 - start_xy.0) / (y9 - start_xy.1);

@@ -325,7 +325,7 @@ impl FloodStitchPlan
         }
     }
 
-    pub fn first_stitch_point<F>(&self, y_mapping:F) -> (f32,f32)
+    pub fn first_stitch_point<F>(&self, y_mapping:F, x_scale:f32) -> (f32,f32)
         where F: Fn(usize) -> f32
     {
         let row =
@@ -340,7 +340,13 @@ impl FloodStitchPlan
         } else {
             self.region.x_spans[row].1
         };
-        return (x as f32, y_mapping(row + self.region.min_row as usize));
+        let x = x as f32*x_scale;
+
+        let y = y_mapping(row + self.region.min_row as usize);
+
+        println!("first_stitch_point = {},{}; row={}", x,y, row);
+
+        return (x, y);
     }
 
     pub fn stitch_forward(&self, point_list: &mut Vec<(f32,f32)>, plan: &super::StitchFillPlan, x_scale:f32)
