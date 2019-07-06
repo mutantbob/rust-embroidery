@@ -352,14 +352,17 @@ impl FloodStitchPlan
     pub fn stitch_forward(&self, point_list: &mut Vec<(f32,f32)>, plan: &super::StitchFillPlan, x_scale:f32)
     {
         println!("forward_{} {{", self.tag);
-        use super::stitch_horiz_run2;
 
         {
             let (x,y) = self.region.debug_diagram_middle();
             println!("region {},{} ; row_increasing? {}", x, y, self.row_increasing);
         }
 
-        self.stitch_core(point_list, plan, x_scale, 0..(self.region.row_count-1));
+        if point_list.len()>0 {
+            let (prev_x, prev_y) = point_list[point_list.len() - 1];
+            self.stitch_cracked_pre_run(point_list, plan, x_scale, prev_x, prev_y);
+        }
+        self.stitch_core(point_list, plan, x_scale, 0..(self.region.row_count - 1));
 
         let cracked_runs = self.cracked_runs_for_row(self.region.row_count-1, x_scale, plan);
 
@@ -370,17 +373,25 @@ impl FloodStitchPlan
 
     pub fn cracked_runs_for_row(&self, row: usize, x_scale:f32, plan: &super::StitchFillPlan) -> Vec<Vec<(f32,f32)>>
     {
+        let cracks:Vec<(f32,CrackDirection)> = self.successors.iter()
+            .map( |subplan| subplan.crack_top(|col| col as f32*x_scale) )
+            .collect();
+
+        return self.cracked_runs_for_row_2(row, x_scale, plan, &cracks);
+    }
+
+    pub fn cracked_runs_for_row_2(&self, row: usize, x_scale:f32, plan: &super::StitchFillPlan, cracks:&Vec<(f32,CrackDirection)>) ->Vec<Vec<(f32,f32)>>
+    {
         use super::stitch_horiz_run2;
 
         let mut first_row_points = Vec::new();
         let first_left_to_right = self.row_left_to_right(row);
-        let first_span = self.region.x_spans[row];
-        let (x1, x2) = if first_left_to_right { first_span } else { (first_span.1, first_span.0) };
+        let (x1,x2) = self.region.x_spans[row];
+        let x2 = 1+x2;
+        let (x1, x2) = if first_left_to_right { (x1,x2) } else { (x2,x1) };
         let (x1,x2) = ( x1 as f32 * x_scale, x2 as f32*x_scale);
         let plan_row = self.region.min_row + row as i32; // the row relative to the stitch plan
         stitch_horiz_run2(&mut first_row_points, x1, x2, -plan_row, plan, true, true);
-
-        let cracks:Vec<(f32,CrackDirection)> = self.successors.iter().map( |subplan| subplan.crack_top(|col| col as f32*x_scale) ).collect();
 
         let rval = crack_stitch_points(&first_row_points, &cracks);
 
@@ -423,9 +434,6 @@ impl FloodStitchPlan
                 };
 
                 if let Some(xy) = xy {
-                    /*for i in point_list.len()-5..point_list.len() {
-                    println!("PL tail {:?}", point_list[i]);
-                }*/
                     calculate_run(point_list, xy, x_scale, plan.pitch, succ, 3.);
                 }
             }
@@ -439,6 +447,30 @@ impl FloodStitchPlan
             }
         }
     }
+
+
+    fn stitch_cracked_pre_run(&self, point_list: &mut Vec<(f32,f32)>, plan: &StitchFillPlan, x_scale: f32, prev_x: f32, prev_y: f32)
+    {
+        let row = 0;
+        let (x1, y1) = self.first_stitch_point(|row| plan.y_for_row(self.region.min_row + row as i32), x_scale);
+        if L2(x1 - prev_x, y1 - prev_y) > 4. {
+            // that jump from previous to this row is long enough that we should do something about it.
+            let dir = if self.row_left_to_right(row) {
+                CrackDirection::OrLesser
+            } else {
+                CrackDirection::OrGreater
+            };
+            let cracks: Vec<(f32, CrackDirection)> = vec![(prev_x, dir)];
+            let mut runs = self.cracked_runs_for_row_2(row, x_scale, plan, &cracks);
+            //println!("previous stitched point {},{}", prev_x, prev_y);
+            //println!("stitch_cracked_pre_run;\t{:?};\t{:?}", &cracks, runs);
+            let mut run: Vec<(f32, f32)> = runs.remove(0);
+            run.reverse();
+            run.pop();
+            point_list.append(&mut run);
+        }
+    }
+
 
     pub fn stitch_core<I>(&self, point_list: &mut Vec<(f32,f32)>, plan: &super::StitchFillPlan, x_scale:f32, range:I)
         where I:Iterator<Item=usize>
@@ -471,6 +503,11 @@ impl FloodStitchPlan
 
 //
 //
+
+pub fn L2(dx: f32, dy:f32) ->f32
+{
+    return (dx*dx+dy*dy).sqrt();
+}
 
 pub fn regionize(img: RGBImage, color: (u8, u8, u8)) ->Option<Vec<FloodStitchRegion>>
 {
@@ -973,6 +1010,8 @@ impl Drop for SVGRegionDebug
 mod test
 {
     use super::*;
+    use ::{stitch_fill, StitchFillPattern};
+    use embroidery_stitcher::EmbroideryStitcher;
 
     #[test]
     fn test1()
@@ -1122,5 +1161,61 @@ mod test
 
         assert_eq!(crack.0, 24.);
         assert_eq!(crack.1, CrackDirection::OrGreater);
+    }
+
+    fn rect(min_row:i32, row_count:usize, min_x:i32, max_x:i32) -> FloodStitchRegion
+    {
+        let x_spans = (0..row_count).map(|row| (min_x, max_x)).collect();
+        return FloodStitchRegion {
+            min_row:min_row,
+            row_count:row_count,
+            x_spans:x_spans,
+        };
+    }
+
+    #[test]
+    fn test_huge_transition_1() -> Result<(), std::io::Error>
+    {
+        use embroidery_stitcher::ThreadColor;
+
+        let plan = sequence_regions(&vec![
+            rect(10,10, 20,30),
+            rect(20,5, -10, 30)
+        ]).unwrap();
+
+        let pitch = 1.;
+        let stitch_plan = StitchFillPlan::new(0., pitch, StitchFillPattern::tatami(4.), 0.);
+        let mut point_list = Vec::new();
+        plan.stitch(&mut point_list, &stitch_plan, pitch);
+        let mut es = EmbroideryStitcher::new(vec![ ThreadColor::new(1, 0,0,0, "lack")],
+                                          String::from("/tmp/huge_transition1.csv"))?;
+        es.set_svg("/tmp/huge_transition1.svg");
+
+        super::super::stitch_point_list(&mut es, &mut point_list)?;
+
+        Ok(())
+    }
+
+    #[test]
+    fn test_huge_transition_2() -> Result<(), std::io::Error>
+    {
+        use embroidery_stitcher::ThreadColor;
+
+        let plan = sequence_regions(&vec![
+            rect(10,9, 20,30),
+            rect(19,5, 20, 60)
+        ]).unwrap();
+
+        let pitch = 1.;
+        let stitch_plan = StitchFillPlan::new(0., pitch, StitchFillPattern::tatami(4.), 0.);
+        let mut point_list = Vec::new();
+        plan.stitch(&mut point_list, &stitch_plan, pitch);
+        let mut es = EmbroideryStitcher::new(vec![ ThreadColor::new(1, 0,0,0, "lack")],
+                                          String::from("/tmp/huge_transition2.csv"))?;
+        es.set_svg("/tmp/huge_transition2.svg");
+
+        super::super::stitch_point_list(&mut es, &mut point_list)?;
+
+        Ok(())
     }
 }
