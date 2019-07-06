@@ -252,7 +252,7 @@ mod test
                 (40, 50),
             ],
         };
-        let plan:FloodStitchPlan = FloodStitchPlan::new(r1, false, true);
+        let plan:FloodStitchPlan = FloodStitchPlan::new(r1, false, true, 0);
 
         let mut point_list = Vec::new();
         let pitch = 1.;

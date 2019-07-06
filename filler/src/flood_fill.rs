@@ -390,7 +390,6 @@ impl FloodStitchPlan
         }
 
         return rval;
-
     }
 
     pub fn stitch_backward(&self, point_list: &mut Vec<(f32,f32)>, plan: &super::StitchFillPlan, x_scale:f32)
@@ -1051,20 +1050,23 @@ mod test
                 assert_eq!(!plan.row_increasing, false);
 
                 assert_eq!(plan.successors.len(), 2);
+                assert_eq!(plan.tag, 0);
 
                 {
                     let plan2:&FloodStitchPlan = &plan.successors[0];
                     println!("{:?}", plan2);
                     assert_eq!(plan2.region.min_row, 2);
+                    assert_eq!(plan2.tag, 3);
                     assert_eq!(plan2.region.x_spans[0].0, 70);
-                    assert_eq!(!plan2.row_increasing, true);
+                    assert_eq!(plan2.row_increasing, false);
                     assert_eq!(plan2.row0_left_to_right, true);
 
                     assert_eq!(plan2.successors.len(), 1);
                     let plan3 = &plan2.successors[0];
                     assert_eq!(plan3.region.min_row, 4);
-                    assert_eq!(!plan3.row_increasing, false);
-                    assert_eq!(plan2.row0_left_to_right, true);
+                    assert_eq!(plan3.tag, 2);
+                    assert_eq!(plan3.row_increasing, false);
+                    assert_eq!(plan3.row0_left_to_right, true);
                 }
 
                 let plan4:&FloodStitchPlan = &plan.successors[1];
@@ -1092,7 +1094,7 @@ mod test
             max_x:52,
         },
         ]);
-        let fsp = FloodStitchPlan ::new(r1, false, true);
+        let fsp = FloodStitchPlan ::new(r1, false, true, 0);
 
         let crack = fsp.crack_top(|x| x as f32);
 
@@ -1114,7 +1116,7 @@ mod test
             max_x:52,
         },
         ]);
-        let fsp = FloodStitchPlan ::new(r1, true, true);
+        let fsp = FloodStitchPlan ::new(r1, true, true, 0);
 
         let crack = fsp.crack_top(|x| x as f32);
 
