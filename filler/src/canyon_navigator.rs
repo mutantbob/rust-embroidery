@@ -57,7 +57,7 @@ impl CanyonParams
         return FloodStitchPlan ::new(region, false, row0_l2r, 0);
     }
 
-    pub fn calculate_run(&self, point_list:&mut Vec<(f32,f32)>,mut start_xy:(f32,f32), mut plan: &FloodStitchPlan)
+    pub fn calculate_run(&self, point_list:&mut Vec<(f32,f32)>,mut start_xy:(f32,f32), plan: &FloodStitchPlan)
     {
         let meta = CanyonParams::concat(plan) ;
         //println!("{:?}", meta);
@@ -94,7 +94,7 @@ impl CanyonParams
         }
     }
 
-    pub fn one_pass(&self, mut start_xy:(f32,f32), plan: &FloodStitchPlan) -> CanyonResult
+    pub fn one_pass(&self, start_xy:(f32,f32), plan: &FloodStitchPlan) -> CanyonResult
     {
 
         let (x0,y0) = start_xy;
@@ -139,12 +139,12 @@ impl CanyonParams
             return self.handle_tail(start_xy, plan, min_dxdy, max_dxdy);
 
         } else {
-            let (x9, y9) = plan.first_stitch_point(|row| -(row as f32*self.scale_y));
+            let (x9, y9) = plan.first_stitch_point(|row| -(row as f32*self.scale_y), self.scale_x);
             return CanyonResult::HomeRun(x9, y9);
         }
     }
 
-    fn handle_tail(&self, mut start_xy: (f32, f32), plan: &FloodStitchPlan, min_dxdy:f32, max_dxdy:f32) -> CanyonResult
+    fn handle_tail(&self, start_xy: (f32, f32), plan: &FloodStitchPlan, min_dxdy:f32, max_dxdy:f32) -> CanyonResult
     {
         //println!("handle_tail({:?},,{},{}", start_xy, min_dxdy, max_dxdy);
 
@@ -181,7 +181,6 @@ fn stitch_home_run_2(point_list: &mut Vec<(f32,f32)>, (x0,y0):(f32,f32), (x9,y9)
     let dist = ( dx*dx+dy*dy).sqrt();
     let seg_count = (dist/run_quantum).ceil();
 
-    let i=1;
     for i in 1..(seg_count.ceil().ceil() as i32) {
         let x = x0 + dx * i as f32 / seg_count;
         let y = y0 + dy * i as f32 / seg_count;

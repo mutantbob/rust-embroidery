@@ -486,14 +486,14 @@ pub fn image_to_stitches(stitch_points: &mut Vec<(f32,f32)>, img:RGBImage, color
     }
 }
 
-pub fn stitch_fill(es: &mut EmbroideryStitcher, img:RGBImage, color:(u8,u8,u8), plan: &StitchFillPlan, x_scale:f32)
+pub fn stitch_fill(es: &mut EmbroideryStitcher, img:RGBImage, color:(u8,u8,u8), plan: &StitchFillPlan, x_scale:f32) -> Result<(), std::io::Error>
 {
     let mut stitch_points = Vec::new();
 
     image_to_stitches(&mut stitch_points,img, color, plan, x_scale);
     println!("stitch_fill, {} points", stitch_points.len());
 
-    stitch_point_list(es, &mut stitch_points);
+    return stitch_point_list(es, &mut stitch_points);
 }
 
 
