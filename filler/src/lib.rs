@@ -22,6 +22,51 @@ pub fn stitch_point_list(es: &mut EmbroideryStitcher, point_list: &mut Vec<(f32,
     Ok(())
 }
 
+pub fn bean_stitch_point_list(es: &mut EmbroideryStitcher, point_list: &mut Vec<(f32,f32)>) -> Result<(), std::io::Error>
+{
+    let prelude = vec![2,1];
+    let pattern = vec![0,1,0];
+    let epilogue = vec![0,-1,-2];
+
+    return stitch_point_list_pattern(es, point_list, &prelude, &pattern, &epilogue);
+}
+
+pub fn stitch_point_list_pattern(es: &mut EmbroideryStitcher, point_list: &mut Vec<(f32,f32)>,
+                                 prelude: &Vec<usize>, pattern: &Vec<usize>, epilogue: &Vec<i32>) ->Result<(), std::io::Error>
+{
+    use std::cmp::max;
+
+    let max_o:usize = pattern.iter().fold(0, |a,b| max(a,*b));
+
+    let mut first:bool = true;
+    for idx in prelude {
+        if first {
+            es.jump(point_list[*idx])?;
+            first = false;
+        } else {
+            es.stitch(point_list[*idx])?;
+        }
+    }
+    for idx in 0..(point_list.len()-max_o) {
+        for o in pattern {
+            if first {
+                es.jump(point_list[idx + *o])?;
+                first = false;
+            } else {
+                es.stitch(point_list[idx + *o])?;
+            }
+        }
+    }
+
+    for offset in epilogue {
+        let idx = point_list.len()as i32 - 1 + *offset as i32;
+        if idx >=0 {
+            es.stitch(point_list[idx as usize])?;
+        }
+    }
+    Ok(())
+}
+
 pub fn tatami_split_rect(stitch_points:&mut Vec< (f32,f32) >, x1:f32, x2:f32, x3:f32, y1:f32, y2:f32, run:f32, pitch:f32, square_sides:bool)
 {
     let mut y=y1;
@@ -497,6 +542,37 @@ pub fn stitch_fill(es: &mut EmbroideryStitcher, img:RGBImage, color:(u8,u8,u8), 
 }
 
 
+/**
+fill_color: this is the color marking pixels that are the basis for the expansion
+mask_color: these are pixels that are candidates for being expanded into
+*/
+pub fn dilate_image(img:&RGBImage, fill_color:(u8,u8,u8), mask_color:(u8,u8,u8)) -> RGBImage
+{
+    let mut new_rgbs = vec![0; (img.width*img.height*3) as usize];
+
+    for y in 0..img.height {
+        for x in 0..img.width {
+            let idx:usize = ( 3*( y*img.width + x) ) as usize;
+            if img.match_at(x,y, mask_color) {
+                if x>0&& img.match_at(x-1,y, fill_color)
+                || x+1<img.width && img.match_at(x+1, y, fill_color)
+                || y>0 && img.match_at(x,y-1, fill_color)
+                || y+1<img.height && img.match_at(x, y+1, fill_color) {
+                    new_rgbs[idx] = fill_color.0;
+                    new_rgbs[idx+1] = fill_color.1;
+                    new_rgbs[idx+2] = fill_color.2;
+                }
+            } else {
+                new_rgbs[idx] = img.rgbs[idx];
+                new_rgbs[idx+1] = img.rgbs[idx+1];
+                new_rgbs[idx+2] = img.rgbs[idx+2];
+            }
+        }
+    }
+
+    return RGBImage::new(img.width, img.height, new_rgbs);
+}
+
 pub fn better_mod(num:i32, denom:usize) ->usize
 {
     let mut rval = num % denom as i32;
@@ -505,6 +581,7 @@ pub fn better_mod(num:i32, denom:usize) ->usize
     }
     return rval as usize;
 }
+
 //
 
 pub struct StitchFillPattern
