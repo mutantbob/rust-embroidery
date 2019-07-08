@@ -5,6 +5,8 @@ use embroidery_stitcher::{EmbroideryStitcher};
 pub mod flood_fill;
 pub mod canyon_navigator;
 
+use flood_fill::L2;
+
 pub fn stitch_point_list(es: &mut EmbroideryStitcher, point_list: &mut Vec<(f32,f32)>) -> Result<(), std::io::Error>
 {
     let mut first : bool = true;
@@ -527,6 +529,18 @@ pub fn image_to_stitches(stitch_points: &mut Vec<(f32,f32)>, img:RGBImage, color
     };
 
     if let Some(region_sequence) = flood_fill::sequence_regions(&regions) {
+        let mut tack:Vec<(f32,f32)> = flood_fill::baste_maze(&img, (0, 0, 255), 12, 6);
+        let mut tack:Vec<(f32,f32)> = tack.iter().map(|xy| (xy.0 * x_scale, -xy.1 * plan.pitch)).collect();
+
+        let (x0,y0)= region_sequence.first_stitch_point(|row| - plan.y_for_row(row as i32), x_scale);
+
+        if let Some(idx0) = index_of_closest_point(&tack, (x0,y0)) {
+            let count = tack.len();
+            for i in 0..count {
+                stitch_points.push( tack[(i+1+idx0)% count]);
+            }
+        }
+
         region_sequence.stitch(stitch_points, plan, x_scale);
     }
 }
@@ -539,6 +553,30 @@ pub fn stitch_fill(es: &mut EmbroideryStitcher, img:RGBImage, color:(u8,u8,u8), 
     println!("stitch_fill, {} points", stitch_points.len());
 
     return stitch_point_list(es, &mut stitch_points);
+}
+
+pub fn index_of_closest_point(points: &Vec<(f32,f32)>, (x0,y0):(f32,f32)) -> Option<usize>
+{
+    if points.len()<1 {
+        return None;
+    }
+
+    let mut rval = 0;
+    let mut best_dist = {
+        let (mut x1, mut y1) = points[rval];
+        L2(x1-x0, y1-y0)
+    } ;
+
+    for i in 1..points.len() {
+        let (x1,y1) = points[i];
+        let dist = L2(x1 - x0, y1 - y0);
+        if dist < best_dist {
+            rval =i;
+            best_dist = dist;
+        }
+    }
+
+    return Some(rval);
 }
 
 
