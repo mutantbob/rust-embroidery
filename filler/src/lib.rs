@@ -542,6 +542,31 @@ pub fn stitch_fill(es: &mut EmbroideryStitcher, img:RGBImage, color:(u8,u8,u8), 
 }
 
 
+pub fn match_adjacent_4(img:&RGBImage, color:(u8,u8,u8), x:i32, y:i32) ->bool
+{
+    let l0 = x > 0 && img.match_at(x - 1, y, color);
+    let r0 = x + 1 < img.width && img.match_at(x + 1, y, color);
+    let cu = y > 0 && img.match_at(x, y - 1, color);
+    let cd = y + 1 < img.height && img.match_at(x, y + 1, color);
+    return  l0 || r0 || cu || cd;
+}
+
+pub fn match_adjacent_8(img:&RGBImage, color:(u8,u8,u8), x:i32, y:i32) ->bool
+{
+    let l0 = x > 0 && img.match_at(x - 1, y, color);
+    let lu = x > 0 && y>0 && img.match_at(x - 1, y-1, color);
+    let ld = x > 0 && y+1<img.height && img.match_at(x - 1, y+1, color);
+    let r0 = x + 1 < img.width && img.match_at(x + 1, y, color);
+    let ru = x + 1 < img.width && y>0 && img.match_at(x + 1, y-1, color);
+    let rd = x + 1 < img.width && y+1<img.height && img.match_at(x + 1, y+1, color);
+    let cu = y > 0 && img.match_at(x, y - 1, color);
+    let cd = y + 1 < img.height && img.match_at(x, y + 1, color);
+    return  l0 || lu || ld
+        || r0 || ru || rd
+        || cu || cd
+    ;
+}
+
 /**
 fill_color: this is the color marking pixels that are the basis for the expansion
 mask_color: these are pixels that are candidates for being expanded into
@@ -554,10 +579,7 @@ pub fn dilate_image(img:&RGBImage, fill_color:(u8,u8,u8), mask_color:(u8,u8,u8))
         for x in 0..img.width {
             let idx:usize = ( 3*( y*img.width + x) ) as usize;
             if img.match_at(x,y, mask_color)
-                && ( x>0&& img.match_at(x-1,y, fill_color)
-                || x+1<img.width && img.match_at(x+1, y, fill_color)
-                || y>0 && img.match_at(x,y-1, fill_color)
-                || y+1<img.height && img.match_at(x, y+1, fill_color)) {
+                && match_adjacent_8(img, fill_color, x,y) {
                 new_rgbs[idx] = fill_color.0;
                 new_rgbs[idx + 1] = fill_color.1;
                 new_rgbs[idx + 2] = fill_color.2;
