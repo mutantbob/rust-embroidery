@@ -107,13 +107,6 @@ impl CanyonParams
         if row0 < plan.region.row_count {
             let (mut min_dxdy, mut max_dxdy) = calc_dxdys(x0, y0, &plan.region, row0, self.scale_x, self.scale_y);
 
-            let y_for_subrow = |row:i32| -(plan.region.min_row + row)as f32 * self.scale_y;
-
-            let (x0,y0) = start_xy;
-            let y1 = y_for_subrow(0);
-            let row0 = max(0, 1+((y1-y0) / self.scale_y).floor() as i32) as usize;
-            //println!("row for {} = {} *{} +{} ", y0, row0, self.scale_y, y1);
-
             if row0 < plan.region.row_count {
                 for i in (row0)..plan.region.row_count {
                     let (min, max) = calc_dxdys(x0, y0, &plan.region, i, self.scale_x, self.scale_y);
