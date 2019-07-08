@@ -509,7 +509,7 @@ pub fn L2(dx: f32, dy:f32) ->f32
     return (dx*dx+dy*dy).sqrt();
 }
 
-pub fn regionize(img: RGBImage, color: (u8, u8, u8)) ->Option<Vec<FloodStitchRegion>>
+pub fn regionize(img: &RGBImage, color: (u8, u8, u8)) ->Option<Vec<FloodStitchRegion>>
 {
     let all_found = match find_horiz_runs(&img, color) {
         None => return None,

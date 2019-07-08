@@ -519,7 +519,7 @@ impl std::ops::Index<(i32,i32)> for RGBImage
 
 pub fn image_to_stitches(stitch_points: &mut Vec<(f32,f32)>, img:RGBImage, color:(u8,u8,u8), plan: &StitchFillPlan, x_scale:f32)
 {
-    let regions = flood_fill::regionize(img, color);
+    let regions = flood_fill::regionize(&img, color);
 
     let regions = match regions {
         None => return,
