@@ -553,15 +553,14 @@ pub fn dilate_image(img:&RGBImage, fill_color:(u8,u8,u8), mask_color:(u8,u8,u8))
     for y in 0..img.height {
         for x in 0..img.width {
             let idx:usize = ( 3*( y*img.width + x) ) as usize;
-            if img.match_at(x,y, mask_color) {
-                if x>0&& img.match_at(x-1,y, fill_color)
+            if img.match_at(x,y, mask_color)
+                && ( x>0&& img.match_at(x-1,y, fill_color)
                 || x+1<img.width && img.match_at(x+1, y, fill_color)
                 || y>0 && img.match_at(x,y-1, fill_color)
-                || y+1<img.height && img.match_at(x, y+1, fill_color) {
-                    new_rgbs[idx] = fill_color.0;
-                    new_rgbs[idx+1] = fill_color.1;
-                    new_rgbs[idx+2] = fill_color.2;
-                }
+                || y+1<img.height && img.match_at(x, y+1, fill_color)) {
+                new_rgbs[idx] = fill_color.0;
+                new_rgbs[idx + 1] = fill_color.1;
+                new_rgbs[idx + 2] = fill_color.2;
             } else {
                 new_rgbs[idx] = img.rgbs[idx];
                 new_rgbs[idx+1] = img.rgbs[idx+1];
