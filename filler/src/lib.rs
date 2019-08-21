@@ -761,6 +761,19 @@ impl StitchFillPlan
     }
 }
 
+pub fn save_as_PPM(width: i32, height: i32, rgbs3: & Vec<u8>, file_name: &str)-> Result<(),std::io::Error>
+{
+    use std::fs::File;
+    use std::path::Path;
+    use std::io::Write;
+    let mut f = File::create(Path::new(file_name))?;
+    f.write_all(format!("P6\n{} {} 255\n", width, height).as_bytes())?;
+    f.write_all(rgbs3)?;
+    println!("wrote {}", file_name);
+
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests
 {
