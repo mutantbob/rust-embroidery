@@ -825,52 +825,60 @@ pub fn sequence_regions(regions: &Vec<FloodStitchRegion>) -> Option<FloodStitchP
     return Some(rval);
 }
 
+pub fn region_comparator_startx<'a>(regions: &'a Vec<FloodStitchRegion>, ends_left_to_right:bool) -> Box<Fn(&usize, &usize) -> Ordering + 'a>
+{
+    if !ends_left_to_right {
+        Box::new(move |a:&usize,b:&usize| {
+            let ax = regions[*a].x_spans[0].0;
+            let bx = regions[*b].x_spans[0].0;
+            return ax.cmp(&bx)
+        })
+    } else {
+        Box::new(move |a:&usize,b:&usize| {
+            let ax = regions[*a].x_spans[0].0;
+            let bx = regions[*b].x_spans[0].0;
+            return bx.cmp(&ax)
+        })
+    }
+}
+
 pub fn recurse_region_sequence(regions: &Vec<FloodStitchRegion>, handled:&mut Vec<bool>, target_idx: usize, row_increasing:bool, row0_left_to_right:bool)
     ->FloodStitchPlan
 {
     let curr = & regions[target_idx];
     handled[target_idx] = true;
 
-    let y1 = curr.min_row + curr.row_count as i32;
-    let mut successor_indices:Vec<usize> = (0..regions.len())
-        .filter(|i:&usize| {
-            let r2 = &regions[*i];
-            !handled[*i] && r2.min_row == y1 && touching(curr, r2)
-        })
-        .collect();
-
-    println!("recurse_region_sequence( [{}] )", target_idx);
-    let mut rval = FloodStitchPlan::new(curr.clone(), row_increasing, row0_left_to_right, target_idx );
-    if successor_indices.len()>0 {
-
-        let cmp :Box<Fn(&usize,&usize)->Ordering>;
-        let ends_left_to_right = rval.ends_left_to_right();
-        println!("successor planning [{}]; ends_left_to_right={}", successor_indices.len(), ends_left_to_right);
-        if !ends_left_to_right {
-            cmp = Box::new(|a:&usize,b:&usize| {
-                let ax = regions[*a].x_spans[0].0;
-                let bx = regions[*b].x_spans[0].0;
-                return ax.cmp(&bx)
-            });
-        } else {
-            cmp = Box::new(|a:&usize,b:&usize| {
-                let ax = regions[*a].x_spans[0].0;
-                let bx = regions[*b].x_spans[0].0;
-                return bx.cmp(&ax)
+    let mut rval:FloodStitchPlan;
+    {
+        let y1 = curr.min_row + curr.row_count as i32;
+        let mut successor_indices:Vec<usize> = (0..regions.len())
+            .filter(|i:&usize| {
+                let r2 = &regions[*i];
+                !handled[*i] && r2.min_row == y1 && touching(curr, r2)
             })
+            .collect();
+
+        println!("recurse_region_sequence( [{}] )", target_idx);
+        rval = FloodStitchPlan::new(curr.clone(), row_increasing, row0_left_to_right, target_idx );
+        if successor_indices.len()>0 {
+
+            let ends_left_to_right = rval.ends_left_to_right();
+            println!("successor planning [{}]; ends_left_to_right={}", successor_indices.len(), ends_left_to_right);
+            let cmp :Box<Fn(&usize,&usize)->Ordering> = region_comparator_startx(regions, ends_left_to_right);
+
+            successor_indices.sort_by(|a,b|cmp(a,b));
+
+            println!("successors:\t{:?})", successor_indices);
+
+            let mut successors :Vec<FloodStitchPlan> = Vec::new();
+            successors.push(recurse_region_sequence(regions, handled, successor_indices.remove(0), row_increasing, !ends_left_to_right));
+            while successor_indices.len() > 0 {
+                successors.push(recurse_region_sequence(regions, handled, successor_indices.remove(0), false, !ends_left_to_right));
+            }
+            successors.reverse();
+            rval.successors.append(&mut successors);
+
         }
-        successor_indices.sort_by(|a,b|cmp(a,b));
-
-        println!("successors:\t{:?})", successor_indices);
-
-        let mut successors :Vec<FloodStitchPlan> = Vec::new();
-        successors.push(recurse_region_sequence(regions, handled, successor_indices.remove(0), row_increasing, !ends_left_to_right));
-        while successor_indices.len() > 0 {
-            successors.push(recurse_region_sequence(regions, handled, successor_indices.remove(0), false, !ends_left_to_right));
-        }
-        successors.reverse();
-        rval.successors.append(&mut successors);
-
     }
 
     return rval;
