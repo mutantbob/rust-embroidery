@@ -529,7 +529,7 @@ pub fn image_to_stitches(stitch_points: &mut Vec<(f32,f32)>, img:RGBImage, color
     };
 
     if let Some(region_sequence) = flood_fill::sequence_regions(&regions) {
-        let mut tack:Vec<(f32,f32)> = flood_fill::baste_maze(&img, (0, 0, 255), 12, 6);
+        let mut tack:Vec<(f32,f32)> = flood_fill::baste_maze(&img, (0, 0, 255), (plan.pitch/x_scale * 8.) as usize, 8);
         let mut tack:Vec<(f32,f32)> = tack.iter().map(|xy| (xy.0 * x_scale, -xy.1 * plan.pitch)).collect();
 
         let (x0,y0)= region_sequence.first_stitch_point(|row| - plan.y_for_row(row as i32), x_scale);
