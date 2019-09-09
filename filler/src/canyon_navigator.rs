@@ -273,7 +273,7 @@ fn calc_dxdys(x0:f32, y0:f32, region:&FloodStitchRegion, row:usize, scale_x:f32,
 {
     let y1 = -(region.min_row+row as i32) as f32 * scale_y;
     let x1 = region.x_spans[row].0 as f32 * scale_x;
-    let x2 = (region.x_spans[row].1+1) as f32 * scale_x;
+    let x2 = (region.x_spans[row].1) as f32 * scale_x;
     let dy = y1 - y0;
     if dy==0. {
         panic!("calc_dxdys {} == {}", y1, y0);
