@@ -5,7 +5,7 @@ use embroidery_stitcher::{EmbroideryStitcher};
 pub mod flood_fill;
 pub mod canyon_navigator;
 
-use flood_fill::L2;
+use flood_fill::{L2, FloodStitchPlan};
 
 pub fn stitch_point_list(es: &mut EmbroideryStitcher, point_list: &mut Vec<(f32,f32)>) -> Result<(), std::io::Error>
 {
@@ -535,9 +535,24 @@ pub fn image_to_stitches(stitch_points: &mut Vec<(f32,f32)>, img:RGBImage, color
         let (x0,y0)= region_sequence.first_stitch_point(|row| - plan.y_for_row(row as i32), x_scale);
 
         if let Some(idx0) = index_of_closest_point(&tack, (x0,y0)) {
+            println!("{:?} closest to {:?}", tack[idx0], (x0, y0));
             let count = tack.len();
             for i in 0..count {
                 stitch_points.push( tack[(i+1+idx0)% count]);
+            }
+
+            {
+                let params: canyon_navigator::CanyonParams = canyon_navigator::CanyonParams {
+                    scale_x:x_scale,
+                    scale_y:plan.pitch,
+                    run_quantum: 1.,// XXX
+                };
+                if let Some(route) = params.regions_from_point_to_plan_start(tack[idx0], &region_sequence) {
+                    let mut tmp = Vec::new();
+                    params.calculate_run(&mut tmp, tack[idx0], &route);
+                    println!("baste to stitch [{}]", tmp.len());
+                    stitch_points.extend(tmp);
+                }
             }
         }
 

@@ -1,7 +1,7 @@
 use super::flood_fill::*;
 
 use flood_fill::FloodStitchPlan;
-use std::cmp::max;
+use std::cmp::{max,min};
 
 /*
 this module contains logic to stitch down the "middle" of flood filled regions in preparation for
@@ -9,22 +9,23 @@ this module contains logic to stitch down the "middle" of flood filled regions i
 The goal is that this run stitch will be buried by the subsequent flood stitching.
 */
 
-struct CanyonParams
+pub struct CanyonParams
 {
-    scale_x:f32,
-    scale_y:f32,
-    run_quantum: f32,
+    pub scale_x:f32,
+    pub scale_y:f32,
+    pub run_quantum: f32,
 
 }
 
 #[derive(Debug)]
-enum CanyonResult {
+pub enum CanyonResult {
     HitCorner(f32, f32), // dxdy, y2
     HomeRun(f32, f32), //end_x, end_y
 }
 
 impl CanyonParams
 {
+    ///
     pub fn concat(mut plan: &FloodStitchPlan) -> FloodStitchPlan
     {
         let min_row = plan.region.min_row;
@@ -54,17 +55,23 @@ impl CanyonParams
             row_count: row_count,
             x_spans: x_spans,
         };
-        return FloodStitchPlan ::new(region, false, row0_l2r, 0);
+        return FloodStitchPlan ::new(region, plan.row_increasing, row0_l2r, 0);
     }
 
+    /// stitches from `start_xy` to the begining of `plan` .  The stitches are appended to `point_list`
     pub fn calculate_run(&self, point_list:&mut Vec<(f32,f32)>,mut start_xy:(f32,f32), plan: &FloodStitchPlan)
     {
         let meta = CanyonParams::concat(plan) ;
         //println!("{:?}", meta);
 
         loop {
-            let cr:CanyonResult = self.one_pass(start_xy, &meta);
-            println!("one_pass() = {:?}", cr);
+            println!("increasing? {}", meta.row_increasing);
+            let cr:CanyonResult = if meta.row_increasing {
+                self.one_pass_decreasing(start_xy, &meta)
+            } else {
+                self.one_pass_increasing(start_xy, &meta)
+            };
+            println!("one_pass({}) = {:?}", meta.row_increasing, cr);
             match cr {
                 CanyonResult::HitCorner(dxdy, y4) => {
                     let(x0,y0) = start_xy;
@@ -94,7 +101,7 @@ impl CanyonParams
         }
     }
 
-    pub fn one_pass(&self, start_xy:(f32,f32), plan: &FloodStitchPlan) -> CanyonResult
+    pub fn one_pass_increasing(&self, start_xy:(f32, f32), plan: &FloodStitchPlan) -> CanyonResult
     {
 
         let (x0,y0) = start_xy;
@@ -113,10 +120,59 @@ impl CanyonParams
 
                     if max < min_dxdy {
                         let y2 = y_for_subrow(i as i32);
+                        println!("hit corner max={}<{} ; row={}", max, min_dxdy, i);
                         return CanyonResult::HitCorner(min_dxdy, y2);
 
                     } else if min > max_dxdy {
                         let y2 = y_for_subrow(i as i32);
+                        println!("hit corner min={}>{} ; row={}", min, max_dxdy, i);
+                        return CanyonResult::HitCorner(max_dxdy, y2);
+                    }
+
+                    if min>min_dxdy {
+                        min_dxdy = min;
+                    }
+                    if max < max_dxdy {
+                        max_dxdy = max;
+                    }
+                }
+            }
+
+            return self.handle_tail(start_xy, plan, min_dxdy, max_dxdy);
+
+        } else {
+            let (x9, y9) = plan.first_stitch_point(|row| -(row as f32*self.scale_y), self.scale_x);
+            return CanyonResult::HomeRun(x9, y9);
+        }
+    }
+
+    pub fn one_pass_decreasing(&self, start_xy:(f32, f32), plan: &FloodStitchPlan) -> CanyonResult
+    {
+
+        let (x0,y0) = start_xy;
+        //println!("calculate_run(,{:?},", start_xy);
+        let y_for_subrow = |row:i32| -(plan.region.min_row + row)as f32 * self.scale_y;
+
+        let y1 = y_for_subrow(0);
+        let row0 = ((y1-y0) / self.scale_y -0.00001).ceil() as i32 -1;
+        let row0 = min(plan.region.row_count as i32-1, row0);
+        println!("row for {} = {} *{} +{}", y0, row0, self.scale_y, y1);
+        if row0 >=0 {
+            let row0 = row0 as usize;
+            let (mut min_dxdy, mut max_dxdy) = calc_dxdys(x0, y0, &plan.region, row0, self.scale_x, self.scale_y);
+
+            if row0 >=0 {
+                for i in (0..row0).rev() {
+                    let (min, max) = calc_dxdys(x0, y0, &plan.region, i, self.scale_x, self.scale_y);
+
+                    if max < min_dxdy {
+                        let y2 = y_for_subrow(i as i32);
+                        println!("hit corner max={}<{} ; row={}", max, min_dxdy, i);
+                        return CanyonResult::HitCorner(min_dxdy, y2);
+
+                    } else if min > max_dxdy {
+                        let y2 = y_for_subrow(i as i32);
+                        println!("hit corner min={}>{} ; row={}", min, max_dxdy, i);
                         return CanyonResult::HitCorner(max_dxdy, y2);
                     }
 
@@ -154,6 +210,37 @@ impl CanyonParams
             return CanyonResult::HomeRun(x9, y9);
         }
     }
+
+
+    pub fn regions_from_point_to_plan_start(&self, (start_x,start_y): (f32,f32), orig: &FloodStitchPlan) -> Option<FloodStitchPlan>
+    {
+        //println!("regions_from_point_to_plan_start({:?}, orig", (start_x, start_y));
+
+        fn hollow_copy(src: &FloodStitchPlan) -> FloodStitchPlan {
+            FloodStitchPlan::new(src.region.clone(), src.row_increasing, src.row0_left_to_right, src.tag)
+        }
+
+        let row:i32 = (-start_y/self.scale_y).round() as i32 - orig.region.min_row;
+        //println!("rfp2ps: row={}  in? [{},{})", row, 0, orig.region.row_count);
+        if 0<= row && row < orig.region.row_count as i32 {
+            // XXX this is oversimplified.  Theoretically it could be a different region beside this one
+            let x_span = orig.region.x_spans[row as usize];
+            if x_span.0 as f32 *self.scale_x <= start_x && start_x <= x_span.1 as f32*self.scale_x {
+                return Some(hollow_copy(orig));
+            }
+        }
+
+        for successor in orig.successors.iter() {
+            if let Some(rval) = self.regions_from_point_to_plan_start((start_x, start_y), &successor) {
+                let mut r2 = hollow_copy(orig);
+                r2.successors.push(rval);
+                return Some(r2);
+            }
+        }
+
+        return None;
+    }
+
 }
 
 pub fn calculate_run(point_list:&mut Vec<(f32,f32)>,start_xy:(f32,f32), scale_x:f32, scale_y:f32, plan: &FloodStitchPlan, run_quantum:f32)
