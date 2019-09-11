@@ -563,6 +563,11 @@ pub fn lerp(x1:f32, t:f32, x2:f32) ->f32
 
 //
 
+/// convert `img` into a bunch of `FloodStitchRegion`s which are characterized by the fact that
+/// they have horizontal pixel rows that are unbroken and are touching other rows in the same FloodStitchRegion.
+///  If a row is broken, then each piece must belong to a different FloodStitchRegion.
+/// `color` designates what color pixel represents stitchable area.
+/// Only the first connected pixel set will be returned.  Other pixel sets will be ignored.
 pub fn regionize(img: &RGBImage, color: (u8, u8, u8)) ->Option<Vec<FloodStitchRegion>>
 {
     let all_found = match find_horiz_runs(&img, color) {
