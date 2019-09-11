@@ -118,17 +118,17 @@ impl FloodStitchRegion
 pub struct RegionAssembler
 {
     horiz_runs: Vec<PixelRun>,
-    consumed: Vec<bool>,
+    //consumed: Vec<bool>,
 }
 
 impl RegionAssembler
 {
     pub fn new(hr: Vec<PixelRun>) -> RegionAssembler
     {
-        let consumed = vec![false; hr.len()];
+        //let consumed = vec![false; hr.len()];
         return RegionAssembler {
             horiz_runs: hr,
-            consumed: consumed,
+            //consumed: consumed,
         }
     }
 
@@ -222,7 +222,7 @@ impl RegionAssembler
             .collect();
 
         if true {
-            SVGRegionDebug::dump_regions(&rval, "/tmp/regions.svg");
+            let _ = SVGRegionDebug::dump_regions(&rval, "/tmp/regions.svg");
         }
 
         return rval;
@@ -553,6 +553,7 @@ impl FloodStitchPlan
 //
 //
 
+#[allow(non_snake_case)]
 pub fn L2(dx: f32, dy:f32) ->f32
 {
     return (dx*dx+dy*dy).sqrt();
@@ -870,10 +871,10 @@ pub fn sequence_regions(regions: &Vec<FloodStitchRegion>) -> Option<FloodStitchP
 
     if let Ok(mut svg) = SVGRegionDebug::new("/tmp/sequence.svg") {
         for i in 0..regions.len() {
-            svg.dump_region(&regions[i], Some(format!("{}",i)));
+            let _ = svg.dump_region(&regions[i], Some(format!("{}",i)));
         }
 
-        svg.dump_flood_plan(&rval);
+        let _ = svg.dump_flood_plan(&rval);
     }
 
     return Some(rval);
@@ -961,8 +962,8 @@ mod baste_maze {
     use self::rand::Rng;
 
     pub struct Cell {
-        x0: usize,
-        y0: usize,
+        //x0: usize,
+        //y0: usize,
         north: bool,
         south: bool,
         east: bool,
@@ -970,10 +971,10 @@ mod baste_maze {
     }
 
     impl Cell {
-        pub fn new(x0:usize, y0:usize) ->Cell
+        pub fn new(_x0:usize, _y0:usize) ->Cell
         {
             return Cell {
-                x0:x0, y0:y0,
+                //x0:x0, y0:y0,
                 north:false, south:false, east:false, west:false,
             };
         }
@@ -1040,23 +1041,6 @@ mod baste_maze {
         pub fn scout_adjacent_cells(&mut self, u:usize, v:usize, img:&RGBImage, color:(u8,u8,u8))
         {
             self.for_adjacent_cells_mut(u,v, |u2,v2, mf| mf.push_if_unscouted(u2,v2, img, color));
-        }
-
-        pub fn for_adjacent_cells<F>(& self, u:usize, v:usize, callback:F)
-            where F:Fn(usize,usize, & MazeFiller)
-        {
-            if u>0 {
-                callback(u-1, v, self);
-            }
-            if u+1<self.ncols {
-                callback(u+1, v, self);
-            }
-            if v>0 {
-                callback(u, v-1, self);
-            }
-            if v+1<self.nrows {
-                callback(u, v+1, self);
-            }
         }
 
         pub fn for_adjacent_cells_mut<F>(&mut self, u:usize, v:usize, mut callback:F)
@@ -1363,7 +1347,7 @@ impl Drop for SVGRegionDebug
 {
     fn drop(&mut self)
     {
-        self.finish(); // ignore Result
+        let _ = self.finish(); // ignore Result
     }
 }
 

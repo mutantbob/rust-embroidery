@@ -228,27 +228,25 @@ impl CanyonParams
             let row0 = row0 as usize;
             let (mut min_dxdy, mut max_dxdy) = calc_dxdys(x0, y0, &plan, row0, self.scale_x, self.scale_y);
 
-            if row0 >=0 {
-                for i in (0..row0).rev() {
-                    let (min, max) = calc_dxdys(x0, y0, &plan, i, self.scale_x, self.scale_y);
+            for i in (0..row0).rev() {
+                let (min, max) = calc_dxdys(x0, y0, &plan, i, self.scale_x, self.scale_y);
 
-                    if max < min_dxdy {
-                        let y2 = y_for_subrow(i as i32);
-                        println!("hit corner max={}<{} ; row={}", max, min_dxdy, i);
-                        return CanyonResult::HitCorner(min_dxdy, y2);
+                if max < min_dxdy {
+                    let y2 = y_for_subrow(i as i32);
+                    println!("hit corner max={}<{} ; row={}", max, min_dxdy, i);
+                    return CanyonResult::HitCorner(min_dxdy, y2);
 
-                    } else if min > max_dxdy {
-                        let y2 = y_for_subrow(i as i32);
-                        println!("hit corner min={}>{} ; row={}", min, max_dxdy, i);
-                        return CanyonResult::HitCorner(max_dxdy, y2);
-                    }
+                } else if min > max_dxdy {
+                    let y2 = y_for_subrow(i as i32);
+                    println!("hit corner min={}>{} ; row={}", min, max_dxdy, i);
+                    return CanyonResult::HitCorner(max_dxdy, y2);
+                }
 
-                    if min>min_dxdy {
-                        min_dxdy = min;
-                    }
-                    if max < max_dxdy {
-                        max_dxdy = max;
-                    }
+                if min>min_dxdy {
+                    min_dxdy = min;
+                }
+                if max < max_dxdy {
+                    max_dxdy = max;
                 }
             }
 

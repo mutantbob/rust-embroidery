@@ -786,6 +786,7 @@ impl StitchFillPlan
     }
 }
 
+#[allow(non_snake_case)]
 pub fn save_as_PPM(width: i32, height: i32, rgbs3: & Vec<u8>, file_name: &str)-> Result<(),std::io::Error>
 {
     use std::fs::File;
@@ -818,18 +819,14 @@ impl Narrator
     pub fn maybe_log2(&mut self, msg:&str)
     {
         if let Ok(ref mut fh) = self.file_handle {
-            if let Err(e) = fh.write(msg.as_bytes()) {
-                // don't care
-            }
+            let _ = fh.write(msg.as_bytes());
         }
     }
 
     pub fn maybe_log(&mut self, msg:String)
     {
         if let Ok(ref mut fh) = self.file_handle {
-            if let Err(e) = Narrator::raw(fh, msg) {
-                // don't care
-            }
+            let _ = Narrator::raw(fh, msg);
         }
     }
 
