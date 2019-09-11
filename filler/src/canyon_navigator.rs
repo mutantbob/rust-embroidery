@@ -9,6 +9,7 @@ this module contains logic to stitch down the "middle" of flood filled regions i
 The goal is that this run stitch will be buried by the subsequent flood stitching.
 */
 
+#[derive(Debug)]
 pub struct CanyonGeometry
 {
     pub min_row: i32,
@@ -30,6 +31,21 @@ impl CanyonGeometry
             row0_left_to_right: plan.row0_left_to_right,
         };
 
+    }
+
+    pub fn concatenated(&self, next: &FloodStitchPlan) ->CanyonGeometry
+    {
+        let row_count = self.row_count + next.region.row_count;
+        let mut x_spans = self.x_spans.clone();
+        x_spans.extend_from_slice( & next.region.x_spans);
+
+        CanyonGeometry {
+            min_row: self.min_row,
+            row_count: row_count,
+            x_spans: x_spans,
+            row_increasing: self.row_increasing,
+            row0_left_to_right: self.row0_left_to_right,
+        }
     }
 
     pub fn row_left_to_right(&self, row:usize) ->bool
@@ -117,9 +133,8 @@ impl CanyonParams
     }
 
     /// stitches from `start_xy` to the begining of `plan` .  The stitches are appended to `point_list`
-    pub fn calculate_run(&self, point_list:&mut Vec<(f32,f32)>,mut start_xy:(f32,f32), plan: &FloodStitchPlan)
+    pub fn calculate_run(&self, point_list:&mut Vec<(f32,f32)>,mut start_xy:(f32,f32), meta: &CanyonGeometry)
     {
-        let meta = CanyonParams::concat(plan) ;
         //println!("{:?}", meta);
 
         loop {
@@ -301,7 +316,7 @@ impl CanyonParams
 
 }
 
-pub fn calculate_run(point_list:&mut Vec<(f32,f32)>,start_xy:(f32,f32), scale_x:f32, scale_y:f32, plan: &FloodStitchPlan, run_quantum:f32)
+pub fn calculate_run(point_list:&mut Vec<(f32,f32)>,start_xy:(f32,f32), scale_x:f32, scale_y:f32, plan: &CanyonGeometry, run_quantum:f32)
 {
     let params = CanyonParams {
         scale_x:scale_x,

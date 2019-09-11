@@ -9,6 +9,7 @@ pub mod flood_fill;
 pub mod canyon_navigator;
 
 use flood_fill::{L2, FloodStitchPlan};
+use canyon_navigator::CanyonParams;
 
 pub fn stitch_point_list(es: &mut EmbroideryStitcher, point_list: &mut Vec<(f32,f32)>) -> Result<(), std::io::Error>
 {
@@ -551,15 +552,16 @@ pub fn image_to_stitches(stitch_points: &mut Vec<(f32,f32)>, img:RGBImage, color
                     run_quantum: 1.,// XXX
                 };
                 if let Some(route) = params.regions_from_point_to_plan_start(tack[idx0], &region_sequence) {
+                    let geom = CanyonParams::concat(&route);
                     let mut tmp = Vec::new();
-                    params.calculate_run(&mut tmp, tack[idx0], &route);
+                    params.calculate_run(&mut tmp, tack[idx0], &geom);
                     println!("baste to stitch [{}]", tmp.len());
                     stitch_points.extend(tmp);
                 }
             }
         }
 
-        region_sequence.stitch(stitch_points, plan, x_scale);
+        region_sequence.stitch(stitch_points, plan, x_scale, None);
     }
 }
 
