@@ -9,6 +9,62 @@ this module contains logic to stitch down the "middle" of flood filled regions i
 The goal is that this run stitch will be buried by the subsequent flood stitching.
 */
 
+pub struct CanyonGeometry
+{
+    pub min_row: i32,
+    pub row_count: usize,
+    pub x_spans: Vec<(i32,i32)>,
+    pub row_increasing: bool,
+    pub row0_left_to_right: bool,
+}
+
+impl CanyonGeometry
+{
+    pub fn from_root_region(plan: &FloodStitchPlan) -> CanyonGeometry
+    {
+        return CanyonGeometry {
+            min_row: plan.region.min_row,
+            row_count: plan.region.row_count,
+            x_spans: plan.region.x_spans.clone(),
+            row_increasing: plan.row_increasing,
+            row0_left_to_right: plan.row0_left_to_right,
+        };
+
+    }
+
+    pub fn row_left_to_right(&self, row:usize) ->bool
+    {
+        return self.row0_left_to_right == (row%2==0)
+    }
+
+    pub fn first_stitch_point<F>(&self, y_mapping:F, x_scale:f32) -> (f32,f32)
+        where F: Fn(usize) -> f32
+    {
+        let row =
+            if self.row_increasing {
+                0
+            } else {
+                self.row_count-1
+            };
+        let left_to_right = self.row_left_to_right(row);
+        let x = if left_to_right {
+            self.x_spans[row].0
+        } else {
+            self.x_spans[row].1
+        };
+        let x = x as f32*x_scale;
+
+        let y = y_mapping(row + self.min_row as usize);
+
+        println!("first_stitch_point = {},{}; row={}", x,y, row);
+
+        return (x, y);
+    }
+
+}
+
+//
+
 pub struct CanyonParams
 {
     pub scale_x:f32,
@@ -26,7 +82,7 @@ pub enum CanyonResult {
 impl CanyonParams
 {
     ///
-    pub fn concat(mut plan: &FloodStitchPlan) -> FloodStitchPlan
+    pub fn concat(mut plan: &FloodStitchPlan) -> CanyonGeometry
     {
         let min_row = plan.region.min_row;
         let mut row_count=0;
@@ -50,12 +106,14 @@ impl CanyonParams
                 },
             }
         }
-        let region = FloodStitchRegion {
+        return CanyonGeometry {
             min_row: min_row,
             row_count: row_count,
             x_spans: x_spans,
+            row_increasing: plan.row_increasing,
+            row0_left_to_right: row0_l2r,
         };
-        return FloodStitchPlan ::new(region, plan.row_increasing, row0_l2r, 0);
+
     }
 
     /// stitches from `start_xy` to the begining of `plan` .  The stitches are appended to `point_list`
@@ -101,22 +159,22 @@ impl CanyonParams
         }
     }
 
-    pub fn one_pass_increasing(&self, start_xy:(f32, f32), plan: &FloodStitchPlan) -> CanyonResult
+    pub fn one_pass_increasing(&self, start_xy:(f32, f32), plan: &CanyonGeometry) -> CanyonResult
     {
 
         let (x0,y0) = start_xy;
         //println!("calculate_run(,{:?},", start_xy);
-        let y_for_subrow = |row:i32| -(plan.region.min_row + row)as f32 * self.scale_y;
+        let y_for_subrow = |row:i32| -(plan.min_row + row)as f32 * self.scale_y;
 
         let y1 = y_for_subrow(0);
         let row0 = max(0, 1+ ((y1-y0) / self.scale_y +0.00001).floor() as i32) as usize;
         println!("row for {} = {} *{} +{} ", y0, row0, self.scale_y, y1);
-        if row0 < plan.region.row_count {
-            let (mut min_dxdy, mut max_dxdy) = calc_dxdys(x0, y0, &plan.region, row0, self.scale_x, self.scale_y);
+        if row0 < plan.row_count {
+            let (mut min_dxdy, mut max_dxdy) = calc_dxdys(x0, y0, &plan, row0, self.scale_x, self.scale_y);
 
-            if row0 < plan.region.row_count {
-                for i in (row0)..plan.region.row_count {
-                    let (min, max) = calc_dxdys(x0, y0, &plan.region, i, self.scale_x, self.scale_y);
+            if row0 < plan.row_count {
+                for i in (row0)..plan.row_count {
+                    let (min, max) = calc_dxdys(x0, y0, &plan, i, self.scale_x, self.scale_y);
 
                     if max < min_dxdy {
                         let y2 = y_for_subrow(i as i32);
@@ -146,24 +204,24 @@ impl CanyonParams
         }
     }
 
-    pub fn one_pass_decreasing(&self, start_xy:(f32, f32), plan: &FloodStitchPlan) -> CanyonResult
+    pub fn one_pass_decreasing(&self, start_xy:(f32, f32), plan: &CanyonGeometry) -> CanyonResult
     {
 
         let (x0,y0) = start_xy;
         //println!("calculate_run(,{:?},", start_xy);
-        let y_for_subrow = |row:i32| -(plan.region.min_row + row)as f32 * self.scale_y;
+        let y_for_subrow = |row:i32| -(plan.min_row + row)as f32 * self.scale_y;
 
         let y1 = y_for_subrow(0);
         let row0 = ((y1-y0) / self.scale_y -0.00001).ceil() as i32 -1;
-        let row0 = min(plan.region.row_count as i32-1, row0);
+        let row0 = min(plan.row_count as i32-1, row0);
         println!("row for {} = {} *{} +{}", y0, row0, self.scale_y, y1);
         if row0 >=0 {
             let row0 = row0 as usize;
-            let (mut min_dxdy, mut max_dxdy) = calc_dxdys(x0, y0, &plan.region, row0, self.scale_x, self.scale_y);
+            let (mut min_dxdy, mut max_dxdy) = calc_dxdys(x0, y0, &plan, row0, self.scale_x, self.scale_y);
 
             if row0 >=0 {
                 for i in (0..row0).rev() {
-                    let (min, max) = calc_dxdys(x0, y0, &plan.region, i, self.scale_x, self.scale_y);
+                    let (min, max) = calc_dxdys(x0, y0, &plan, i, self.scale_x, self.scale_y);
 
                     if max < min_dxdy {
                         let y2 = y_for_subrow(i as i32);
@@ -193,7 +251,7 @@ impl CanyonParams
         }
     }
 
-    fn handle_tail(&self, start_xy: (f32, f32), plan: &FloodStitchPlan, min_dxdy:f32, max_dxdy:f32) -> CanyonResult
+    fn handle_tail(&self, start_xy: (f32, f32), plan: &CanyonGeometry, min_dxdy:f32, max_dxdy:f32) -> CanyonResult
     {
         //println!("handle_tail({:?},,{},{}", start_xy, min_dxdy, max_dxdy);
 
@@ -269,7 +327,7 @@ fn stitch_home_run_2(point_list: &mut Vec<(f32,f32)>, (x0,y0):(f32,f32), (x9,y9)
     }
 }
 
-fn calc_dxdys(x0:f32, y0:f32, region:&FloodStitchRegion, row:usize, scale_x:f32, scale_y:f32) ->(f32,f32)
+fn calc_dxdys(x0:f32, y0:f32, region:&CanyonGeometry, row:usize, scale_x:f32, scale_y:f32) ->(f32,f32)
 {
     let y1 = -(region.min_row+row as i32) as f32 * scale_y;
     let x1 = region.x_spans[row].0 as f32 * scale_x;
@@ -310,6 +368,7 @@ fn calc_dx_dy_for_length(length: f32, dxdy: f32) -> (f32, f32) {
     (dx, dy)
 }
 
+//
 
 #[cfg(test)]
 mod test
