@@ -455,6 +455,10 @@ pub fn crack_stitch_points(stitch_points: &Vec<(f32,f32)>, cracks:&Vec<(f32, Cra
         let cursor = index_to_crack(stitch_points, cracks[i]);
         println!(" crack stitch_points at {} for ({},{:?})", cursor, cracks[i].0, cracks[i].1);
 
+        if mark > (cursor+1) as usize {
+            println!("brace for impact {}>{}+1 \ncracks = {:?}\nstitch_points={:?}", mark, cursor, cracks, stitch_points)
+        }
+
         let piece: Vec<(f32, f32)> = stitch_points[mark..(cursor+1)as usize].to_vec();
         rval.push(piece);
         mark = if cursor>=0 {cursor as usize} else {0};
@@ -533,6 +537,7 @@ pub fn image_to_stitches(stitch_points: &mut Vec<(f32,f32)>, img:RGBImage, color
     };
 
     if let Some(region_sequence) = flood_fill::sequence_regions(&regions) {
+        println!("region sequence {:?}", region_sequence);
         let mut tack:Vec<(f32,f32)> = flood_fill::baste_maze(&img, (0, 0, 255), (plan.pitch/x_scale * 8.) as usize, 8);
         let mut tack:Vec<(f32,f32)> = tack.iter().map(|xy| (xy.0 * x_scale, -xy.1 * plan.pitch)).collect();
 

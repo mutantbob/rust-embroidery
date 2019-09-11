@@ -869,7 +869,7 @@ pub fn sequence_regions(regions: &Vec<FloodStitchRegion>) -> Option<FloodStitchP
     return Some(rval);
 }
 
-pub fn region_comparator_startx<'a>(regions: &'a Vec<FloodStitchRegion>, ends_left_to_right:bool) -> Box<Fn(&usize, &usize) -> Ordering + 'a>
+pub fn region_comparator_startx_rev<'a>(regions: &'a Vec<FloodStitchRegion>, ends_left_to_right:bool) -> Box<Fn(&usize, &usize) -> Ordering + 'a>
 {
     if !ends_left_to_right {
         Box::new(move |a:&usize,b:&usize| {
@@ -902,17 +902,20 @@ pub fn recurse_region_sequence(regions: &Vec<FloodStitchRegion>, handled:&mut Ve
             })
             .collect();
 
-        println!("recurse_region_sequence( [{}] )", target_idx);
+        println!("recurse_region_sequence( #{} )", target_idx);
         rval = FloodStitchPlan::new(curr.clone(), row_increasing, row0_left_to_right, target_idx );
         if successor_indices.len()>0 {
 
             let ends_left_to_right = rval.ends_left_to_right();
-            println!("successor planning [{}]; ends_left_to_right={}", successor_indices.len(), ends_left_to_right);
-            let cmp :Box<Fn(&usize,&usize)->Ordering> = region_comparator_startx(regions, ends_left_to_right);
+            println!("  successor planning for #{} [{}]; ends_left_to_right={}", target_idx, successor_indices.len(), ends_left_to_right);
+            let cmp :Box<Fn(&usize,&usize)->Ordering> = region_comparator_startx_rev(regions, ends_left_to_right);
 
             successor_indices.sort_by(|a,b|cmp(a,b));
 
-            println!("successors:\t{:?})", successor_indices);
+            println!("  successors:\t{:?})", successor_indices);
+            for idx2 in successor_indices.iter() {
+                println!("    successor #{} xspan[0].x={}", idx2, regions[*idx2].x_spans[0].0);
+            }
 
             let mut successors :Vec<FloodStitchPlan> = Vec::new();
             successors.push(recurse_region_sequence(regions, handled, successor_indices.remove(0), row_increasing, !ends_left_to_right));
