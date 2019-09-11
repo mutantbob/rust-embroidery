@@ -1166,7 +1166,7 @@ mod baste_maze {
                 if solid_cell(img, color, x,y, x_res, y_res) {
                     return Some((x,y));
                 }
-                println!("not at {},{}", x,y);
+                //println!("not at {},{}", x,y);
                 x += x_res;
             }
             y+= y_res;
@@ -1176,7 +1176,7 @@ mod baste_maze {
 
     pub fn baste_maze(img: &RGBImage, color: (u8, u8, u8), x_res:usize, y_res:usize) -> Vec<(f32, f32)>
     {
-        println!("baste_maze()");
+        //println!("baste_maze()");
 
         let mut rng = rand::thread_rng();
 
@@ -1186,7 +1186,7 @@ mod baste_maze {
         let mut maze = MazeFiller::new(ncols, nrows, x_res, y_res);
 
         if let Some((x0,y0)) = find_first_solid_cell(img, color, x_res, y_res) {
-            println!("first solid cell at {},{}", x0,y0);
+            //println!("first solid cell at {},{}", x0,y0);
             let u = x0 / x_res;
             let v = y0 / y_res;
             let start = (u,v);
@@ -1198,7 +1198,7 @@ mod baste_maze {
                 let choice = rng.gen_range(0, maze.perimeter.len());
                 let (u,v) = maze.perimeter.remove(choice);
 
-                println!("chose {},{}", u,v);
+                //println!("chose {},{}", u,v);
 
                 *maze.map_at_mut(u, v) = Some(Cell::new(u*x_res,v*y_res));
 
