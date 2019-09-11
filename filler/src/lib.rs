@@ -1,5 +1,8 @@
 extern crate embroidery_stitcher;
 
+use std::fs::File;
+use std::io::Write;
+
 use embroidery_stitcher::{EmbroideryStitcher};
 
 pub mod flood_fill;
@@ -787,6 +790,49 @@ pub fn save_as_PPM(width: i32, height: i32, rgbs3: & Vec<u8>, file_name: &str)->
     println!("wrote {}", file_name);
 
     Ok(())
+}
+
+//
+
+pub struct Narrator
+{
+    file_handle : Result<File, std::io::Error>,
+}
+
+impl Narrator
+{
+    pub fn new(path:String) ->Narrator
+    {
+        return Narrator {
+            file_handle: File::create(path),
+        }
+    }
+
+    pub fn maybe_log2(&mut self, msg:&str)
+    {
+        if let Ok(ref mut fh) = self.file_handle {
+            if let Err(e) = fh.write(msg.as_bytes()) {
+                // don't care
+            }
+        }
+    }
+
+    pub fn maybe_log(&mut self, msg:String)
+    {
+        if let Ok(ref mut fh) = self.file_handle {
+            if let Err(e) = Narrator::raw(fh, msg) {
+                // don't care
+            }
+        }
+    }
+
+    fn raw(fh: &mut File, msg:String) -> Result<(), std::io::Error>
+    {
+        fh.write(msg.as_bytes())?;
+        fh.write(b"\n")?;
+
+        Ok(())
+    }
 }
 
 #[cfg(test)]

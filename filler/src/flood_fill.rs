@@ -1186,7 +1186,7 @@ mod baste_maze {
 use std::fs::File;
 use std::io::Write;
 use ::{StitchFillPlan, crack_stitch_points};
-use CrackDirection;
+use ::{CrackDirection, Narrator};
 
 pub struct SVGRegionDebug
 {
