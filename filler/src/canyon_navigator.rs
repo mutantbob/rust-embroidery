@@ -1,5 +1,3 @@
-use super::flood_fill::*;
-
 use flood_fill::FloodStitchPlan;
 use std::cmp::{max,min};
 
@@ -21,13 +19,13 @@ pub struct CanyonGeometry
 
 impl CanyonGeometry
 {
-    pub fn from_root_region(plan: &FloodStitchPlan) -> CanyonGeometry
+    pub fn from_root_region(plan: &FloodStitchPlan, row_increasing:bool) -> CanyonGeometry
     {
         return CanyonGeometry {
             min_row: plan.region.min_row,
             row_count: plan.region.row_count,
             x_spans: plan.region.x_spans.clone(),
-            row_increasing: plan.row_increasing,
+            row_increasing: row_increasing,
             row0_left_to_right: plan.row0_left_to_right,
         };
 
@@ -114,11 +112,7 @@ impl CanyonParams
             match plan.successors.first() {
                 None => break,
                 Some(succ) => {
-                    if !succ.row_increasing {
-                        plan = succ
-                    } else {
-                        break;
-                    }
+                    plan = succ;
                 },
             }
         }
@@ -126,7 +120,7 @@ impl CanyonParams
             min_row: min_row,
             row_count: row_count,
             x_spans: x_spans,
-            row_increasing: plan.row_increasing,
+            row_increasing: true,
             row0_left_to_right: row0_l2r,
         };
 
@@ -290,7 +284,7 @@ impl CanyonParams
         //println!("regions_from_point_to_plan_start({:?}, orig", (start_x, start_y));
 
         fn hollow_copy(src: &FloodStitchPlan) -> FloodStitchPlan {
-            FloodStitchPlan::new(src.region.clone(), src.row_increasing, src.row0_left_to_right, src.tag)
+            FloodStitchPlan::new(src.region.clone(), src.row0_left_to_right, src.tag)
         }
 
         let row:i32 = (-start_y/self.scale_y).round() as i32 - orig.region.min_row;
