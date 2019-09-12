@@ -366,7 +366,7 @@ impl FloodStitchPlan
             self.stitch_cracked_pre_run(point_list, plan, row_increasing, x_scale, prev_x, prev_y);
         }
         narrator.maybe_log(format!("stitch_core 0..{}", self.region.row_count-1));
-        self.stitch_core(point_list, plan, x_scale, 0..(self.region.row_count - 1));
+        self.stitch_core(point_list, plan, x_scale, 0..(self.region.row_count - 1), row_increasing);
 
         narrator.maybe_log(format!("ends_left_to_right={};\t row[{}].left_to_right={}",
                  self.ends_left_to_right(), self.region.row_count-1, self.row_left_to_right(self.region.row_count-1)));
@@ -397,7 +397,7 @@ impl FloodStitchPlan
 
         let mut first_row_points = Vec::new();
         let first_left_to_right = self.row_left_to_right(row);
-        println!("row[{}].left_to_right = {}", row, first_left_to_right);
+        println!("region{} : row[{}].left_to_right = {}", self.tag, row, first_left_to_right);
         let (x1,x2) = self.region.x_spans[row];
         let x2 = 1+x2;
         let (x1, x2) = if first_left_to_right { (x1,x2) } else { (x2,x1) };
@@ -433,12 +433,12 @@ impl FloodStitchPlan
                     None
                 },
                 Some(&xy) => {
-                    narrator.maybe_log(format!("canyon_pre := ({:?}, from_root_region({:?})", xy, self));
+                    //narrator.maybe_log(format!("canyon_pre := ({:?}, from_root_region({:?})", xy, self));
                     Some( (xy, CanyonGeometry::from_root_region(&self, true) ) )
                 },
             },
             Some( (start_xy, canyon_pre)) => {
-                narrator.maybe_log(format!("canyon_pre := ({:?}, canyon_pre.concatenated(from_root_region({:?})) )", start_xy, self));
+                //narrator.maybe_log(format!("canyon_pre := ({:?}, canyon_pre.concatenated(from_root_region({:?})) )", start_xy, self));
 
                 Some( (start_xy, canyon_pre.concatenated(self) ) )
             },
@@ -446,7 +446,7 @@ impl FloodStitchPlan
 
         self.stitch_cracked_and_successors(point_list, plan, row_increasing, x_scale, cracked_runs, &mut narrator, canyon_pre);
 
-        self.stitch_core(point_list, plan, x_scale, (0..self.region.row_count-1).rev());
+        self.stitch_core(point_list, plan, x_scale, (0..self.region.row_count-1).rev(), row_increasing);
 
         narrator.maybe_log(format!("}}{}", self.tag));
     }
@@ -521,7 +521,7 @@ impl FloodStitchPlan
     }
 
 
-    pub fn stitch_core<I>(&self, point_list: &mut Vec<(f32,f32)>, plan: &super::StitchFillPlan, x_scale:f32, range:I)
+    pub fn stitch_core<I>(&self, point_list: &mut Vec<(f32,f32)>, plan: &super::StitchFillPlan, x_scale:f32, range:I, row_increasing:bool)
         where I:Iterator<Item=usize>
     {
         use super::stitch_horiz_run2;
@@ -539,7 +539,7 @@ impl FloodStitchPlan
 
             let mut x1 = xspan.0 as f32 * x_scale;
             let mut x2 = (xspan.1+1) as f32 * x_scale;
-            let left_to_right = self.row_left_to_right(i);
+            let left_to_right = self.row_left_to_right(i) == row_increasing;
             if !left_to_right {
                 let tmp = x1;x1 = x2;x2 = tmp;
             }
