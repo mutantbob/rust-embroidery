@@ -802,40 +802,100 @@ pub fn save_as_PPM(width: i32, height: i32, rgbs3: & Vec<u8>, file_name: &str)->
 
 //
 
-pub struct Narrator
+pub struct Narrator<'c>
 {
-    file_handle : Result<File, std::io::Error>,
+    file_handle : Result<Box<Write+'c>, std::io::Error>,
 }
 
-impl Narrator
+impl<'c> Narrator<'c>
 {
-    pub fn new(path:String) ->Narrator
+    pub fn new(path:String) ->Narrator<'static>
     {
         return Narrator {
-            file_handle: File::create(path),
+            file_handle: File::create(path).map(|f|->Box<Write> { Box::new(f)}),
         }
+    }
+
+    pub fn stdout() -> Narrator<'static>
+    {
+        return Narrator {
+            file_handle: Ok( Box::new(std::io::stdout()) ),
+        }
+    }
+
+    pub fn chain<'a:'c, 'b:'c, 'z:'c>(prefix: &'b str, base:&'z mut Narrator<'a>) -> Narrator<'c>
+    {
+        return Narrator::<'c> {
+            file_handle: Ok( Box::new(Narrator::wrapper(prefix, base))),
+        }
+    }
+
+    pub fn wrapper<'a,'b,'z>(prefix:&'b str, base:&'z mut Narrator<'a>) -> NarratorWithPrefix<'a,'b,'z>
+    {
+        return NarratorWithPrefix{
+        prefix: prefix,
+        base:base,
+        };
     }
 
     pub fn maybe_log2(&mut self, msg:&str)
     {
         if let Ok(ref mut fh) = self.file_handle {
-            let _ = fh.write(msg.as_bytes());
+            let _ = Narrator::under(fh, msg);
         }
     }
 
     pub fn maybe_log(&mut self, msg:String)
     {
         if let Ok(ref mut fh) = self.file_handle {
-            let _ = Narrator::raw(fh, msg);
+            let _ = Narrator::under(fh, &msg);
         }
     }
 
-    fn raw(fh: &mut File, msg:String) -> Result<(), std::io::Error>
+    fn under(fh: &mut Write, msg:&str) -> Result<(), std::io::Error>
     {
         fh.write(msg.as_bytes())?;
         fh.write(b"\n")?;
 
         Ok(())
+    }
+
+    fn write(&mut self, msg:&[u8]) -> Result<usize, std::io::Error>
+    {
+        if let Ok(ref mut fh) = self.file_handle {
+            fh.write(msg)
+        } else {
+            Ok(0)
+        }
+    }
+
+    fn flush(&mut self) -> Result<(), std::io::Error>
+    {
+        if let Ok(ref mut fh) = self.file_handle {
+            fh.flush()
+        } else {
+            Ok(())
+        }
+    }
+}
+
+pub struct NarratorWithPrefix<'a,'b, 'z>
+{
+    pub base: &'z mut Narrator<'a>,
+    pub prefix: &'b str,
+}
+
+impl<'a,'b,'z> Write for NarratorWithPrefix<'a,'b,'z>
+{
+    fn write(&mut self, buf: &[u8]) -> Result<usize, std::io::Error>
+    {
+        self.base.write(self.prefix.as_bytes())?;
+        self.base.write(buf)
+    }
+
+    fn flush(&mut self) -> Result<(), std::io::Error>
+    {
+        self.base.flush()
     }
 }
 
