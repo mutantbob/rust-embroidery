@@ -451,30 +451,6 @@ impl FloodStitchPlan
         narrator.maybe_log(format!("}}{}", self.tag));
     }
 
-    fn maybe_consume_canyon_pre(canyon_pre:& Option<((f32,f32),CanyonGeometry)>,
-                                point_list: &mut Vec<(f32,f32)>,
-                                plan: &StitchFillPlan,
-                                x_scale:f32,
-                                partial:& Vec<(f32,f32)>,
-                                narrator:& mut Narrator) -> Option<((f32,f32),CanyonGeometry)>
-    {
-        use canyon_navigator::calculate_run;
-        if let Some( (cursor_xy, canyon_geometry) ) = canyon_pre {
-            let old_count=point_list.len();
-            {
-                let mut narrator2 = Narrator::chain("CYN:\t", narrator);
-                calculate_run(point_list, *cursor_xy, x_scale, plan.pitch, canyon_geometry, 3., &mut narrator2);
-            }
-            let new_count = point_list.len();
-            narrator.maybe_log(format!("canyon run; starts {:?}, ends {:?}, added {} stitches, resume stitching at {:?}",
-                                       *cursor_xy,
-                                       point_list.last().unwrap_or(&(std::f32::NAN, std::f32::NAN)),
-                                       new_count-old_count,
-                                       partial.first().unwrap_or(&(std::f32::NAN, std::f32::NAN))));
-        }
-        return None;
-    }
-
     fn stitch_cracked_and_successors(&self, point_list: &mut Vec<(f32,f32)>, plan: &StitchFillPlan, row_increasing: bool, x_scale: f32, mut cracked_runs: Vec<Vec<(f32,f32)>>,
     narrator: & mut Narrator, mut canyon_pre : Option<((f32,f32),CanyonGeometry)>)
     {
@@ -483,12 +459,34 @@ impl FloodStitchPlan
             self.maybe_fudge_final_crack(row_increasing, x_scale, &mut cracked_runs, narrator)
         }
 
+        let maybe_consume_canyon_pre = |canyon_pre:& Option<((f32,f32),CanyonGeometry)>,
+                                        point_list: &mut Vec<(f32,f32)>,
+                                        partial:& Vec<(f32,f32)>,
+                                        narrator:&mut Narrator| -> Option<((f32,f32),CanyonGeometry)>
+            {
+                use canyon_navigator::calculate_run;
+                if let Some( (cursor_xy, canyon_geometry) ) = canyon_pre {
+                    let old_count=point_list.len();
+                    {
+                        //let mut narrator2 = Narrator::chain("CYN:\t", narrator);
+                        calculate_run(point_list, *cursor_xy, x_scale, plan.pitch, canyon_geometry, 3., &mut Narrator::chain("CYN:\t", narrator));
+                    }
+                    let new_count = point_list.len();
+                    narrator.maybe_log(format!("canyon run; starts {:?}, ends {:?}, added {} stitches, resume stitching at {:?}",
+                                               *cursor_xy,
+                                               point_list.last().unwrap_or(&(std::f32::NAN, std::f32::NAN)),
+                                               new_count-old_count,
+                                               partial.first().unwrap_or(&(std::f32::NAN, std::f32::NAN))));
+                }
+                return None;
+            };
+
         narrator.maybe_log(format!("stitch_cracked_and_successors(..., canyon_pre = {:?} )", canyon_pre));
         for si in 0..self.successors.len() {
             let mut partial = cracked_runs.remove(0);
             narrator.maybe_log(format!("successor#{} : cracked run {:?}", si, partial));
             if si > 0 || partial.len() > 1 {
-                canyon_pre = FloodStitchPlan::maybe_consume_canyon_pre(&canyon_pre, point_list, plan, x_scale, &partial, narrator);
+                canyon_pre = maybe_consume_canyon_pre(&canyon_pre, point_list, &partial, narrator);
                 point_list.append(&mut partial);
             }
 
@@ -504,7 +502,7 @@ impl FloodStitchPlan
         }
         {
             let mut partial = cracked_runs.remove(0);
-            FloodStitchPlan::maybe_consume_canyon_pre(&canyon_pre, point_list, plan, x_scale, &partial, narrator);
+            maybe_consume_canyon_pre(&canyon_pre, point_list, &partial, narrator);
             if partial.len() > 1 {
                 narrator.maybe_log(format!("after cracks : cracked run {:?}", partial));
                 point_list.append(&mut partial);
