@@ -826,16 +826,8 @@ impl<'c> Narrator<'c>
     pub fn chain<'a:'c, 'b:'c, 'z:'c>(prefix: &'b str, base:&'z mut Narrator<'a>) -> Narrator<'c>
     {
         return Narrator::<'c> {
-            file_handle: Ok( Box::new(Narrator::wrapper(prefix, base))),
+            file_handle: Ok( Box::new(NarratorWithPrefix::wrapper(prefix, base))),
         }
-    }
-
-    pub fn wrapper<'a,'b,'z>(prefix:&'b str, base:&'z mut Narrator<'a>) -> NarratorWithPrefix<'a,'b,'z>
-    {
-        return NarratorWithPrefix{
-        prefix: prefix,
-        base:base,
-        };
     }
 
     pub fn maybe_log2(&mut self, msg:&str)
@@ -883,14 +875,43 @@ pub struct NarratorWithPrefix<'a,'b, 'z>
 {
     pub base: &'z mut Narrator<'a>,
     pub prefix: &'b str,
+    pub need_prefix: bool,
+}
+
+impl<'a,'b,'z> NarratorWithPrefix<'a,'b,'z>
+{
+    fn wrapper(prefix:&'b str, base:&'z mut Narrator<'a>) -> NarratorWithPrefix<'a,'b,'z>
+    {
+        return NarratorWithPrefix{
+        prefix: prefix,
+        base:base,
+            need_prefix: true,
+        };
+    }
 }
 
 impl<'a,'b,'z> Write for NarratorWithPrefix<'a,'b,'z>
 {
     fn write(&mut self, buf: &[u8]) -> Result<usize, std::io::Error>
     {
-        self.base.write(self.prefix.as_bytes())?;
-        self.base.write(buf)
+        let mut cursor: usize = 0;
+        while cursor < buf.len() {
+            if self.need_prefix {
+                self.base.write(self.prefix.as_bytes())?;
+                self.need_prefix=false;
+            }
+            let subset = &buf[cursor..];
+            let idx:Option<usize> = subset.iter().position(|&b8| b8==10);
+            if let Some(idx) = idx {
+                self.base.write( &subset[..idx+1])?;
+                cursor += idx+1;
+                self.need_prefix=true;
+            } else {
+                self.base.write(&subset)?;
+                break;
+            }
+        }
+        Ok(buf.len())
     }
 
     fn flush(&mut self) -> Result<(), std::io::Error>
