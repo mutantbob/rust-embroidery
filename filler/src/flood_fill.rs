@@ -454,6 +454,11 @@ impl FloodStitchPlan
     fn stitch_cracked_and_successors(&self, point_list: &mut Vec<(f32,f32)>, plan: &StitchFillPlan, row_increasing: bool, x_scale: f32, mut cracked_runs: Vec<Vec<(f32,f32)>>,
     narrator: &mut Narrator, mut canyon_pre : Option<((f32,f32),CanyonGeometry)>)
     {
+        if row_increasing {
+            // see if we can fudge the crack list to prevent a backstitch
+            self.maybe_fudge_final_crack(row_increasing, x_scale, &mut cracked_runs, narrator)
+        }
+
         let maybe_consume_canyon_pre = |canyon_pre:& Option<((f32,f32),CanyonGeometry)>,
                                             point_list: &mut Vec<(f32,f32)>,
                                             partial:& Vec<(f32,f32)>,
@@ -493,6 +498,26 @@ impl FloodStitchPlan
             if partial.len() > 1 {
                 narrator.maybe_log(format!("after cracks : cracked run {:?}", partial));
                 point_list.append(&mut partial);
+            }
+        }
+    }
+
+    fn maybe_fudge_final_crack(&self, row_increasing: bool, x_scale: f32, cracked_runs: &mut Vec<Vec<(f32,f32)>>, narrator: &mut Narrator) -> () {
+        if let Some(omega) = self.successors.last() {
+            let lci = cracked_runs.len() - 1;
+            if cracked_runs[lci].len() > 1 {
+                let first_stitch_point = omega.first_stitch_point(|_y| std::f32::NAN, x_scale, row_increasing);
+                let last_stitch_point = *cracked_runs[lci].last().unwrap();
+                narrator.maybe_log(format!("maybe adjust final crack; abs({}-{}) = {}",
+                                           first_stitch_point.0, last_stitch_point.0, (first_stitch_point.0 - last_stitch_point.0).abs()));
+                const DANGLING_TOLERANCE: f32 = 1.;
+                if (first_stitch_point.0 - last_stitch_point.0).abs() < DANGLING_TOLERANCE {
+                    while cracked_runs[lci].len() > 1 {
+                        cracked_runs[lci].remove(0);
+                        let xy = cracked_runs[lci][0];
+                        cracked_runs[lci - 1].push(xy);
+                    }
+                }
             }
         }
     }
