@@ -559,7 +559,7 @@ pub fn image_to_stitches(stitch_points: &mut Vec<(f32,f32)>, img:RGBImage, color
                 if let Some(route) = params.regions_from_point_to_plan_start(tack[idx0], &region_sequence) {
                     let geom = CanyonParams::concat(&route);
                     let mut tmp = Vec::new();
-                    params.calculate_run(&mut tmp, tack[idx0], &geom);
+                    params.calculate_run(&mut tmp, tack[idx0], &geom, &mut Narrator::stdout() );
                     println!("baste to stitch [{}]", tmp.len());
                     stitch_points.extend(tmp);
                 }

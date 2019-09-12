@@ -1,5 +1,6 @@
 use flood_fill::FloodStitchPlan;
 use std::cmp::{max,min};
+use Narrator;
 
 /*
 this module contains logic to stitch down the "middle" of flood filled regions in preparation for
@@ -127,18 +128,18 @@ impl CanyonParams
     }
 
     /// stitches from `start_xy` to the begining of `plan` .  The stitches are appended to `point_list`
-    pub fn calculate_run(&self, point_list:&mut Vec<(f32,f32)>,mut start_xy:(f32,f32), meta: &CanyonGeometry)
+    pub fn calculate_run(&self, point_list:&mut Vec<(f32,f32)>,mut start_xy:(f32,f32), meta: &CanyonGeometry, narrator: &mut Narrator)
     {
         //println!("{:?}", meta);
 
         loop {
-            println!("increasing? {}", meta.row_increasing);
+            narrator.maybe_log(format!("increasing? {}", meta.row_increasing));
             let cr:CanyonResult = if meta.row_increasing {
-                self.one_pass_decreasing(start_xy, &meta)
+                self.one_pass_decreasing(start_xy, &meta, narrator)
             } else {
-                self.one_pass_increasing(start_xy, &meta)
+                self.one_pass_increasing(start_xy, &meta, narrator)
             };
-            println!("one_pass({}) = {:?}", meta.row_increasing, cr);
+            narrator.maybe_log(format!("one_pass({}) = {:?}", meta.row_increasing, cr));
             match cr {
                 CanyonResult::HitCorner(dxdy, y4) => {
                     let(x0,y0) = start_xy;
@@ -168,7 +169,7 @@ impl CanyonParams
         }
     }
 
-    pub fn one_pass_increasing(&self, start_xy:(f32, f32), plan: &CanyonGeometry) -> CanyonResult
+    pub fn one_pass_increasing(&self, start_xy:(f32, f32), plan: &CanyonGeometry, narrator: &mut Narrator) -> CanyonResult
     {
 
         let (x0,y0) = start_xy;
@@ -177,7 +178,7 @@ impl CanyonParams
 
         let y1 = y_for_subrow(0);
         let row0 = max(0, 1+ ((y1-y0) / self.scale_y +0.00001).floor() as i32) as usize;
-        println!("row for {} = {} *{} +{} ", y0, row0, self.scale_y, y1);
+        narrator.maybe_log(format!("row for {} = {} *{} +{} ", y0, row0, self.scale_y, y1));
         if row0 < plan.row_count {
             let (mut min_dxdy, mut max_dxdy) = calc_dxdys(x0, y0, &plan, row0, self.scale_x, self.scale_y);
 
@@ -187,12 +188,12 @@ impl CanyonParams
 
                     if max < min_dxdy {
                         let y2 = y_for_subrow(i as i32);
-                        println!("hit corner max={}<{} ; row={}", max, min_dxdy, i);
+                        narrator.maybe_log(format!("hit corner max={}<{} ; row={}", max, min_dxdy, i));
                         return CanyonResult::HitCorner(min_dxdy, y2);
 
                     } else if min > max_dxdy {
                         let y2 = y_for_subrow(i as i32);
-                        println!("hit corner min={}>{} ; row={}", min, max_dxdy, i);
+                        narrator.maybe_log(format!("hit corner min={}>{} ; row={}", min, max_dxdy, i));
                         return CanyonResult::HitCorner(max_dxdy, y2);
                     }
 
@@ -213,17 +214,17 @@ impl CanyonParams
         }
     }
 
-    pub fn one_pass_decreasing(&self, start_xy:(f32, f32), plan: &CanyonGeometry) -> CanyonResult
+    pub fn one_pass_decreasing(&self, start_xy:(f32, f32), plan: &CanyonGeometry, narrator:&mut Narrator) -> CanyonResult
     {
 
         let (x0,y0) = start_xy;
-        //println!("calculate_run(,{:?},", start_xy);
+        narrator.maybe_log(format!("calculate_run(,{:?},", start_xy));
         let y_for_subrow = |row:i32| -(plan.min_row + row)as f32 * self.scale_y;
 
         let y1 = y_for_subrow(0);
         let row0 = ((y1-y0) / self.scale_y -0.00001).ceil() as i32 -1;
         let row0 = min(plan.row_count as i32-1, row0);
-        println!("row for {} = {} *{} +{}", y0, row0, self.scale_y, y1);
+        narrator.maybe_log(format!("row for {} = {} *{} +{}", y0, row0, self.scale_y, y1));
         if row0 >=0 {
             let row0 = row0 as usize;
             let (mut min_dxdy, mut max_dxdy) = calc_dxdys(x0, y0, &plan, row0, self.scale_x, self.scale_y);
@@ -233,12 +234,12 @@ impl CanyonParams
 
                 if max < min_dxdy {
                     let y2 = y_for_subrow(i as i32);
-                    println!("hit corner max={}<{} ; row={}", max, min_dxdy, i);
+                    narrator.maybe_log(format!("hit corner max={}<{} ; row={}", max, min_dxdy, i));
                     return CanyonResult::HitCorner(min_dxdy, y2);
 
                 } else if min > max_dxdy {
                     let y2 = y_for_subrow(i as i32);
-                    println!("hit corner min={}>{} ; row={}", min, max_dxdy, i);
+                    narrator.maybe_log(format!("hit corner min={}>{} ; row={}", min, max_dxdy, i));
                     return CanyonResult::HitCorner(max_dxdy, y2);
                 }
 
@@ -308,7 +309,7 @@ impl CanyonParams
 
 }
 
-pub fn calculate_run(point_list:&mut Vec<(f32,f32)>,start_xy:(f32,f32), scale_x:f32, scale_y:f32, plan: &CanyonGeometry, run_quantum:f32)
+pub fn calculate_run(point_list:&mut Vec<(f32,f32)>,start_xy:(f32,f32), scale_x:f32, scale_y:f32, plan: &CanyonGeometry, run_quantum:f32, narrator: &mut Narrator)
 {
     let params = CanyonParams {
         scale_x:scale_x,
@@ -316,7 +317,7 @@ pub fn calculate_run(point_list:&mut Vec<(f32,f32)>,start_xy:(f32,f32), scale_x:
         run_quantum:run_quantum,
     };
 
-    params.calculate_run(point_list, start_xy, plan);
+    params.calculate_run(point_list, start_xy, plan, narrator);
 }
 
 fn stitch_home_run_2(point_list: &mut Vec<(f32,f32)>, (x0,y0):(f32,f32), (x9,y9):(f32,f32), run_quantum:f32)
