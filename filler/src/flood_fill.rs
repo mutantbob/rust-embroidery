@@ -61,7 +61,7 @@ impl VisitedMap
     {
         let first = run.row * self.width + run.min_x;
         let after_last = run.row*self.width + run.max_x;
-        for i in first..after_last {
+        for i in first..after_last+1 {
             self.visited[i as usize] = true;
         }
     }
