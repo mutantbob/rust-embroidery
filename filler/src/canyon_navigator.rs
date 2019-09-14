@@ -382,7 +382,7 @@ fn calc_dx_dy_for_length(length: f32, dxdy: f32) -> (f32, f32) {
 mod test
 {
     use flood_fill::{FloodStitchPlan, FloodStitchRegion};
-    use canyon_navigator::calculate_run;
+    use canyon_navigator::{calculate_run, CanyonGeometry, CanyonParams};
 
     #[test]
     fn test1()
@@ -399,12 +399,13 @@ mod test
                 (40, 50),
             ],
         };
-        let plan:FloodStitchPlan = FloodStitchPlan::new(r1, false, true, 0);
+        let plan:FloodStitchPlan = FloodStitchPlan::new(r1, true, 0);
 
         let mut point_list = Vec::new();
         let pitch = 1.;
         let xy1 = (42. * pitch, -10. * pitch);
-        calculate_run(&mut point_list, xy1, pitch, pitch, &plan, 4.);
+        let canyon:CanyonGeometry = CanyonParams::concat(&plan);
+        calculate_run(&mut point_list, xy1, pitch, pitch, &canyon, 4., &mut super::Narrator::stdout());
 
         //panic!("debug {:?}", point_list);
 

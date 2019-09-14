@@ -979,7 +979,7 @@ mod tests
         use CrackDirection::*;
         let y=7.6;
         let stitch_points = vec![ (3.,y), (2.,y), (1.,y), (0.,y)];
-        let plan = StitchFillPlan::new(0., 1., StitchFillPattern::new(vec![], 1.), 0.);
+        let _plan = StitchFillPlan::new(0., 1., StitchFillPattern::new(vec![], 1.), 0.);
         let cracks = crack_stitch_points(&stitch_points, &vec![
             //(77., OrLesser),
             (2.,OrLesser),

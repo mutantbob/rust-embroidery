@@ -1396,7 +1396,7 @@ impl Drop for SVGRegionDebug
 mod test
 {
     use super::*;
-    use ::{stitch_fill, StitchFillPattern};
+    use ::StitchFillPattern;
     use embroidery_stitcher::EmbroideryStitcher;
 
     #[test]
@@ -1422,7 +1422,7 @@ mod test
         match sequence_regions(&vec![r1,r2, r3]) {
             None => assert!(false),
             Some(plan) => {
-                assert_eq!(!plan.row_increasing, false);
+                //assert_eq!(!plan.row_increasing, false);
 
                 assert_eq!(plan.successors.len(), 2);
 
@@ -1430,14 +1430,14 @@ mod test
                 println!("{:?}", plan2);
                 assert_eq!(plan2.region.min_row, 2);
                 assert_eq!(plan2.region.x_spans[0].0, 70);
-                assert_eq!(!plan2.row_increasing, true);
+                //assert_eq!(!plan2.row_increasing, true);
                 assert_eq!(plan2.row0_left_to_right, true);
 
                 let plan3:&FloodStitchPlan = &plan.successors[1];
                 println!("{:?}", plan3);
                 assert_eq!(plan3.region.min_row, 2);
                 assert_eq!(plan3.region.x_spans[0].0, 10);
-                assert_eq!(!plan3.row_increasing, false);
+                //assert_eq!(!plan3.row_increasing, false);
                 assert_eq!(plan3.row0_left_to_right, true);
             }
         }
@@ -1472,7 +1472,7 @@ mod test
         match sequence_regions(&vec![r1,r2, r3, r4]) {
             None => assert!(false),
             Some(plan) => {
-                assert_eq!(!plan.row_increasing, false);
+                //assert_eq!(!plan.row_increasing, false);
 
                 assert_eq!(plan.successors.len(), 2);
                 assert_eq!(plan.tag, 0);
@@ -1483,14 +1483,14 @@ mod test
                     assert_eq!(plan2.region.min_row, 2);
                     assert_eq!(plan2.tag, 3);
                     assert_eq!(plan2.region.x_spans[0].0, 70);
-                    assert_eq!(plan2.row_increasing, false);
+                    //assert_eq!(plan2.row_increasing, false);
                     assert_eq!(plan2.row0_left_to_right, true);
 
                     assert_eq!(plan2.successors.len(), 1);
                     let plan3 = &plan2.successors[0];
                     assert_eq!(plan3.region.min_row, 4);
                     assert_eq!(plan3.tag, 2);
-                    assert_eq!(plan3.row_increasing, false);
+                    //assert_eq!(plan3.row_increasing, false);
                     assert_eq!(plan3.row0_left_to_right, true);
                 }
 
@@ -1498,7 +1498,7 @@ mod test
                 println!("{:?}", plan4);
                 assert_eq!(plan4.region.min_row, 2);
                 assert_eq!(plan4.region.x_spans[0].0, 10);
-                assert_eq!(!plan4.row_increasing, false);
+                //assert_eq!(!plan4.row_increasing, false);
                 assert_eq!(plan4.row0_left_to_right, true);
             }
         }
@@ -1519,9 +1519,9 @@ mod test
             max_x:52,
         },
         ]);
-        let fsp = FloodStitchPlan ::new(r1, false, true, 0);
+        let fsp = FloodStitchPlan ::new(r1, true, 0);
 
-        let crack = fsp.crack_top(|x| x as f32);
+        let crack = fsp.crack_top(|x| x as f32, false);
 
         assert_eq!(crack.0, 51.);
         assert_eq!(crack.1, CrackDirection::OrLesser);
@@ -1541,9 +1541,9 @@ mod test
             max_x:52,
         },
         ]);
-        let fsp = FloodStitchPlan ::new(r1, true, true, 0);
+        let fsp = FloodStitchPlan ::new(r1, true, 0);
 
-        let crack = fsp.crack_top(|x| x as f32);
+        let crack = fsp.crack_top(|x| x as f32, true);
 
         assert_eq!(crack.0, 24.);
         assert_eq!(crack.1, CrackDirection::OrGreater);
@@ -1551,7 +1551,7 @@ mod test
 
     fn rect(min_row:i32, row_count:usize, min_x:i32, max_x:i32) -> FloodStitchRegion
     {
-        let x_spans = (0..row_count).map(|row| (min_x, max_x)).collect();
+        let x_spans = (0..row_count).map(|_row| (min_x, max_x)).collect();
         return FloodStitchRegion {
             min_row:min_row,
             row_count:row_count,
@@ -1572,7 +1572,7 @@ mod test
         let pitch = 1.;
         let stitch_plan = StitchFillPlan::new(0., pitch, StitchFillPattern::tatami(4.), 0.);
         let mut point_list = Vec::new();
-        plan.stitch(&mut point_list, &stitch_plan, pitch);
+        plan.stitch(&mut point_list, &stitch_plan, true, pitch, None);
         let mut es = EmbroideryStitcher::new(vec![ ThreadColor::new(1, 0,0,0, "lack")],
                                           String::from("/tmp/huge_transition1.csv"))?;
         es.set_svg("/tmp/huge_transition1.svg");
@@ -1595,7 +1595,7 @@ mod test
         let pitch = 1.;
         let stitch_plan = StitchFillPlan::new(0., pitch, StitchFillPattern::tatami(4.), 0.);
         let mut point_list = Vec::new();
-        plan.stitch(&mut point_list, &stitch_plan, pitch);
+        plan.stitch(&mut point_list, &stitch_plan, true, pitch, None);
         let mut es = EmbroideryStitcher::new(vec![ ThreadColor::new(1, 0,0,0, "lack")],
                                           String::from("/tmp/huge_transition2.csv"))?;
         es.set_svg("/tmp/huge_transition2.svg");
