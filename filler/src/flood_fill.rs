@@ -355,27 +355,27 @@ impl FloodStitchPlan
         let row_increasing=true;
         let mut narrator:Narrator = Narrator::new(format!("/tmp/narrator_region{}.txt", self.tag));
 
-        narrator.maybe_log(format!("forward_{} {{", self.tag));
+        narrator.maybe_log(&format!("forward_{} {{", self.tag));
 
         {
             let (x,y) = self.region.debug_diagram_middle();
-            narrator.maybe_log(format!("region {},{}", x, y));
+            narrator.maybe_log(&format!("region {},{}", x, y));
         }
 
         if point_list.len()>0 {
             let (prev_x, prev_y) = point_list[point_list.len() - 1];
             self.stitch_cracked_pre_run(point_list, plan, row_increasing, x_scale, prev_x, prev_y);
         }
-        narrator.maybe_log(format!("stitch_core 0..{}", self.region.row_count-1));
+        narrator.maybe_log(&format!("stitch_core 0..{}", self.region.row_count-1));
         self.stitch_core(point_list, plan, x_scale, 0..(self.region.row_count - 1), row_increasing);
 
-        narrator.maybe_log(format!("ends_left_to_right={};\t row[{}].left_to_right={}",
+        narrator.maybe_log(&format!("ends_left_to_right={};\t row[{}].left_to_right={}",
                  self.ends_left_to_right(), self.region.row_count-1, self.row_left_to_right(self.region.row_count-1)));
         let cracked_runs = self.cracked_runs_for_row(self.region.row_count-1, x_scale, plan, row_increasing, &mut narrator);
 
         self.stitch_cracked_and_successors(point_list, plan, row_increasing, x_scale, cracked_runs, &mut narrator, canyon_pre);
 
-        narrator.maybe_log(format!("}}{}", self.tag));
+        narrator.maybe_log(&format!("}}{}", self.tag));
     }
 
     pub fn cracked_runs_for_row(&self, row: usize, x_scale:f32, plan: &super::StitchFillPlan, row_increasing:bool, narrator: &mut Narrator) -> Vec<Vec<(f32,f32)>>
@@ -383,7 +383,7 @@ impl FloodStitchPlan
         let cracks:Vec<(f32,CrackDirection)> = self.successors.iter()
             .map( |subplan| {
                 let rval = subplan.crack_top(|col| col as f32 * x_scale, row_increasing);
-                narrator.maybe_log(format!("crack_top for #{} is {:?}", subplan.tag, rval));
+                narrator.maybe_log(&format!("crack_top for #{} is {:?}", subplan.tag, rval));
                 return rval;
             }
             )
@@ -423,23 +423,23 @@ impl FloodStitchPlan
 
         let mut narrator:Narrator = Narrator::new(format!("/tmp/narrator_region{}.txt", self.tag));
 
-        narrator.maybe_log(format!("backward_{} {{", self.tag));
+        narrator.maybe_log(&format!("backward_{} {{", self.tag));
 
         let cracked_runs = self.cracked_runs_for_row(self.region.row_count - 1, x_scale, plan, row_increasing, &mut narrator);
 
         let canyon_pre: Option<((f32,f32),CanyonGeometry)> = match canyon_pre {
             None => match point_list.last() {
                 None => {
-                    narrator.maybe_log2("no canyon_pre");
+                    narrator.maybe_log("no canyon_pre");
                     None
                 },
                 Some(&xy) => {
-                    narrator.maybe_log(format!("canyon_pre := ({:?}, from_root_region({:?})", xy, self.region));
+                    narrator.maybe_log(&format!("canyon_pre := ({:?}, from_root_region({:?})", xy, self.region));
                     Some( (xy, CanyonGeometry::from_root_region(&self, false) ) )
                 },
             },
             Some( (start_xy, canyon_pre)) => {
-                narrator.maybe_log(format!("canyon_pre := ({:?}, canyon_pre.concatenated(from_root_region({:?})) )", start_xy, self.region));
+                narrator.maybe_log(&format!("canyon_pre := ({:?}, canyon_pre.concatenated(from_root_region({:?})) )", start_xy, self.region));
 
                 Some( (start_xy, canyon_pre.concatenated(self) ) )
             },
@@ -448,14 +448,14 @@ impl FloodStitchPlan
         self.stitch_cracked_and_successors(point_list, plan, row_increasing, x_scale, cracked_runs, &mut narrator, canyon_pre);
 
         self.stitch_core(point_list, plan, x_scale, (0..self.region.row_count-1).rev(), row_increasing);
-        narrator.maybe_log(format!("stitched core of region tag={}", self.tag));
+        narrator.maybe_log(&format!("stitched core of region tag={}", self.tag));
 
-        narrator.maybe_log(format!("crack_top = {:?} , crack mirror={:?}; \tlast stich = {:?}",
+        narrator.maybe_log(&format!("crack_top = {:?} , crack mirror={:?}; \tlast stich = {:?}",
                                    self.crack_top(|x| x as f32*x_scale, row_increasing),
                                    self.crack_top(|x| x as f32*x_scale, !row_increasing),
                                    point_list.last().unwrap()));
 
-        narrator.maybe_log(format!("}}{}", self.tag));
+        narrator.maybe_log(&format!("}}{}", self.tag));
     }
 
     fn stitch_cracked_and_successors(&self, point_list: &mut Vec<(f32,f32)>, plan: &StitchFillPlan, row_increasing: bool, x_scale: f32, mut cracked_runs: Vec<Vec<(f32,f32)>>,
@@ -479,7 +479,7 @@ impl FloodStitchPlan
                         calculate_run(point_list, *cursor_xy, x_scale, plan.pitch, canyon_geometry, 3., &mut Narrator::chain("CYN:\t", narrator));
                     }
                     let new_count = point_list.len();
-                    narrator.maybe_log(format!("canyon run; starts {:?}, ends {:?}, added {} stitches, resume stitching at {:?}",
+                    narrator.maybe_log(&format!("canyon run; starts {:?}, ends {:?}, added {} stitches, resume stitching at {:?}",
                                                *cursor_xy,
                                                point_list.last().unwrap_or(&(std::f32::NAN, std::f32::NAN)),
                                                new_count-old_count,
@@ -488,30 +488,30 @@ impl FloodStitchPlan
                 return None;
             };
 
-        narrator.maybe_log(format!("stitch_cracked_and_successors(..., canyon_pre = {:?} )", canyon_pre));
+        narrator.maybe_log(&format!("stitch_cracked_and_successors(..., canyon_pre = {:?} )", canyon_pre));
         for si in 0..self.successors.len() {
             let mut partial = cracked_runs.remove(0);
-            narrator.maybe_log(format!("successor#{} : cracked run {:?}", si, partial));
+            narrator.maybe_log(&format!("successor#{} : cracked run {:?}", si, partial));
             if si > 0 || partial.len() > 1 {
                 canyon_pre = maybe_consume_canyon_pre(&canyon_pre, point_list, &partial, narrator);
                 point_list.append(&mut partial);
             }
 
             let succ = &self.successors[si];
-            narrator.maybe_log(format!("successor.tag = {}", succ.tag));
+            narrator.maybe_log(&format!("successor.tag = {}", succ.tag));
 
             let child_row_increasing = row_increasing && si+1>=self.successors.len() && cracked_runs[0].len()<=1;
-            narrator.maybe_log(format!("region {} stitch; {}", succ.tag, if child_row_increasing {"increasing"} else {"decreasing"}));
+            narrator.maybe_log(&format!("region {} stitch; {}", succ.tag, if child_row_increasing {"increasing"} else {"decreasing"}));
 
             succ.stitch(point_list, plan, child_row_increasing, x_scale, canyon_pre);
-            narrator.maybe_log(format!("last stitch of region{} = {:?}", succ.tag, point_list.last().expect("impossible?")));
+            narrator.maybe_log(&format!("last stitch of region{} = {:?}", succ.tag, point_list.last().expect("impossible?")));
             canyon_pre=None;
         }
         {
             let mut partial = cracked_runs.remove(0);
             maybe_consume_canyon_pre(&canyon_pre, point_list, &partial, narrator);
             if partial.len() > 1 {
-                narrator.maybe_log(format!("after cracks : cracked run {:?}", partial));
+                narrator.maybe_log(&format!("after cracks : cracked run {:?}", partial));
                 point_list.append(&mut partial);
             }
         }
@@ -523,7 +523,7 @@ impl FloodStitchPlan
             if cracked_runs[lci].len() > 1 {
                 let first_stitch_point = omega.first_stitch_point(|_y| std::f32::NAN, x_scale, row_increasing);
                 let last_stitch_point = *cracked_runs[lci].last().unwrap();
-                narrator.maybe_log(format!("maybe adjust final crack; abs({}-{}) = {}",
+                narrator.maybe_log(&format!("maybe adjust final crack; abs({}-{}) = {}",
                                            first_stitch_point.0, last_stitch_point.0, (first_stitch_point.0 - last_stitch_point.0).abs()));
                 const DANGLING_TOLERANCE: f32 = 1.;
                 if (first_stitch_point.0 - last_stitch_point.0).abs() < DANGLING_TOLERANCE {

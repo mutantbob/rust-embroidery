@@ -133,13 +133,13 @@ impl CanyonParams
         //println!("{:?}", meta);
 
         loop {
-            narrator.maybe_log(format!("increasing? {}", meta.row_increasing));
+            narrator.maybe_log(&format!("increasing? {}", meta.row_increasing));
             let cr:CanyonResult = if meta.row_increasing {
                 self.one_pass_decreasing(start_xy, &meta, narrator)
             } else {
                 self.one_pass_increasing(start_xy, &meta, narrator)
             };
-            narrator.maybe_log(format!("one_pass({}) = {:?}", meta.row_increasing, cr));
+            narrator.maybe_log(&format!("one_pass({}) = {:?}", meta.row_increasing, cr));
             match cr {
                 CanyonResult::HitCorner(dxdy, y4) => {
                     let(x0,y0) = start_xy;
@@ -178,7 +178,7 @@ impl CanyonParams
 
         let y1 = y_for_subrow(0);
         let row0 = max(0, 1+ ((y1-y0) / self.scale_y +0.00001).floor() as i32) as usize;
-        narrator.maybe_log(format!("row for {} = {} *{} +{} ", y0, row0, self.scale_y, y1));
+        narrator.maybe_log(&format!("row for {} = {} *{} +{} ", y0, row0, self.scale_y, y1));
         if row0 < plan.row_count {
             let (mut min_dxdy, mut max_dxdy) = calc_dxdys(x0, y0, &plan, row0, self.scale_x, self.scale_y);
 
@@ -188,12 +188,12 @@ impl CanyonParams
 
                     if max < min_dxdy {
                         let y2 = y_for_subrow(i as i32);
-                        narrator.maybe_log(format!("hit corner max={}<{} ; row={}", max, min_dxdy, i));
+                        narrator.maybe_log(&format!("hit corner max={}<{} ; row={}", max, min_dxdy, i));
                         return CanyonResult::HitCorner(min_dxdy, y2);
 
                     } else if min > max_dxdy {
                         let y2 = y_for_subrow(i as i32);
-                        narrator.maybe_log(format!("hit corner min={}>{} ; row={}", min, max_dxdy, i));
+                        narrator.maybe_log(&format!("hit corner min={}>{} ; row={}", min, max_dxdy, i));
                         return CanyonResult::HitCorner(max_dxdy, y2);
                     }
 
@@ -218,13 +218,13 @@ impl CanyonParams
     {
 
         let (x0,y0) = start_xy;
-        narrator.maybe_log(format!("calculate_run(,{:?},", start_xy));
+        narrator.maybe_log(&format!("calculate_run(,{:?},", start_xy));
         let y_for_subrow = |row:i32| -(plan.min_row + row)as f32 * self.scale_y;
 
         let y1 = y_for_subrow(0);
         let row0 = ((y1-y0) / self.scale_y -0.00001).ceil() as i32 -1;
         let row0 = min(plan.row_count as i32-1, row0);
-        narrator.maybe_log(format!("row for {} = {} *{} +{}", y0, row0, self.scale_y, y1));
+        narrator.maybe_log(&format!("row for {} = {} *{} +{}", y0, row0, self.scale_y, y1));
         if row0 >=0 {
             let row0 = row0 as usize;
             let (mut min_dxdy, mut max_dxdy) = calc_dxdys(x0, y0, &plan, row0, self.scale_x, self.scale_y);
@@ -234,12 +234,12 @@ impl CanyonParams
 
                 if max < min_dxdy {
                     let y2 = y_for_subrow(i as i32);
-                    narrator.maybe_log(format!("hit corner max={}<{} ; row={}", max, min_dxdy, i));
+                    narrator.maybe_log(&format!("hit corner max={}<{} ; row={}", max, min_dxdy, i));
                     return CanyonResult::HitCorner(min_dxdy, y2);
 
                 } else if min > max_dxdy {
                     let y2 = y_for_subrow(i as i32);
-                    narrator.maybe_log(format!("hit corner min={}>{} ; row={}", min, max_dxdy, i));
+                    narrator.maybe_log(&format!("hit corner min={}>{} ; row={}", min, max_dxdy, i));
                     return CanyonResult::HitCorner(max_dxdy, y2);
                 }
 
