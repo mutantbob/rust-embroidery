@@ -300,7 +300,7 @@ impl FloodStitchPlan
     pub fn crack_top<F>(&self, x_mapping: F, row_increasing:bool) -> (f32, CrackDirection)
         where F:Fn(i32)->f32
     {
-        let row:usize = 0;//if !self.row_increasing { 0 } else { self.region.row_count -1 };
+        let row:usize = 0;//if ! row_increasing { 0 } else { self.region.row_count -1 };
         let l2r = self.row_left_to_right(row);
         let span = self.region.x_spans[row];
 
@@ -309,8 +309,9 @@ impl FloodStitchPlan
         } else {
             (span.0, CrackDirection::OrGreater)
         };
+        //println!(" crack: top row {} goes from {} to {}", row, span.0, span.1);
 
-        println!(" crack = {} for plan {:?}", col, self);
+        println!(" crack = {} for plan tag={:?}; row{:?}; l2r={:?}, row_increasing={}", col, self.tag, row, l2r, row_increasing);
         return (x_mapping(col), dir);
     }
 
@@ -370,19 +371,19 @@ impl FloodStitchPlan
 
         narrator.maybe_log(format!("ends_left_to_right={};\t row[{}].left_to_right={}",
                  self.ends_left_to_right(), self.region.row_count-1, self.row_left_to_right(self.region.row_count-1)));
-        let cracked_runs = self.cracked_runs_for_row(self.region.row_count-1, x_scale, plan, row_increasing);
+        let cracked_runs = self.cracked_runs_for_row(self.region.row_count-1, x_scale, plan, row_increasing, &mut narrator);
 
-        self.stitch_cracked_and_successors(point_list, plan, true, x_scale, cracked_runs, &mut narrator, canyon_pre);
+        self.stitch_cracked_and_successors(point_list, plan, row_increasing, x_scale, cracked_runs, &mut narrator, canyon_pre);
 
         narrator.maybe_log(format!("}}{}", self.tag));
     }
 
-    pub fn cracked_runs_for_row(&self, row: usize, x_scale:f32, plan: &super::StitchFillPlan, row_increasing:bool) -> Vec<Vec<(f32,f32)>>
+    pub fn cracked_runs_for_row(&self, row: usize, x_scale:f32, plan: &super::StitchFillPlan, row_increasing:bool, narrator: &mut Narrator) -> Vec<Vec<(f32,f32)>>
     {
         let cracks:Vec<(f32,CrackDirection)> = self.successors.iter()
             .map( |subplan| {
                 let rval = subplan.crack_top(|col| col as f32 * x_scale, row_increasing);
-                println!("crack_top for #{} is {:?}", subplan.tag, rval);
+                narrator.maybe_log(format!("crack_top for #{} is {:?}", subplan.tag, rval));
                 return rval;
             }
             )
@@ -424,7 +425,7 @@ impl FloodStitchPlan
 
         narrator.maybe_log(format!("backward_{} {{", self.tag));
 
-        let cracked_runs = self.cracked_runs_for_row(self.region.row_count - 1, x_scale, plan, row_increasing);
+        let cracked_runs = self.cracked_runs_for_row(self.region.row_count - 1, x_scale, plan, row_increasing, &mut narrator);
 
         let canyon_pre: Option<((f32,f32),CanyonGeometry)> = match canyon_pre {
             None => match point_list.last() {
@@ -434,7 +435,7 @@ impl FloodStitchPlan
                 },
                 Some(&xy) => {
                     narrator.maybe_log(format!("canyon_pre := ({:?}, from_root_region({:?})", xy, self.region));
-                    Some( (xy, CanyonGeometry::from_root_region(&self, true) ) )
+                    Some( (xy, CanyonGeometry::from_root_region(&self, false) ) )
                 },
             },
             Some( (start_xy, canyon_pre)) => {
@@ -447,6 +448,12 @@ impl FloodStitchPlan
         self.stitch_cracked_and_successors(point_list, plan, row_increasing, x_scale, cracked_runs, &mut narrator, canyon_pre);
 
         self.stitch_core(point_list, plan, x_scale, (0..self.region.row_count-1).rev(), row_increasing);
+        narrator.maybe_log(format!("stitched core of region tag={}", self.tag));
+
+        narrator.maybe_log(format!("crack_top = {:?} , crack mirror={:?}; \tlast stich = {:?}",
+                                   self.crack_top(|x| x as f32*x_scale, row_increasing),
+                                   self.crack_top(|x| x as f32*x_scale, !row_increasing),
+                                   point_list.last().unwrap()));
 
         narrator.maybe_log(format!("}}{}", self.tag));
     }
