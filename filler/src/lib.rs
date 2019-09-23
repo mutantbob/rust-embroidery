@@ -809,7 +809,7 @@ pub struct Narrator<'c>
 
 impl<'c> Narrator<'c>
 {
-    pub fn new(path:String) ->Narrator<'static>
+    pub fn new(path:&str) ->Narrator<'static>
     {
         return Narrator {
             file_handle: File::create(path).map(|f|->Box<Write> { Box::new(f)}),

@@ -353,7 +353,7 @@ impl FloodStitchPlan
                       canyon_pre: Option<((f32,f32),CanyonGeometry)>)
     {
         let row_increasing=true;
-        let mut narrator:Narrator = Narrator::new(format!("/tmp/narrator_region{}.txt", self.tag));
+        let mut narrator:Narrator = Narrator::new(&format!("/tmp/narrator_region{}.txt", self.tag));
 
         narrator.maybe_log(&format!("forward_{} {{", self.tag));
 
@@ -421,7 +421,7 @@ impl FloodStitchPlan
     {
         let row_increasing=false;
 
-        let mut narrator:Narrator = Narrator::new(format!("/tmp/narrator_region{}.txt", self.tag));
+        let mut narrator:Narrator = Narrator::new(&format!("/tmp/narrator_region{}.txt", self.tag));
 
         narrator.maybe_log(&format!("backward_{} {{", self.tag));
 
@@ -911,7 +911,7 @@ pub fn sequence_regions(regions: &Vec<FloodStitchRegion>) -> Option<FloodStitchP
 
     if let Ok(mut svg) = SVGRegionDebug::new("/tmp/sequence.svg") {
         for i in 0..regions.len() {
-            let _ = svg.dump_region(&regions[i], Some(format!("{}",i)));
+            let _ = svg.dump_region(&regions[i], Some(&format!("{}",i)));
         }
 
         let _ = svg.dump_flood_plan(&rval);
@@ -1318,13 +1318,13 @@ impl SVGRegionDebug
 
         for i in 0..regions.len() {
             let region = &regions[i];
-            svg.dump_region(region, Some(format!("{}", i)))?;
+            svg.dump_region(region, Some(&format!("{}", i)))?;
         }
 
         Ok(())
     }
 
-    pub fn dump_region(&mut self, region: &FloodStitchRegion, label: Option<String>) -> Result<(), std::io::Error>
+    pub fn dump_region(&mut self, region: &FloodStitchRegion, label: Option<&str>) -> Result<(), std::io::Error>
     {
         let mut d:String = String::from("M");
 
@@ -1574,7 +1574,7 @@ mod test
         let mut point_list = Vec::new();
         plan.stitch(&mut point_list, &stitch_plan, true, pitch, None);
         let mut es = EmbroideryStitcher::new(vec![ ThreadColor::new(1, 0,0,0, "lack")],
-                                          String::from("/tmp/huge_transition1.csv"))?;
+                                             "/tmp/huge_transition1.csv")?;
         es.set_svg("/tmp/huge_transition1.svg");
 
         super::super::stitch_point_list(&mut es, &mut point_list)?;
@@ -1597,7 +1597,7 @@ mod test
         let mut point_list = Vec::new();
         plan.stitch(&mut point_list, &stitch_plan, true, pitch, None);
         let mut es = EmbroideryStitcher::new(vec![ ThreadColor::new(1, 0,0,0, "lack")],
-                                          String::from("/tmp/huge_transition2.csv"))?;
+                                             "/tmp/huge_transition2.csv")?;
         es.set_svg("/tmp/huge_transition2.svg");
 
         super::super::stitch_point_list(&mut es, &mut point_list)?;
