@@ -489,6 +489,25 @@ fn i_div_mod(num: i32, denom:i32) -> (i32, i32)
     return (whole, remainder);
 }
 
+pub fn rotator(ncols: i32, nrows: i32, x_scale: f32, y_scale: f32, theta_cw: f32) -> impl Fn(&(f32, f32)) -> (f32, f32)
+{
+    return move |xy: &(f32, f32)| rotated(*xy, ncols as f32 * x_scale / 2., -nrows as f32 * y_scale / 2., theta_cw);
+}
+
+pub fn rotated(xy:(f32,f32), cx:f32, cy:f32, theta_cw:f32) ->(f32,f32)
+{
+    let x1 = xy.0-cx;
+    let y1 = xy.1-cy;
+
+    let ct = theta_cw.cos();
+    let st = theta_cw.sin();
+    let x2 = x1*ct - y1*st;
+    let y2 = x1*st + y1*ct;
+
+    return (x2+cx, y2+cy);
+}
+
+//
 
 pub struct RGBImage
 {
