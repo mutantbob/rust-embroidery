@@ -923,7 +923,7 @@ pub fn sequence_regions(regions: &Vec<FloodStitchRegion>) -> Option<FloodStitchP
     return Some(rval);
 }
 
-pub fn region_comparator_startx_rev<'a>(regions: &'a Vec<FloodStitchRegion>, ends_left_to_right:bool) -> Box<Fn(&usize, &usize) -> Ordering + 'a>
+pub fn region_comparator_startx_rev<'a>(regions: &'a Vec<FloodStitchRegion>, ends_left_to_right:bool) -> Box<dyn Fn(&usize, &usize) -> Ordering + 'a>
 {
     if !ends_left_to_right {
         Box::new(move |a:&usize,b:&usize| {
@@ -962,7 +962,7 @@ pub fn recurse_region_sequence(regions: &Vec<FloodStitchRegion>, handled:&mut Ve
 
             let ends_left_to_right = rval.ends_left_to_right();
             println!("  successor planning for #{} [{}]; ends_left_to_right={}", target_idx, successor_indices.len(), ends_left_to_right);
-            let cmp :Box<Fn(&usize,&usize)->Ordering> = region_comparator_startx_rev(regions, ends_left_to_right);
+            let cmp :Box<dyn Fn(&usize,&usize)->Ordering> = region_comparator_startx_rev(regions, ends_left_to_right);
 
             successor_indices.sort_by(|a,b|cmp(a,b));
 
@@ -1246,7 +1246,7 @@ mod baste_maze {
                 if options.len()>0 {
                     let choice = rng.gen_range(0, options.len());
                     let (du, dv) = options[choice];
-                    let mut src_ref = maze.map_at_mut((u as i32 + du) as usize,  (v as i32 + dv) as usize );
+                    let src_ref = maze.map_at_mut((u as i32 + du) as usize,  (v as i32 + dv) as usize );
                     if let Some( ref mut src_ref_2) = src_ref {
                         src_ref_2.register_neighbor(-du, -dv);
                     }

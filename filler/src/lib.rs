@@ -101,7 +101,7 @@ pub fn tatami_split_rect(stitch_points:&mut Vec< (f32,f32) >, x1:f32, x2:f32, x3
     if !square_sides {
         x2b -= 0.5*run;
     }
-    let gap_fn :Box<Fn(f32)->f32>;
+    let gap_fn :Box<dyn Fn(f32)->f32>;
     if square_sides {
         gap_fn = Box::new(|y:f32| ->f32 {
             let t = (y - y1) / (y2 - y1);
@@ -562,8 +562,8 @@ pub fn image_to_stitches(stitch_points: &mut Vec<(f32,f32)>, img:RGBImage, color
 
     if let Some(region_sequence) = flood_fill::sequence_regions(&regions) {
         println!("region sequence {:?}", region_sequence);
-        let mut tack:Vec<(f32,f32)> = flood_fill::baste_maze(&img, (0, 0, 255), (plan.pitch/x_scale * 8.) as usize, 8);
-        let mut tack:Vec<(f32,f32)> = tack.iter().map(|xy| (xy.0 * x_scale, -xy.1 * plan.pitch)).collect();
+        let tack:Vec<(f32,f32)> = flood_fill::baste_maze(&img, (0, 0, 255), (plan.pitch/x_scale * 8.) as usize, 8);
+        let tack:Vec<(f32,f32)> = tack.iter().map(|xy| (xy.0 * x_scale, -xy.1 * plan.pitch)).collect();
 
         let (x0,y0)= region_sequence.first_stitch_point(|row| - plan.y_for_row(row as i32), x_scale, true);
 
@@ -612,7 +612,7 @@ pub fn index_of_closest_point(points: &Vec<(f32,f32)>, (x0,y0):(f32,f32)) -> Opt
 
     let mut rval = 0;
     let mut best_dist = {
-        let (mut x1, mut y1) = points[rval];
+        let (x1, y1) = points[rval];
         L2(x1-x0, y1-y0)
     } ;
 
@@ -813,9 +813,7 @@ impl StitchFillPlan
 #[allow(non_snake_case)]
 pub fn save_as_PPM(width: i32, height: i32, rgbs3: & Vec<u8>, file_name: &str)-> Result<(),std::io::Error>
 {
-    use std::fs::File;
     use std::path::Path;
-    use std::io::Write;
     let mut f = File::create(Path::new(file_name))?;
     f.write_all(format!("P6\n{} {} 255\n", width, height).as_bytes())?;
     f.write_all(rgbs3)?;
@@ -828,7 +826,7 @@ pub fn save_as_PPM(width: i32, height: i32, rgbs3: & Vec<u8>, file_name: &str)->
 
 pub struct Narrator<'c>
 {
-    file_handle : Result<Box<Write+'c>, std::io::Error>,
+    file_handle : Result<Box<dyn Write+'c>, std::io::Error>,
 }
 
 impl<'c> Narrator<'c>
@@ -836,7 +834,7 @@ impl<'c> Narrator<'c>
     pub fn new(path:&str) ->Narrator<'static>
     {
         return Narrator {
-            file_handle: File::create(path).map(|f|->Box<Write> { Box::new(f)}),
+            file_handle: File::create(path).map(|f|->Box<dyn Write> { Box::new(f)}),
         }
     }
 
@@ -861,7 +859,7 @@ impl<'c> Narrator<'c>
         }
     }
 
-    fn under(fh: &mut Write, msg:&str) -> Result<(), std::io::Error>
+    fn under(fh: &mut dyn Write, msg:&str) -> Result<(), std::io::Error>
     {
         fh.write(msg.as_bytes())?;
         fh.write(b"\n")?;
