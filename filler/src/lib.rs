@@ -494,6 +494,11 @@ pub fn rotator(ncols: i32, nrows: i32, x_scale: f32, y_scale: f32, theta_cw: f32
     return move |xy: &(f32, f32)| rotated(*xy, ncols as f32 * x_scale / 2., -nrows as f32 * y_scale / 2., theta_cw);
 }
 
+pub fn rotator1(ncols: i32, nrows: i32, theta_cw: f32) -> impl Fn(&(f32, f32)) -> (f32, f32)
+{
+    return move |xy: &(f32, f32)| rotated(*xy, ncols as f32 / 2., -nrows as f32 / 2., theta_cw);
+}
+
 pub fn rotated(xy:(f32,f32), cx:f32, cy:f32, theta_cw:f32) ->(f32,f32)
 {
     let x1 = xy.0-cx;
