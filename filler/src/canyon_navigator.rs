@@ -396,6 +396,7 @@ mod test
 {
     use flood_fill::{FloodStitchPlan, FloodStitchRegion};
     use canyon_navigator::{calculate_run, CanyonGeometry, CanyonParams};
+    use svg_diag::SVGCanyonDiagram;
 
     #[test]
     fn test1()
@@ -418,7 +419,7 @@ mod test
         let pitch = 1.;
         let xy1 = (42. * pitch, -10. * pitch);
         let canyon:CanyonGeometry = CanyonParams::concat(&plan);
-        calculate_run(&mut point_list, xy1, pitch, pitch, &canyon, 4., &mut super::Narrator::stdout());
+        calculate_run(&mut point_list, xy1, pitch, pitch, &canyon, 4., &mut super::Narrator::stdout(), &mut SVGCanyonDiagram::none());
 
         //panic!("debug {:?}", point_list);
 

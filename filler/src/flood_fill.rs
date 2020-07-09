@@ -1482,7 +1482,7 @@ mod test
         let pitch = 1.;
         let stitch_plan = StitchFillPlan::new(0., pitch, StitchFillPattern::tatami(4.), 0.);
         let mut point_list = Vec::new();
-        plan.stitch(&mut point_list, &stitch_plan, true, pitch, None);
+        plan.stitch(&mut point_list, &stitch_plan, true, pitch, None, &mut SVGCanyonDiagram::none());
         let mut es = EmbroideryStitcher::new(vec![ ThreadColor::new(1, 0,0,0, "lack")],
                                              "/tmp/huge_transition1.csv")?;
         es.set_svg("/tmp/huge_transition1.svg");
@@ -1505,7 +1505,7 @@ mod test
         let pitch = 1.;
         let stitch_plan = StitchFillPlan::new(0., pitch, StitchFillPattern::tatami(4.), 0.);
         let mut point_list = Vec::new();
-        plan.stitch(&mut point_list, &stitch_plan, true, pitch, None);
+        plan.stitch(&mut point_list, &stitch_plan, true, pitch, None, &mut SVGCanyonDiagram::none());
         let mut es = EmbroideryStitcher::new(vec![ ThreadColor::new(1, 0,0,0, "lack")],
                                              "/tmp/huge_transition2.csv")?;
         es.set_svg("/tmp/huge_transition2.svg");
