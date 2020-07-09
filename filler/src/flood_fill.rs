@@ -526,12 +526,12 @@ impl FloodStitchPlan
         if let Some(omega) = self.successors.last() {
             let lci = cracked_runs.len() - 1;
             if cracked_runs[lci].len() > 1 {
-                let first_stitch_point = omega.first_stitch_point(|_y| std::f32::NAN, x_scale, row_increasing);
-                let last_stitch_point = *cracked_runs[lci].last().unwrap();
+                let (first_stitch_x, _) = omega.first_stitch_point(|_y| std::f32::NAN, x_scale, row_increasing);
+                let (last_stitch_x,_) = *cracked_runs[lci].last().unwrap();
                 narrator.maybe_log(&format!("maybe adjust final crack; abs({}-{}) = {}",
-                                           first_stitch_point.0, last_stitch_point.0, (first_stitch_point.0 - last_stitch_point.0).abs()));
+                                            first_stitch_x, last_stitch_x, (first_stitch_x - last_stitch_x).abs()));
                 const DANGLING_TOLERANCE: f32 = 1.;
-                if (first_stitch_point.0 - last_stitch_point.0).abs() < DANGLING_TOLERANCE {
+                if (first_stitch_x - last_stitch_x).abs() < DANGLING_TOLERANCE {
                     while cracked_runs[lci].len() > 1 {
                         cracked_runs[lci].remove(0);
                         let xy = cracked_runs[lci][0];
