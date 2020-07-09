@@ -7,9 +7,14 @@ use std::fs::File;
 use image::ImageDecoder;
 use embroidery_stitcher::{EmbroideryStitcher,ThreadColor};
 use filler::*;
+use std::io::Error;
+use filler::flood_fill::{FloodStitchRegion, PixelRun};
+use filler::svg_diag::SVGCanyonDiagram;
 
 fn main() {
-    mission_rect_holes("/tmp/rects.csv", "/tmp/rects.svg");
+    if let Err(e) = mission_rect_holes("/tmp/rects.csv", "/tmp/rects.svg") {
+        println!("malfunction during mission_rect_holes\n{:?}", e);
+    }
 }
 
 fn mission1() {
@@ -33,31 +38,35 @@ fn mission1() {
 }
 
 fn mission2(csv_fname: &str, svg_fname: &str)
+    ->Result<(), Error>
 {
     let mut es:EmbroideryStitcher = EmbroideryStitcher::new(vec![
         ThreadColor::new(1, 255, 0,0, "red")
-    ], String::from(csv_fname));
+    ], csv_fname)?;
 
-    es.set_svg(svg_fname);
+    es.set_svg(svg_fname)?;
 
     let pitch = 0.4;
 
     let mut stitch_points = Vec::< (f32,f32) >::new();
 
     tatami_rect(& mut stitch_points, -45., -5., -45., -5., 4., pitch, false);
-    stitch_point_list(&mut es, &mut stitch_points);
+    stitch_point_list(&mut es, &mut stitch_points)?;
 
     tatami_split_rect(&mut stitch_points, 5., 25., 45., -45., -5., 4., pitch, false);
-    stitch_point_list(&mut es, &mut stitch_points);
+    stitch_point_list(&mut es, &mut stitch_points)?;
 
     tatami_jiggy_rect(& mut stitch_points, -45., -5., 5., 45., 4., pitch);
-    stitch_point_list(&mut es, &mut stitch_points);
+    stitch_point_list(&mut es, &mut stitch_points)?;
 
     tatami_rect(& mut stitch_points, 10., 40., 10., 40., 4., pitch, true);
-    stitch_point_list(&mut es, &mut stitch_points);
+    stitch_point_list(&mut es, &mut stitch_points)?;
+
+    Ok(())
 }
 
 fn mission3(csv_fname: &str, svg_fname: &str)
+    ->Result<(), Error>
 {
     let mut colors = Vec::new();
     {
@@ -77,9 +86,9 @@ fn mission3(csv_fname: &str, svg_fname: &str)
         colors.push(green.clone());
         colors.push(blue.clone());
     }
-    let mut es:EmbroideryStitcher = EmbroideryStitcher::new(colors, String::from(csv_fname));
+    let mut es:EmbroideryStitcher = EmbroideryStitcher::new(colors, csv_fname)?;
 
-    es.set_svg(svg_fname);
+    es.set_svg(svg_fname)?;
 
     let mut stitch_points = Vec::< (f32,f32) >::new();
 
@@ -87,23 +96,23 @@ fn mission3(csv_fname: &str, svg_fname: &str)
     let run = 4.;
 
     tatami_rect(& mut stitch_points, -45., -26., -45., -26., run, 0.4, true);
-    stitch_point_list(&mut es, &mut stitch_points);
+    stitch_point_list(&mut es, &mut stitch_points)?;
     //    es.next_color();
     tatami_rect(& mut stitch_points, -24., -5., -45., -26., run, 0.35, true);
-    stitch_point_list(&mut es, &mut stitch_points);
+    stitch_point_list(&mut es, &mut stitch_points)?;
     //    es.next_color();
     tatami_rect(& mut stitch_points, -45., -26., -24., -5., run, 0.3, true);
-    stitch_point_list(&mut es, &mut stitch_points);
+    stitch_point_list(&mut es, &mut stitch_points)?;
     //    es.next_color();
     tatami_rect(& mut stitch_points, -24., -5., -24., -5., run, 0.25, true);
-    stitch_point_list(&mut es, &mut stitch_points);
+    stitch_point_list(&mut es, &mut stitch_points)?;
     //    es.next_color();
     tatami_split_rect(&mut stitch_points, 5., 25., 45., -45., -5., run, pitch, true);
-    stitch_point_list(&mut es, &mut stitch_points);
+    stitch_point_list(&mut es, &mut stitch_points)?;
     //    es.next_color();
 
     tatami_split_rect(& mut stitch_points, -45., -25., -5., 5., 45., run, pitch, false);
-    stitch_point_list(&mut es, &mut stitch_points);
+    stitch_point_list(&mut es, &mut stitch_points)?;
 
 
     for u in 0..2 {
@@ -113,20 +122,22 @@ fn mission3(csv_fname: &str, svg_fname: &str)
             let y1 = (5 + v*21) as f32;
             let pitch = 0.375 - 0.05*((u+2*v) as f32);
             tatami_rect(&mut stitch_points, x1, x1+19., y1, y1+19., run, pitch, true);
-            stitch_point_list(&mut es, &mut stitch_points);
+            stitch_point_list(&mut es, &mut stitch_points)?;
         }
     }
 
+    Ok(())
 }
 
 fn mission4(csv_fname: &str, svg_fname: &str)
+    ->Result<(), Error>
 {
     let mut es:EmbroideryStitcher = EmbroideryStitcher::new(vec![
         ThreadColor::new(1, 255, 0,0, "red"),
         ThreadColor::new(1, 0, 255, 0, "green"),
-    ], String::from(csv_fname));
+    ], csv_fname)?;
 
-    es.set_svg(svg_fname);
+    es.set_svg(svg_fname)?;
 
     let mut stitch_points = Vec::< (f32,f32) >::new();
 
@@ -136,23 +147,27 @@ fn mission4(csv_fname: &str, svg_fname: &str)
     let y2 = -10.;
 
     tatami_split_rect(& mut stitch_points, -49., -35., -20., y1, y2, 4., pitch, false);
-    stitch_point_list(&mut es, &mut stitch_points);
+    stitch_point_list(&mut es, &mut stitch_points)?;
     tatami_split_rect(&mut stitch_points, -10., 5., 20., y1, y2, 4., pitch, true);
-    stitch_point_list(&mut es, &mut stitch_points);
+    stitch_point_list(&mut es, &mut stitch_points)?;
 
-    es.next_color();
-    es.jump( (-50.,-50.));
-    es.jump( (50.,50.) );
+    es.next_color()?;
+    es.jump( (-50.,-50.))?;
+    es.jump( (50.,50.) )?;
+
+    Ok(())
 }
 
+/// Commpute the stitch pattern for a rectangle with multiple holes
 fn mission_rect_holes(csv_fname: &str, svg_fname: &str)
+    ->Result<(), Error>
 {
     let mut es: EmbroideryStitcher = EmbroideryStitcher::new(vec![
         ThreadColor::new(1, 255, 0, 0, "red"),
         ThreadColor::new(1, 0, 255, 0, "green"),
-    ], String::from(csv_fname));
+    ], csv_fname)?;
 
-    es.set_svg(svg_fname);
+    es.set_svg(svg_fname)?;
     es.stroke_width=0.1;
 
     let mut stitch_points = Vec::<(f32, f32)>::new();
@@ -164,15 +179,21 @@ fn mission_rect_holes(csv_fname: &str, svg_fname: &str)
 
     let plan;
     //plan = StitchFillPlan::new(y1, pitch, StitchFillPattern::new (vec![ vec![0.,1.], vec![2.,3.]], 4.), x1);
-    plan = StitchFillPlan::new(y1, pitch, StitchFillPattern::new (vec![ vec![0.], vec![1.4], vec![2.8]], 4.2), x1);
+    plan = StitchFillPlan::new(y1, pitch, pattern_1(), x1);
 
     three_hole_rect(&mut stitch_points, &plan);
 
-    stitch_point_list(&mut es, &mut stitch_points);
+    stitch_point_list(&mut es, &mut stitch_points)?;
 
-    es.next_color();
-    es.jump( (-50.,-50.));
-    es.jump( (50.,50.) );
+    es.next_color()?;
+    es.jump( (-50.,-50.))?;
+    es.jump( (50.,50.) )?;
+
+    Ok(())
+}
+
+fn pattern_1() -> StitchFillPattern {
+    StitchFillPattern::new(vec![vec![0.], vec![1.4], vec![2.8]], 4.2)
 }
 
 fn three_hole_rect(mut stitch_points: &mut Vec<(f32,f32)>, plan: &StitchFillPlan) {
