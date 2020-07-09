@@ -7,9 +7,11 @@ use embroidery_stitcher::{EmbroideryStitcher};
 
 pub mod flood_fill;
 pub mod canyon_navigator;
+pub mod svg_diag;
 
-use flood_fill::L2;
+use flood_fill::{L2, ScaleInfo};
 use canyon_navigator::CanyonParams;
+use svg_diag::SVGCanyonDiagram;
 
 pub fn stitch_point_list(es: &mut EmbroideryStitcher, point_list: &mut Vec<(f32,f32)>) -> Result<(), std::io::Error>
 {
@@ -560,7 +562,7 @@ pub fn image_to_stitches(stitch_points: &mut Vec<(f32,f32)>, img:RGBImage, color
         Some(r) => r,
     };
 
-    if let Some(region_sequence) = flood_fill::sequence_regions(&regions) {
+    if let Some(region_sequence) = flood_fill::sequence_regions(&regions, &Some(ScaleInfo{ x:x_scale, y:plan.pitch })) {
         println!("region sequence {:?}", region_sequence);
         let tack:Vec<(f32,f32)> = flood_fill::baste_maze(&img, (0, 0, 255), (plan.pitch/x_scale * 8.) as usize, 8);
         let tack:Vec<(f32,f32)> = tack.iter().map(|xy| (xy.0 * x_scale, -xy.1 * plan.pitch)).collect();
@@ -582,15 +584,17 @@ pub fn image_to_stitches(stitch_points: &mut Vec<(f32,f32)>, img:RGBImage, color
                 };
                 if let Some(route) = params.regions_from_point_to_plan_start(tack[idx0], &region_sequence) {
                     let geom = CanyonParams::concat(&route);
+                    let mut diag = SVGCanyonDiagram::new("/tmp/canyons.svg");
+                    diag.draw_canyon(&geom, tack[idx0],  |xy| (xy.0*x_scale, xy.1*plan.pitch) );
                     let mut tmp = Vec::new();
-                    params.calculate_run(&mut tmp, tack[idx0], &geom, &mut Narrator::stdout() );
+                    params.calculate_run(&mut tmp, tack[idx0], &geom, &mut Narrator::stdout() , &mut diag);
                     println!("baste to stitch [{}]", tmp.len());
                     stitch_points.extend(tmp);
                 }
             }
         }
 
-        region_sequence.stitch(stitch_points, plan, true, x_scale, None);
+        region_sequence.stitch(stitch_points, plan, true, x_scale, None, &mut SVGCanyonDiagram::none());
     }
 }
 

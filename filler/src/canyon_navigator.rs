@@ -1,6 +1,7 @@
 use flood_fill::FloodStitchPlan;
 use std::cmp::{max,min};
 use Narrator;
+use svg_diag::SVGCanyonDiagram;
 
 /*
 this module contains logic to stitch down the "middle" of flood filled regions in preparation for
@@ -53,7 +54,7 @@ impl CanyonGeometry
     }
 
     pub fn first_stitch_point<F>(&self, y_mapping:F, x_scale:f32) -> (f32,f32)
-        where F: Fn(usize) -> f32
+        where F: Fn(i32) -> f32
     {
         let row =
             if self.row_increasing {
@@ -69,7 +70,7 @@ impl CanyonGeometry
         };
         let x = x as f32*x_scale;
 
-        let y = y_mapping(row + self.min_row as usize);
+        let y = y_mapping(row as i32 + self.min_row);
 
         println!("first_stitch_point = {},{}; row={}", x,y, row);
 
@@ -128,16 +129,17 @@ impl CanyonParams
     }
 
     /// stitches from `start_xy` to the begining of `plan` .  The stitches are appended to `point_list`
-    pub fn calculate_run(&self, point_list:&mut Vec<(f32,f32)>,mut start_xy:(f32,f32), meta: &CanyonGeometry, narrator: &mut Narrator)
+    pub fn calculate_run(&self, point_list:&mut Vec<(f32,f32)>,mut start_xy:(f32,f32), meta: &CanyonGeometry,
+                         narrator: &mut Narrator, diag:&mut SVGCanyonDiagram)
     {
         //println!("{:?}", meta);
 
         loop {
             narrator.maybe_log(&format!("increasing? {}", meta.row_increasing));
             let cr:CanyonResult = if meta.row_increasing {
-                self.one_pass_decreasing(start_xy, &meta, narrator)
+                self.one_pass_decreasing(start_xy, &meta, narrator, diag)
             } else {
-                self.one_pass_increasing(start_xy, &meta, narrator)
+                self.one_pass_increasing(start_xy, &meta, narrator, diag)
             };
             narrator.maybe_log(&format!("one_pass({}) = {:?}", meta.row_increasing, cr));
             match cr {
@@ -169,7 +171,8 @@ impl CanyonParams
         }
     }
 
-    pub fn one_pass_increasing(&self, start_xy:(f32, f32), plan: &CanyonGeometry, narrator: &mut Narrator) -> CanyonResult
+    pub fn one_pass_increasing(&self, start_xy:(f32, f32), plan: &CanyonGeometry,
+                               narrator: &mut Narrator, diag:&mut SVGCanyonDiagram) -> CanyonResult
     {
 
         let (x0,y0) = start_xy;
@@ -180,11 +183,11 @@ impl CanyonParams
         let row0 = max(0, 1+ ((y1-y0) / self.scale_y +0.00001).floor() as i32) as usize;
         narrator.maybe_log(&format!("row for {} = {} *{} +{} ", y0, row0, self.scale_y, y1));
         if row0 < plan.row_count {
-            let (mut min_dxdy, mut max_dxdy) = calc_dxdys(x0, y0, &plan, row0, self.scale_x, self.scale_y);
+            let (mut min_dxdy, mut max_dxdy) = calc_dxdys(x0, y0, &plan, row0, self.scale_x, self.scale_y, diag);
 
             if row0 < plan.row_count {
                 for i in (row0)..plan.row_count {
-                    let (min, max) = calc_dxdys(x0, y0, &plan, i, self.scale_x, self.scale_y);
+                    let (min, max) = calc_dxdys(x0, y0, &plan, i, self.scale_x, self.scale_y, diag);
 
                     if max < min_dxdy {
                         let y2 = y_for_subrow(i as i32);
@@ -214,23 +217,26 @@ impl CanyonParams
         }
     }
 
-    pub fn one_pass_decreasing(&self, start_xy:(f32, f32), plan: &CanyonGeometry, narrator:&mut Narrator) -> CanyonResult
+    pub fn one_pass_decreasing(&self, start_xy:(f32, f32), plan: &CanyonGeometry, narrator:&mut Narrator, diag:&mut SVGCanyonDiagram) -> CanyonResult
     {
-
         let (x0,y0) = start_xy;
         narrator.maybe_log(&format!("calculate_run(,{:?},", start_xy));
-        let y_for_subrow = |row:i32| -(plan.min_row + row)as f32 * self.scale_y;
+        let y_for_world = |row:i32| -(row as f32*self.scale_y);
+        let y_for_subrow = |row| y_for_world(plan.min_row + row);
 
         let y1 = y_for_subrow(0);
         let row0 = ((y1-y0) / self.scale_y -0.00001).ceil() as i32 -1;
         let row0 = min(plan.row_count as i32-1, row0);
-        narrator.maybe_log(&format!("row for {} = {} *{} +{}", y0, row0, self.scale_y, y1));
-        if row0 >=0 {
-            let row0 = row0 as usize;
-            let (mut min_dxdy, mut max_dxdy) = calc_dxdys(x0, y0, &plan, row0, self.scale_x, self.scale_y);
 
-            for i in (0..row0).rev() {
-                let (min, max) = calc_dxdys(x0, y0, &plan, i, self.scale_x, self.scale_y);
+        let y1b = y_for_subrow(row0);
+
+        narrator.maybe_log(&format!("row for {} = {} *{} +{}", y0, row0, self.scale_y, y1));
+        if row0 >=0 && 0. != y1b-y0 {
+            let row0 = row0 as usize;
+            let (mut min_dxdy, mut max_dxdy) = calc_dxdys(x0, y0, &plan, row0, self.scale_x, self.scale_y, diag);
+
+            for i in (1..row0).rev() {
+                let (min, max) = calc_dxdys(x0, y0, &plan, i, self.scale_x, self.scale_y, diag);
 
                 if max < min_dxdy {
                     let y2 = y_for_subrow(i as i32);
@@ -254,7 +260,7 @@ impl CanyonParams
             return self.handle_tail(start_xy, plan, min_dxdy, max_dxdy);
 
         } else {
-            let (x9, y9) = plan.first_stitch_point(|row| -(row as f32*self.scale_y), self.scale_x);
+            let (x9, y9) = plan.first_stitch_point(y_for_world, self.scale_x);
             return CanyonResult::HomeRun(x9, y9);
         }
     }
@@ -278,6 +284,7 @@ impl CanyonParams
     }
 
 
+    /// builds a FloodStitchPlan that includes a concatenated version of successors[0] recursively, but only if the last stage includes more than one successor
     pub fn regions_from_point_to_plan_start(&self, (start_x,start_y): (f32,f32), orig: &FloodStitchPlan) -> Option<FloodStitchPlan>
     {
         //println!("regions_from_point_to_plan_start({:?}, orig", (start_x, start_y));
@@ -309,7 +316,8 @@ impl CanyonParams
 
 }
 
-pub fn calculate_run(point_list:&mut Vec<(f32,f32)>,start_xy:(f32,f32), scale_x:f32, scale_y:f32, plan: &CanyonGeometry, run_quantum:f32, narrator: &mut Narrator)
+pub fn calculate_run(point_list:&mut Vec<(f32,f32)>,start_xy:(f32,f32), scale_x:f32, scale_y:f32, plan: &CanyonGeometry, run_quantum:f32,
+                     narrator: &mut Narrator, diag: &mut SVGCanyonDiagram)
 {
     let params = CanyonParams {
         scale_x:scale_x,
@@ -317,7 +325,7 @@ pub fn calculate_run(point_list:&mut Vec<(f32,f32)>,start_xy:(f32,f32), scale_x:
         run_quantum:run_quantum,
     };
 
-    params.calculate_run(point_list, start_xy, plan, narrator);
+    params.calculate_run(point_list, start_xy, plan, narrator, diag);
 }
 
 fn stitch_home_run_2(point_list: &mut Vec<(f32,f32)>, (x0,y0):(f32,f32), (x9,y9):(f32,f32), run_quantum:f32)
@@ -335,14 +343,19 @@ fn stitch_home_run_2(point_list: &mut Vec<(f32,f32)>, (x0,y0):(f32,f32), (x9,y9)
     }
 }
 
-fn calc_dxdys(x0:f32, y0:f32, region:&CanyonGeometry, row:usize, scale_x:f32, scale_y:f32) ->(f32,f32)
+fn calc_dxdys(x0:f32, y0:f32, region:&CanyonGeometry, row:usize, scale_x:f32, scale_y:f32, diag:&mut SVGCanyonDiagram) ->(f32,f32)
 {
     let y1 = -(region.min_row+row as i32) as f32 * scale_y;
     let x1 = region.x_spans[row].0 as f32 * scale_x;
     let x2 = (region.x_spans[row].1) as f32 * scale_x;
     let dy = y1 - y0;
+
+    diag.another_circle_raw((x1,y1), "#0f0");
+    diag.another_circle_raw((x2,y0), "#00f");
+
     if dy==0. {
-        panic!("calc_dxdys {} == {}", y1, y0);
+        println!("doomed canyon run {:?}", region);
+        panic!("calc_dxdys {} == {} ; -({}+{})*{}", y1, y0, region.min_row, row, scale_y);
     }
     let a_dxdy = (x1 - x0) / dy;
     //println!("{} = ({}-{})/({}-{})", a_dxdy, x1, x0, y1, y0);

@@ -32,9 +32,9 @@ impl SearchFront
 #[derive(Debug,Clone,Copy)]
 pub struct PixelRun
 {
-    row:i32,
-    min_x:i32,
-    max_x:i32,
+    pub row:i32,
+    pub min_x:i32,
+    pub max_x:i32,
 }
 
 pub struct VisitedMap
@@ -134,10 +134,10 @@ impl RegionAssembler
 
     pub fn assemble_regions(hr: Vec<PixelRun>) ->Vec< FloodStitchRegion >
     {
-        return RegionAssembler::new(hr).assemble_regions_();
+        return RegionAssembler::new(hr).assemble_regions_(&None);
     }
 
-    pub fn assemble_regions_(&mut self) -> Vec< FloodStitchRegion >
+    pub fn assemble_regions_(&mut self, scale_info:&Option<ScaleInfo>) -> Vec< FloodStitchRegion >
     {
         let idx0 = match self.index_of_first_run() {
             None => return vec![],
@@ -222,7 +222,7 @@ impl RegionAssembler
             .collect();
 
         if true {
-            let _ = SVGRegionDebug::dump_regions(&rval, "/tmp/regions.svg");
+            let _ = SVGRegionDebug::dump_regions(&rval, "/tmp/regions.svg", scale_info);
         }
 
         return rval;
@@ -316,12 +316,13 @@ impl FloodStitchPlan
     }
 
     pub fn stitch(&self, point_list: &mut Vec<(f32,f32)>, plan: &super::StitchFillPlan, row_increasing: bool, x_scale:f32,
-                  canyon_pre: Option<((f32,f32),CanyonGeometry)>)
+                  canyon_pre: Option<((f32,f32),CanyonGeometry)>,
+                  diag:&mut SVGCanyonDiagram)
     {
         if !row_increasing {
-            self.stitch_backward(point_list, plan, x_scale, canyon_pre);
+            self.stitch_backward(point_list, plan, x_scale, canyon_pre, diag);
         } else {
-            self.stitch_forward(point_list, plan, x_scale, None);
+            self.stitch_forward(point_list, plan, x_scale, None, diag);
         }
     }
 
@@ -350,7 +351,8 @@ impl FloodStitchPlan
     }
 
     pub fn stitch_forward(&self, point_list: &mut Vec<(f32,f32)>, plan: &super::StitchFillPlan, x_scale:f32,
-                      canyon_pre: Option<((f32,f32),CanyonGeometry)>)
+                          canyon_pre: Option<((f32,f32),CanyonGeometry)>,
+                          diag:&mut SVGCanyonDiagram)
     {
         let row_increasing=true;
         let mut narrator:Narrator = Narrator::new(&format!("/tmp/narrator_region{}.txt", self.tag));
@@ -373,7 +375,7 @@ impl FloodStitchPlan
                  self.ends_left_to_right(), self.region.row_count-1, self.row_left_to_right(self.region.row_count-1)));
         let cracked_runs = self.cracked_runs_for_row(self.region.row_count-1, x_scale, plan, row_increasing, &mut narrator);
 
-        self.stitch_cracked_and_successors(point_list, plan, row_increasing, x_scale, cracked_runs, &mut narrator, canyon_pre);
+        self.stitch_cracked_and_successors(point_list, plan, row_increasing, x_scale, cracked_runs, &mut narrator, canyon_pre, diag);
 
         narrator.maybe_log(&format!("}}{}", self.tag));
     }
@@ -417,7 +419,8 @@ impl FloodStitchPlan
     }
 
     pub fn stitch_backward(&self, point_list: &mut Vec<(f32,f32)>, plan: &super::StitchFillPlan, x_scale:f32,
-                      canyon_pre: Option<((f32,f32),CanyonGeometry)>)
+                           canyon_pre: Option<((f32,f32),CanyonGeometry)>,
+                           diag:&mut SVGCanyonDiagram)
     {
         let row_increasing=false;
 
@@ -445,7 +448,7 @@ impl FloodStitchPlan
             },
         };
 
-        self.stitch_cracked_and_successors(point_list, plan, row_increasing, x_scale, cracked_runs, &mut narrator, canyon_pre);
+        self.stitch_cracked_and_successors(point_list, plan, row_increasing, x_scale, cracked_runs, &mut narrator, canyon_pre, diag);
 
         self.stitch_core(point_list, plan, x_scale, (0..self.region.row_count-1).rev(), row_increasing);
         narrator.maybe_log(&format!("stitched core of region tag={}", self.tag));
@@ -459,7 +462,7 @@ impl FloodStitchPlan
     }
 
     fn stitch_cracked_and_successors(&self, point_list: &mut Vec<(f32,f32)>, plan: &StitchFillPlan, row_increasing: bool, x_scale: f32, mut cracked_runs: Vec<Vec<(f32,f32)>>,
-    narrator: & mut Narrator, mut canyon_pre : Option<((f32,f32),CanyonGeometry)>)
+    narrator: & mut Narrator, mut canyon_pre : Option<((f32,f32),CanyonGeometry)>, diag: &mut SVGCanyonDiagram)
     {
         if row_increasing {
             // see if we can fudge the crack list to prevent a backstitch
@@ -469,14 +472,16 @@ impl FloodStitchPlan
         let maybe_consume_canyon_pre = |canyon_pre:& Option<((f32,f32),CanyonGeometry)>,
                                         point_list: &mut Vec<(f32,f32)>,
                                         partial:& Vec<(f32,f32)>,
-                                        narrator:&mut Narrator| -> Option<((f32,f32),CanyonGeometry)>
+                                        narrator:&mut Narrator,
+                                        diag:&mut SVGCanyonDiagram| -> Option<((f32,f32),CanyonGeometry)>
             {
                 use canyon_navigator::calculate_run;
                 if let Some( (cursor_xy, canyon_geometry) ) = canyon_pre {
                     let old_count=point_list.len();
                     {
                         //let mut narrator2 = Narrator::chain("CYN:\t", narrator);
-                        calculate_run(point_list, *cursor_xy, x_scale, plan.pitch, canyon_geometry, 3., &mut Narrator::chain("CYN:\t", narrator));
+                        calculate_run(point_list, *cursor_xy, x_scale, plan.pitch, canyon_geometry, 3.,
+                                      &mut Narrator::chain("CYN:\t", narrator), diag);
                     }
                     let new_count = point_list.len();
                     narrator.maybe_log(&format!("canyon run; starts {:?}, ends {:?}, added {} stitches, resume stitching at {:?}",
@@ -493,7 +498,7 @@ impl FloodStitchPlan
             let mut partial = cracked_runs.remove(0);
             narrator.maybe_log(&format!("successor#{} : cracked run {:?}", si, partial));
             if si > 0 || partial.len() > 1 {
-                canyon_pre = maybe_consume_canyon_pre(&canyon_pre, point_list, &partial, narrator);
+                canyon_pre = maybe_consume_canyon_pre(&canyon_pre, point_list, &partial, narrator, diag);
                 point_list.append(&mut partial);
             }
 
@@ -503,13 +508,13 @@ impl FloodStitchPlan
             let child_row_increasing = row_increasing && si+1>=self.successors.len() && cracked_runs[0].len()<=1;
             narrator.maybe_log(&format!("region {} stitch; {}", succ.tag, if child_row_increasing {"increasing"} else {"decreasing"}));
 
-            succ.stitch(point_list, plan, child_row_increasing, x_scale, canyon_pre);
+            succ.stitch(point_list, plan, child_row_increasing, x_scale, canyon_pre, diag);
             narrator.maybe_log(&format!("last stitch of region{} = {:?}", succ.tag, point_list.last().expect("impossible?")));
             canyon_pre=None;
         }
         {
             let mut partial = cracked_runs.remove(0);
-            maybe_consume_canyon_pre(&canyon_pre, point_list, &partial, narrator);
+            maybe_consume_canyon_pre(&canyon_pre, point_list, &partial, narrator, diag);
             if partial.len() > 1 {
                 narrator.maybe_log(&format!("after cracks : cracked run {:?}", partial));
                 point_list.append(&mut partial);
@@ -904,7 +909,7 @@ where
     return Some(rval);
 }
 
-pub fn sequence_regions(regions: &Vec<FloodStitchRegion>) -> Option<FloodStitchPlan>
+pub fn sequence_regions(regions: &Vec<FloodStitchRegion>, scale_info: &Option<ScaleInfo>) -> Option<FloodStitchPlan>
 {
     let first_idx = find_index_of_least(regions, |a,b| a.min_row.cmp(&b.min_row))?;
 
@@ -914,10 +919,11 @@ pub fn sequence_regions(regions: &Vec<FloodStitchRegion>) -> Option<FloodStitchP
 
     if let Ok(mut svg) = SVGRegionDebug::new("/tmp/sequence.svg") {
         for i in 0..regions.len() {
-            let _ = svg.dump_region(&regions[i], Some(&format!("{}",i)));
+            let _ = svg.dump_region(&regions[i], Some(&format!("{}",i)),
+            scale_info);
         }
 
-        let _ = svg.dump_flood_plan(&rval);
+        let _ = svg.dump_flood_plan(&rval, scale_info);
     }
 
     return Some(rval);
@@ -1267,132 +1273,33 @@ mod baste_maze {
 }
 //
 
-use std::fs::File;
-use std::io::Write;
 use ::{StitchFillPlan, crack_stitch_points};
 use ::{CrackDirection, Narrator};
 use canyon_navigator::CanyonGeometry;
+use svg_diag::{SVGRegionDebug, SVGCanyonDiagram};
 
-pub struct SVGRegionDebug
+pub struct ScaleInfo
 {
-    f: File,
-    finished: bool,
-    fname:String,
+    pub x:f32,
+    pub y:f32,
 }
 
-impl SVGRegionDebug
+impl ScaleInfo
 {
-
-    pub fn new(fname:&str) -> Result<SVGRegionDebug, std::io::Error>
+    pub fn x_func_for(scale_info: &Option<ScaleInfo>)
+                      ->Box<dyn Fn(f32)->f32>
     {
-        let mut f = File::create(fname)?;
-
-        f.write_all(embroidery_stitcher::svg_header(400,400).as_bytes())?;
-
-        Ok( SVGRegionDebug{
-            f:f,
-            finished:false,
-            fname:String::from(fname),
-        } )
-    }
-
-    pub fn dump_strips(strips: &Vec<PixelRun>, fname:&str) ->Result<(), std::io::Error>
-    {
-        let mut svg = SVGRegionDebug::new(fname)?;
-
-        for strip in strips.iter() {
-            svg.dump_strip(&strip)?;
+        match scale_info {
+            None => Box::new(|x| x),
+            Some(si) => {
+                let xs = si.x;
+                Box::new(move | x | x * xs)
+            }
         }
-
-        Ok(())
-    }
-
-    pub fn dump_strip(&mut self, strip:&PixelRun)->Result<(), std::io::Error>
-    {
-        let d = format!("M {},{} H {}", strip.min_x, strip.row, strip.max_x+1);
-        let svg = format!(r#"<path d="{}" style="fill:none; stroke:#000; stroke-width: 0.2px"/>\n"#, d);
-
-        return self.f.write_all(svg.as_bytes());
-    }
-
-    pub fn dump_regions(regions: &Vec<FloodStitchRegion>, fname: &str) ->Result<(), std::io::Error>
-    {
-        let mut svg = SVGRegionDebug::new(fname)?;
-
-        for i in 0..regions.len() {
-            let region = &regions[i];
-            svg.dump_region(region, Some(&format!("{}", i)))?;
-        }
-
-        Ok(())
-    }
-
-    pub fn dump_region(&mut self, region: &FloodStitchRegion, label: Option<&str>) -> Result<(), std::io::Error>
-    {
-        let mut d:String = String::from("M");
-
-        for i in 0..region.x_spans.len() {
-            d.push_str( &format!(" {},{}", region.x_spans[i].0, region.min_row+i as i32));
-        }
-        for i in (0..region.x_spans.len()).rev() {
-            d.push_str( &format!(" {},{}", region.x_spans[i].1, region.min_row+i as i32));
-        }
-        d.push_str(" Z");
-
-        let mut svg = format!(r#"<path d="{}" style="fill:none; stroke:#000; stroke-width: 0.8px; stroke-linejoin: round"/>\n"#, d);
-
-        if let Some(label) = label {
-            let (x,y) = region.debug_diagram_middle();
-            let svg2 = format!(r#"<text x="{}" y="{}" style="fill:#0c0; stroke:none; font-family: serif; font-size: 8px">{}</text>"#,
-                               x,y, label);
-            svg.push_str(&svg2);
-        }
-
-        return self.f.write_all(svg.as_bytes());
-    }
-
-    pub fn dump_flood_plan(&mut self, plan: &FloodStitchPlan) ->Result<(), std::io::Error>
-    {
-        let d = format!("M{}", self.flood_plan_recurse(plan).0);
-
-        let path = format!(r#"<path style="fill:none; stroke:#00f; stroke-width:2px" d="{}"/>\n"#, d);
-
-        return self.f.write_all(path.as_bytes());
-    }
-
-    pub fn flood_plan_recurse(&self, plan: &FloodStitchPlan) -> (String,String)
-    {
-        let(x,y) = plan.region.debug_diagram_middle();
-        let mut d = format!(" {},{}", x,y );
-        let mut retro = String::new();
-        for i in 0..plan.successors.len() {
-            let subplan = &plan.successors[i];
-            d.push_str(&retro);
-            let (outgoing,retro_) = self.flood_plan_recurse(subplan);
-            retro = format!("{} {},{}",retro_,x,y+5.*i as f32);
-            d.push_str(&outgoing)
-        }
-        return (d,retro);
-    }
-
-    pub fn finish(&mut self) -> Result<(), std::io::Error>
-    {
-        self.f.write(b"</svg>\n")?;
-        self.finished = true;
-
-        println!("wrote {}", self.fname);
-
-        Ok(())
     }
 }
 
-impl Drop for SVGRegionDebug
-{
-    fn drop(&mut self)
-    {
-        let _ = self.finish(); // ignore Result
-    }
-}
+//
 
 
 #[cfg(test)]
@@ -1422,7 +1329,7 @@ mod test
         }, PixelRun {
             row:3,min_x:70, max_x:80,
         }]);
-        match sequence_regions(&vec![r1,r2, r3]) {
+        match sequence_regions(&vec![r1,r2, r3], &None) {
             None => assert!(false),
             Some(plan) => {
                 //assert_eq!(!plan.row_increasing, false);
@@ -1472,7 +1379,7 @@ mod test
         }, PixelRun {
             row:3,min_x:70, max_x:80,
         }]);
-        match sequence_regions(&vec![r1,r2, r3, r4]) {
+        match sequence_regions(&vec![r1,r2, r3, r4],&None) {
             None => assert!(false),
             Some(plan) => {
                 //assert_eq!(!plan.row_increasing, false);
@@ -1570,7 +1477,7 @@ mod test
         let plan = sequence_regions(&vec![
             rect(10,10, 20,30),
             rect(20,5, -10, 30)
-        ]).unwrap();
+        ],&None).unwrap();
 
         let pitch = 1.;
         let stitch_plan = StitchFillPlan::new(0., pitch, StitchFillPattern::tatami(4.), 0.);
@@ -1593,7 +1500,7 @@ mod test
         let plan = sequence_regions(&vec![
             rect(10,9, 20,30),
             rect(19,5, 20, 60)
-        ]).unwrap();
+        ],&None).unwrap();
 
         let pitch = 1.;
         let stitch_plan = StitchFillPlan::new(0., pitch, StitchFillPattern::tatami(4.), 0.);
