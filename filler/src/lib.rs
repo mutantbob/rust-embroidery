@@ -9,7 +9,7 @@ pub mod flood_fill;
 pub mod canyon_navigator;
 pub mod svg_diag;
 
-use flood_fill::{L2, ScaleInfo};
+use flood_fill::{L2, ScaleInfo, FloodStitchPlan};
 use canyon_navigator::CanyonParams;
 use svg_diag::SVGCanyonDiagram;
 
@@ -458,7 +458,8 @@ pub fn crack_stitch_points(stitch_points: &Vec<(f32,f32)>, cracks:&Vec<(f32, Cra
         println!(" crack stitch_points at {} for ({},{:?})", cursor, cracks[i].0, cracks[i].1);
 
         if mark > (cursor+1) as usize {
-            println!("brace for impact {}>{}+1 \ncracks = {:?}\nstitch_points={:?}", mark, cursor, cracks, stitch_points)
+            println!("brace for impact {}>{}+1 \ncracks = {:?}\nstitch_points={:?}", mark, cursor, cracks, stitch_points);
+            println!("cracks[{}] = {:?}", i, cracks[i]);
         }
 
         let piece: Vec<(f32, f32)> = stitch_points[mark..(cursor+1)as usize].to_vec();
@@ -549,52 +550,64 @@ impl std::ops::Index<(i32,i32)> for RGBImage
     fn index<'a>(&'a self, xy:(i32,i32)) -> &'a [u8]
     {
         let idx = ((xy.1*self.width + xy.0)*3) as usize;
+        if idx > self.rgbs.len() {
+            println!("rgb index out of bounds {} = {}*{}+{}", idx, xy.1, self.width, xy.0);
+        }
         return &self.rgbs[idx..idx+3];
     }
 }
 
 pub fn image_to_stitches(stitch_points: &mut Vec<(f32,f32)>, img:RGBImage, color:(u8,u8,u8), plan: &StitchFillPlan, x_scale:f32)
 {
+    println!("regionize");
     let regions = flood_fill::regionize(&img, color);
-
+    println!("{:?}", regions);
     let regions = match regions {
         None => return,
         Some(r) => r,
     };
 
+    let tack:Vec<(f32,f32)> = flood_fill::baste_maze(&img, (0, 0, 255), (plan.pitch/x_scale * 8.) as usize, 8);
+    let tack:Vec<(f32,f32)> = tack.iter().map(|xy| (xy.0 * x_scale, -xy.1 * plan.pitch)).collect();
+
     if let Some(region_sequence) = flood_fill::sequence_regions(&regions, &Some(ScaleInfo{ x:x_scale, y:plan.pitch })) {
         println!("region sequence {:?}", region_sequence);
-        let tack:Vec<(f32,f32)> = flood_fill::baste_maze(&img, (0, 0, 255), (plan.pitch/x_scale * 8.) as usize, 8);
-        let tack:Vec<(f32,f32)> = tack.iter().map(|xy| (xy.0 * x_scale, -xy.1 * plan.pitch)).collect();
 
         let (x0,y0)= region_sequence.first_stitch_point(|row| - plan.y_for_row(row as i32), x_scale, true);
 
-        if let Some(idx0) = index_of_closest_point(&tack, (x0,y0)) {
-            println!("{:?} closest to {:?}", tack[idx0], (x0, y0));
-            let count = tack.len();
-            for i in 0..count {
-                stitch_points.push( tack[(i+1+idx0)% count]);
-            }
-
-            {
-                let params: canyon_navigator::CanyonParams = canyon_navigator::CanyonParams {
-                    scale_x:x_scale,
-                    scale_y:plan.pitch,
-                    run_quantum: 1.,// XXX
-                };
-                if let Some(route) = params.regions_from_point_to_plan_start(tack[idx0], &region_sequence) {
-                    let geom = CanyonParams::concat(&route);
-                    let mut diag = SVGCanyonDiagram::new("/tmp/canyons.svg");
-                    diag.draw_canyon(&geom, tack[idx0],  |xy| (xy.0*x_scale, xy.1*plan.pitch) );
-                    let mut tmp = Vec::new();
-                    params.calculate_run(&mut tmp, tack[idx0], &geom, &mut Narrator::stdout() , &mut diag);
-                    println!("baste to stitch [{}]", tmp.len());
-                    stitch_points.extend(tmp);
-                }
-            }
-        }
+        bridge_from_baste_maze_to_flood_start(stitch_points, plan, x_scale, &tack, &region_sequence, (x0, y0));
 
         region_sequence.stitch(stitch_points, plan, true, x_scale, None, &mut SVGCanyonDiagram::none());
+    }
+}
+
+// add the tack stitch cycle to stitch_points, ending at the tack point closest to flood_stitch_start
+pub fn bridge_from_baste_maze_to_flood_start(stitch_points: &mut Vec<(f32, f32)>, plan: &StitchFillPlan, x_scale: f32, tack: &Vec<(f32, f32)>, region_sequence: &FloodStitchPlan, flood_stitch_start:(f32, f32))
+{
+    if let Some(idx0) = index_of_closest_point(&tack, flood_stitch_start) {
+        println!("{:?} closest to {:?}", tack[idx0], flood_stitch_start);
+        let count = tack.len();
+        for i in 0..count {
+            stitch_points.push(tack[(i + 1 + idx0) % count]);
+        }
+
+        {
+            let params: canyon_navigator::CanyonParams = canyon_navigator::CanyonParams {
+                scale_x: x_scale,
+                scale_y: plan.pitch,
+                run_quantum: 1.,// XXX
+            };
+            println!("calculate regions_from_point_to_plan_start(); starting at {}", region_sequence.tag);
+            if let Some(route) = params.regions_from_point_to_plan_start(tack[idx0], &region_sequence) {
+                let geom = CanyonParams::concat(&route);
+                let mut diag = SVGCanyonDiagram::new("/tmp/canyons.svg");
+                diag.draw_canyon(&geom, tack[idx0], |xy| (xy.0 * x_scale, xy.1 * plan.pitch));
+                let mut tmp = Vec::new();
+                params.calculate_run(&mut tmp, tack[idx0], &geom, &mut Narrator::stdout(), &mut diag);
+                println!("baste to stitch [{}]", tmp.len());
+                stitch_points.extend(tmp);
+            }
+        }
     }
 }
 

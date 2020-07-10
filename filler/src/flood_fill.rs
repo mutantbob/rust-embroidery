@@ -85,6 +85,8 @@ pub struct FloodStitchRegion
 
 impl FloodStitchRegion
 {
+    /// the row coordinates in the runs argument are assumed to be monotonically increasing by 1.
+    /// To provide otherwise is garbage.
     pub fn new(runs: &Vec<PixelRun>) -> FloodStitchRegion
     {
         let row1 = runs[0].row;
@@ -271,6 +273,7 @@ pub struct FloodStitchPlan
     pub region: FloodStitchRegion,
     pub row0_left_to_right: bool, // what direction would a forward stitch of region.min_row go?
     pub successors: Vec<FloodStitchPlan>, // the stuff to stitch after we stitch our core, or maybe before if we're reversed.
+    pub predecessors: Vec<FloodStitchPlan>, // the stuff to stitch before we stitch our core
     pub tag: usize, // just used in debugging
 }
 
@@ -282,6 +285,7 @@ impl FloodStitchPlan
             region: region,
             row0_left_to_right: row0_left_to_right,
             successors: Vec::new(),
+            predecessors: Vec::new(),
             tag:tag,
         }
     }
@@ -300,7 +304,12 @@ impl FloodStitchPlan
     pub fn crack_top<F>(&self, x_mapping: F, row_increasing:bool) -> (f32, CrackDirection)
         where F:Fn(i32)->f32
     {
-        let row:usize = 0;//if ! row_increasing { 0 } else { self.region.row_count -1 };
+        self.crack(x_mapping, row_increasing, 0)
+    }
+
+    pub fn crack<F>(&self, x_mapping: F, row_increasing:bool, row: usize) -> (f32, CrackDirection)
+        where F:Fn(i32)->f32
+    {
         let l2r = self.row_left_to_right(row);
         let span = self.region.x_spans[row];
 
@@ -322,7 +331,7 @@ impl FloodStitchPlan
         if !row_increasing {
             self.stitch_backward(point_list, plan, x_scale, canyon_pre, diag);
         } else {
-            self.stitch_forward(point_list, plan, x_scale, None, diag);
+            self.stitch_forward(point_list, plan, x_scale, diag);
         }
     }
 
@@ -351,7 +360,6 @@ impl FloodStitchPlan
     }
 
     pub fn stitch_forward(&self, point_list: &mut Vec<(f32,f32)>, plan: &super::StitchFillPlan, x_scale:f32,
-                          canyon_pre: Option<((f32,f32),CanyonGeometry)>,
                           diag:&mut SVGCanyonDiagram)
     {
         let row_increasing=true;
@@ -368,23 +376,38 @@ impl FloodStitchPlan
             let (prev_x, prev_y) = point_list[point_list.len() - 1];
             self.stitch_cracked_pre_run(point_list, plan, row_increasing, x_scale, prev_x, prev_y);
         }
+        {
+            let cracked_runs = self.cracked_runs_for_row(0, x_scale, plan, row_increasing, &mut narrator);
+            self.stitch_cracked_and_predecessors(point_list, plan, row_increasing, x_scale, cracked_runs, &mut narrator, diag);
+        }
+        // XXX what if there is only one row, and there are successors and predecessors?
         narrator.maybe_log(&format!("stitch_core 0..{}", self.region.row_count-1));
-        self.stitch_core(point_list, plan, x_scale, 0..(self.region.row_count - 1), row_increasing);
+        self.stitch_core(point_list, plan, x_scale, 1..(self.region.row_count - 1), row_increasing);
 
         narrator.maybe_log(&format!("ends_left_to_right={};\t row[{}].left_to_right={}",
                  self.ends_left_to_right(), self.region.row_count-1, self.row_left_to_right(self.region.row_count-1)));
         let cracked_runs = self.cracked_runs_for_row(self.region.row_count-1, x_scale, plan, row_increasing, &mut narrator);
 
-        self.stitch_cracked_and_successors(point_list, plan, row_increasing, x_scale, cracked_runs, &mut narrator, canyon_pre, diag);
+        self.stitch_cracked_and_successors(point_list, plan, row_increasing, x_scale, cracked_runs, &mut narrator, None, diag);
 
         narrator.maybe_log(&format!("}}{}", self.tag));
     }
 
     pub fn cracked_runs_for_row(&self, row: usize, x_scale:f32, plan: &super::StitchFillPlan, row_increasing:bool, narrator: &mut Narrator) -> Vec<Vec<(f32,f32)>>
     {
-        let cracks:Vec<(f32,CrackDirection)> = self.successors.iter()
+        println!("cracked_runs_for_row({},...);  [{}+{}) in region {}", row, self.region.min_row, self.region.row_count as i32, self.tag);
+        let (others, below) = if row+1 == self.region.row_count {
+            (&self.successors,true)
+        } else if row==0 {
+            (&self.predecessors, false)
+        } else {
+            panic!("cracking in the middle makes no sense")
+        };
+
+        let cracks:Vec<(f32, CrackDirection)> = others.iter()
             .map( |subplan| {
-                let rval = subplan.crack_top(|col| col as f32 * x_scale, row_increasing);
+                let other_row = if below { 0 } else {subplan.region.row_count-1 };
+                let rval = subplan.crack(|col| col as f32 * x_scale, row_increasing, other_row);
                 narrator.maybe_log(&format!("crack_top for #{} is {:?}", subplan.tag, rval));
                 return rval;
             }
@@ -522,6 +545,40 @@ impl FloodStitchPlan
         }
     }
 
+    fn stitch_cracked_and_predecessors(&self, point_list: &mut Vec<(f32,f32)>, plan: &StitchFillPlan, row_increasing: bool, x_scale: f32, mut cracked_runs: Vec<Vec<(f32,f32)>>,
+    narrator: & mut Narrator, diag: &mut SVGCanyonDiagram)
+    {
+        /*if row_increasing {
+            // see if we can fudge the crack list to prevent a backstitch
+            self.maybe_fudge_final_crack(row_increasing, x_scale, &mut cracked_runs, narrator) // this operates on successors
+        }*/
+
+        narrator.maybe_log(&format!("stitch_cracked_and_predecessors(... )", ));
+        for si in 0..self.predecessors.len() {
+            let mut partial = cracked_runs.remove(0);
+            narrator.maybe_log(&format!("predecessor#{} : cracked run {:?}", si, partial));
+            if si > 0 || partial.len() > 1 {
+                point_list.append(&mut partial);
+            }
+
+            let succ = &self.predecessors[si];
+            narrator.maybe_log(&format!("predecessor.tag = {}", succ.tag));
+
+            let child_row_increasing = row_increasing && si+1>=self.predecessors.len() && cracked_runs[0].len()<=1;
+            narrator.maybe_log(&format!("region {} stitch; {}", succ.tag, if child_row_increasing {"increasing"} else {"decreasing"}));
+
+            succ.stitch(point_list, plan, child_row_increasing, x_scale, None, diag);
+            narrator.maybe_log(&format!("last stitch of region{} = {:?}", succ.tag, point_list.last().expect("impossible?")));
+        }
+        {
+            let mut partial = cracked_runs.remove(0);
+            if partial.len() > 1 {
+                narrator.maybe_log(&format!("after cracks : cracked run {:?}", partial));
+                point_list.append(&mut partial);
+            }
+        }
+    }
+
     fn maybe_fudge_final_crack(&self, row_increasing: bool, x_scale: f32, cracked_runs: &mut Vec<Vec<(f32,f32)>>, narrator: &mut Narrator) -> () {
         if let Some(omega) = self.successors.last() {
             let lci = cracked_runs.len() - 1;
@@ -542,7 +599,8 @@ impl FloodStitchPlan
         }
     }
 
-
+    // sometimes the previous region ends in the middle of the first scanline of the current region,
+    // and we have to insert some stitches to bridge the exit of the previous and the start of the current
     fn stitch_cracked_pre_run(&self, point_list: &mut Vec<(f32,f32)>, plan: &StitchFillPlan, row_increasing: bool, x_scale: f32, prev_x: f32, prev_y: f32)
     {
         let row = 0;
@@ -917,6 +975,12 @@ pub fn sequence_regions(regions: &Vec<FloodStitchRegion>, scale_info: &Option<Sc
 
     let rval = recurse_region_sequence(regions, &mut handled, first_idx, true);
 
+    let n = handled.iter().filter(|&h| !h).count();
+    if n>0 {
+        println!("ugh, did not sequence all the regions ({} remaining)", n);
+        println!("handled = {:?}", handled);
+    }
+
     if let Ok(mut svg) = SVGRegionDebug::new("/tmp/sequence.svg") {
         for i in 0..regions.len() {
             let _ = svg.dump_region(&regions[i], Some(&format!("{}",i)),
@@ -985,6 +1049,39 @@ pub fn recurse_region_sequence(regions: &Vec<FloodStitchRegion>, handled:&mut Ve
             successors.reverse();
             rval.successors.append(&mut successors);
 
+        }
+    }
+
+    {// XXX insufficiently tested code
+        let y1 = curr.min_row;
+        let mut predecessor_indices : Vec<usize> = (0..regions.len())
+            .filter(|&i| {
+                let r2 = &regions[i];
+                let y2 = r2.min_row + r2.row_count as i32;
+                !handled[i] && y2 == y1 && touching(r2, curr)
+            })
+            .collect();
+
+        if 0 < predecessor_indices.len() {
+            let starts_left_to_right = rval.row0_left_to_right;
+            println!("  predecessor planning for #{} [{}]; starts_left_to_right={}", target_idx, predecessor_indices.len(), starts_left_to_right);
+
+            let cmp :Box<dyn Fn(&usize,&usize)->Ordering> = region_comparator_startx_rev(regions, starts_left_to_right);
+
+            predecessor_indices.sort_by(cmp);
+
+            println!("  predecessors:\t{:?}", predecessor_indices);
+
+            for idx2 in predecessor_indices.iter() {
+                println!("    predecessor #{} xspan[0].x={}", idx2, regions[*idx2].x_spans[0].0);
+            }
+
+            let mut predecessors: Vec<FloodStitchPlan> = Vec::new();
+            while predecessor_indices.len()>0 {
+                predecessors.push(recurse_region_sequence(regions, handled, predecessor_indices.remove(0), !starts_left_to_right));
+            }
+            predecessors.reverse();
+            rval.predecessors.append(&mut predecessors);
         }
     }
 

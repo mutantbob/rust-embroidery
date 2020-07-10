@@ -15,6 +15,10 @@ fn main() {
     if let Err(e) = mission_rect_holes("/tmp/rects.csv", "/tmp/rects.svg") {
         println!("malfunction during mission_rect_holes\n{:?}", e);
     }
+
+    if let Err(e) = mission_backfill_test_1("/tmp/backfill1.csv", "/tmp/backfill1.svg") {
+        println!("malfunction during mission_backfill_test_1\n{:?}", e);
+    }
 }
 
 fn mission1() {
@@ -241,3 +245,51 @@ fn detour1(mut stitch_points: &mut Vec< (f32,f32) >, x2: f32, plan: &StitchFillP
     tatami_rect_fancy(&mut stitch_points, -40., x2, 48, 40, plan, true);
 }
 
+
+fn mission_backfill_test_1(csv_fname: &str, svg_fname: &str)
+    ->Result<(), Error>
+{
+    let mut es: EmbroideryStitcher = EmbroideryStitcher::new(vec![
+        ThreadColor::new(1, 255, 0, 0, "red"),
+        ThreadColor::new(1, 0, 255, 0, "green"),
+    ], csv_fname)?;
+
+    es.set_svg(svg_fname)?;
+    es.stroke_width = 0.1;
+
+    let mut stitch_points = Vec::<(f32, f32)>::new();
+
+    let pitch = 0.3;
+
+    let regions = vec![
+        FloodStitchRegion::new(&rectangular_pixel_run(-5,5, 10,20)),
+        FloodStitchRegion::new(&rectangular_pixel_run(-20,-10, 15,20)),
+        FloodStitchRegion::new(&rectangular_pixel_run(10,20, 15,20)),
+        FloodStitchRegion::new(&rectangular_pixel_run(-30,30, 20,30)),
+        FloodStitchRegion::new(&rectangular_pixel_run(-15,-5, 30,35)),
+    ];
+
+    let region_sequence = flood_fill::sequence_regions(&regions, &None).unwrap();
+
+    let plan = StitchFillPlan::new(0.0, pitch, StitchFillPattern::tatami(4.), 0.);
+
+    region_sequence.stitch(&mut stitch_points, &plan, true, pitch, None, &mut SVGCanyonDiagram::none());
+
+    stitch_point_list(&mut es, &mut stitch_points)?;
+
+    es.next_color()?;
+
+    Ok(())
+}
+
+fn rectangular_pixel_run(x1:i32, x2:i32, y1:i32, y2:i32)
+    ->Vec<PixelRun>
+{
+    (y1..y2)
+        .map(|y| PixelRun{
+            row: y,
+            min_x: x1,
+            max_x: x2,
+        })
+        .collect()
+}

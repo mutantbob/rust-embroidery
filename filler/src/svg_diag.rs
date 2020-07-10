@@ -105,6 +105,12 @@ impl SVGRegionDebug
         let(x,y) = plan.region.debug_diagram_middle();
         let mut d = format!(" {},{}", x_func(x),y );
         let mut retro = String::new();
+        for (i,subplan) in plan.predecessors.iter().enumerate() {
+            d.push_str(&retro);
+            let (outgoing, retro2) = self.flood_plan_recurse(subplan, scale_info);
+            retro = format!("{} {},{}", retro2, x_func(x), y+5.*i as f32);
+            d.push_str(&outgoing);
+        }
         for i in 0..plan.successors.len() {
             let subplan = &plan.successors[i];
             d.push_str(&retro);
@@ -136,14 +142,6 @@ impl Drop for SVGRegionDebug
 }
 
 //
-
-// A function which takes a closure and returns an `i32`.
-fn apply_to_3<F>(f: F) -> i32 where
-    // The closure takes an `i32` and returns an `i32`.
-    F: Fn(i32) -> i32 {
-
-    f(3)
-}
 
 pub struct SVGCanyonDiagram
 {
