@@ -80,6 +80,7 @@ pub enum StitchTreeNode
 {
     Empty,
     Plain(Vec<(f32,f32)>),
+    Canyon(Vec<(f32,f32)>),
     SubRegion(usize, StitchTree),
 }
 
@@ -90,7 +91,8 @@ impl StitchTreeNode
     {
         match self {
             StitchTreeNode::Empty => 0,
-            StitchTreeNode::Plain(points) => points.len(),
+            StitchTreeNode::Plain(points)
+            |StitchTreeNode::Canyon(points) => points.len(),
             StitchTreeNode::SubRegion(_, tree) => {
                 tree.nodes.iter()
                     .map(|n| n.count_points())
@@ -104,7 +106,8 @@ impl StitchTreeNode
     {
         match self {
             StitchTreeNode::Empty => None,
-            StitchTreeNode::Plain(points) => points.last(),
+            StitchTreeNode::Plain(points)
+            |StitchTreeNode::Canyon(points) => points.last(),
             StitchTreeNode::SubRegion(_, tree) => {
                 for node in &tree.nodes {
                     if let Some(p) = node.ref_last_point() {
@@ -126,7 +129,8 @@ impl StitchTreeNode
     {
         match self {
             StitchTreeNode::Empty => {},
-            StitchTreeNode::Plain(mut points) => {
+            StitchTreeNode::Plain(mut points)
+            |StitchTreeNode::Canyon(mut points) => {
                 dst.append(&mut points)
             },
             StitchTreeNode::SubRegion(_tag, tree)  => {
@@ -143,6 +147,7 @@ impl Debug for StitchTreeNode
         match self {
             StitchTreeNode::Empty => {f.write_str("Empty")},
             StitchTreeNode::Plain(points) => {f.write_fmt(format_args!("Plain({:?})", points))},
+            StitchTreeNode::Canyon(points) => {f.write_fmt(format_args!("Canyon({:?})", points))},
             StitchTreeNode::SubRegion(tag, tree) => {
                 f.debug_tuple("SubRegion").field(tag).field(tree).finish()
             },
@@ -688,7 +693,8 @@ impl FloodStitchPlan
             let partial = cracked_runs.remove(0);
             narrator.maybe_log(&format!("successor#{} : cracked run {:?}", si, partial));
             if si > 0 || partial.len() > 1 {
-                canyon_prelude.maybe_consume_canyon_pre(&partial, narrator, diag);
+                let (_,tree) = canyon_prelude.maybe_consume_canyon_pre(narrator, diag, partial.first());
+                rval.push(tree);
                 rval.push(StitchTreeNode::Plain(partial));
             }
 
@@ -699,13 +705,17 @@ impl FloodStitchPlan
             narrator.maybe_log(&format!("region {} stitch; {}", succ.tag, if child_row_increasing {"increasing"} else {"decreasing"}));
 
             rval.push(succ.stitch_(StitchTree::last_from2(&rval), plan, child_row_increasing, x_scale, canyon_prelude.canyon_pre.take(), diag));
-            narrator.maybe_log(&format!("last stitch of region{} = {:?}", succ.tag, StitchTree::last_from2(&rval).expect("impossible?")));
+            let last2:Option<(f32,f32)> = StitchTree::last_from2(&rval);
+            narrator.maybe_log(&format!("last stitch of region{} = {:?}", succ.tag, last2.expect("impossible?")));
         }
         {
             let partial = cracked_runs.remove(0);
-            canyon_prelude.maybe_consume_canyon_pre(&partial, narrator, diag);
             if partial.len() > 1 {
                 narrator.maybe_log(&format!("after cracks : cracked run {:?}", partial));
+
+                let (_, tree) = canyon_prelude.maybe_consume_canyon_pre(narrator, diag, partial.first());
+                rval.push(tree);
+
                 rval.push(StitchTreeNode::Plain(partial));
             }
         }
@@ -729,6 +739,8 @@ impl FloodStitchPlan
             let partial = cracked_runs.remove(0);
             narrator.maybe_log(&format!("predecessor#{} : cracked run {:?}", si, partial));
             if si > 0 || partial.len() > 1 {
+                let (_,tree) = canyon_prelude.maybe_consume_canyon_pre(narrator, diag, partial.first());
+                rval.push(tree);
                 rval.push(StitchTreeNode::Plain(partial))
             }
 
@@ -739,12 +751,16 @@ impl FloodStitchPlan
             narrator.maybe_log(&format!("region {} stitch; {}", succ.tag, if child_row_increasing {"increasing"} else {"decreasing"}));
 
             rval.push(succ.stitch_(StitchTree::last_from2(&rval), plan, child_row_increasing, x_scale, None, diag));
-            narrator.maybe_log(&format!("last stitch of region{} = {:?}", succ.tag, rval.last().expect("impossible?")));
+            narrator.maybe_log(&format!("last stitch of region{} = {:?}", succ.tag, StitchTree::last_from2(&rval).expect("impossible?")));
         }
         {
             let partial = cracked_runs.remove(0);
             if partial.len() > 1 {
                 narrator.maybe_log(&format!("after cracks : cracked run {:?}", partial));
+
+                let (_,tree) = canyon_prelude.maybe_consume_canyon_pre(narrator, diag, partial.first());
+                rval.push(tree);
+
                 rval.push(StitchTreeNode::Plain(partial));
             }
         }

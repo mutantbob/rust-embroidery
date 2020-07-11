@@ -172,7 +172,7 @@ impl CanyonParams
             }
         }
 
-        StitchTreeNode::Plain(point_list)
+        StitchTreeNode::Canyon(point_list)
     }
 
     pub fn one_pass_increasing(&self, start_xy:(f32, f32), plan: &CanyonGeometry,
@@ -417,9 +417,8 @@ impl CanyonPrelude
     }
 
     pub fn maybe_consume_canyon_pre(&mut self,
-                                partial:& Vec<(f32,f32)>,
-                                narrator:&mut Narrator,
-                                diag:&mut SVGCanyonDiagram)
+                                    narrator:&mut Narrator,
+                                    diag:&mut SVGCanyonDiagram, debug_next_point: Option<&(f32, f32)>)
         ->( Option<((f32,f32),CanyonGeometry)>,
             StitchTreeNode)
     {
@@ -433,9 +432,9 @@ impl CanyonPrelude
             let count = tree.count_points();
             narrator.maybe_log(&format!("canyon run; starts {:?}, ends {:?}, added {} stitches, resume stitching at {:?}",
                                         *cursor_xy,
-                                        (std::f32::NAN, std::f32::NAN), // XXX fix this
+                                        tree.last_point(), // XXX fix this
                                         count,
-                                        partial.first().unwrap_or(&(std::f32::NAN, std::f32::NAN))));
+                                        debug_next_point));
             self.canyon_pre = None;
 
             tree
