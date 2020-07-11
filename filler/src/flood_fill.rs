@@ -214,7 +214,6 @@ impl StitchTree
     }
 }
 
-
 //
 
 #[derive(Debug,Clone)]
@@ -570,15 +569,16 @@ impl FloodStitchPlan
             )
             .collect();
 
-        return self.cracked_runs_for_row_2(row, x_scale, plan, &cracks);
+        return self.cracked_runs_for_row_2(row, x_scale, plan, &cracks, row_increasing);
     }
 
-    pub fn cracked_runs_for_row_2(&self, row: usize, x_scale:f32, plan: &super::StitchFillPlan, cracks:&Vec<(f32,CrackDirection)>) ->Vec<Vec<(f32,f32)>>
+    pub fn cracked_runs_for_row_2(&self, row: usize, x_scale:f32, plan: &super::StitchFillPlan, cracks:&Vec<(f32,CrackDirection)>, row_increasing:bool)
+        ->Vec<Vec<(f32,f32)>>
     {
         use super::stitch_horiz_run2;
 
         let mut first_row_points = Vec::new();
-        let first_left_to_right = self.row_left_to_right(row);
+        let first_left_to_right = self.row_left_to_right(row) == row_increasing;
         println!("region{} : row[{}].left_to_right = {}", self.tag, row, first_left_to_right);
         let (x1,x2) = self.region.x_spans[row];
         let x2 = 1+x2;
@@ -787,7 +787,7 @@ impl FloodStitchPlan
                 CrackDirection::OrGreater
             };
             let cracks: Vec<(f32, CrackDirection)> = vec![(prev_x, dir)];
-            let mut runs = self.cracked_runs_for_row_2(row, x_scale, plan, &cracks);
+            let mut runs = self.cracked_runs_for_row_2(row, x_scale, plan, &cracks, row_increasing);
             //println!("previous stitched point {},{}", prev_x, prev_y);
             //println!("stitch_cracked_pre_run;\t{:?};\t{:?}", &cracks, runs);
             let mut run: Vec<(f32, f32)> = runs.remove(0);
