@@ -257,9 +257,7 @@ fn mission_backfill_test_1(csv_fname: &str, svg_fname: &str)
     es.set_svg(svg_fname)?;
     es.stroke_width = 0.1;
 
-    let mut stitch_points = Vec::<(f32, f32)>::new();
-
-    let pitch = 0.3;
+    let pitch = 1.0;
 
     let regions = vec![
         FloodStitchRegion::new(&rectangular_pixel_run(-5,5, 10,20)),
@@ -273,8 +271,12 @@ fn mission_backfill_test_1(csv_fname: &str, svg_fname: &str)
 
     let plan = StitchFillPlan::new(0.0, pitch, StitchFillPattern::tatami(4.), 0.);
 
-    region_sequence.stitch(&mut stitch_points, &plan, true, pitch, None, &mut SVGCanyonDiagram::none());
 
+    let tree = region_sequence.stitch_(None, &plan, true, pitch, None, &mut SVGCanyonDiagram::none());
+    println!("stitch tree {:#?}", tree);
+
+    let mut stitch_points = Vec::<(f32, f32)>::new();
+    tree.transfer(&mut stitch_points);
     stitch_point_list(&mut es, &mut stitch_points)?;
 
     es.next_color()?;

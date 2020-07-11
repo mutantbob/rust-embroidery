@@ -1,5 +1,6 @@
 use super::RGBImage;
 use std::cmp::{max,min,Ordering};
+use canyon_navigator::{CanyonGeometry, CanyonPrelude};
 
 #[derive(PartialEq)]
 pub enum SearchDirection
@@ -72,6 +73,147 @@ impl VisitedMap
         return self.visited[idx as usize];
     }
 }
+
+//
+
+pub enum StitchTreeNode
+{
+    Empty,
+    Plain(Vec<(f32,f32)>),
+    SubRegion(usize, StitchTree),
+}
+
+impl StitchTreeNode
+{
+    pub fn count_points(&self)
+        ->usize
+    {
+        match self {
+            StitchTreeNode::Empty => 0,
+            StitchTreeNode::Plain(points) => points.len(),
+            StitchTreeNode::SubRegion(_, tree) => {
+                tree.nodes.iter()
+                    .map(|n| n.count_points())
+                    .sum()
+            }
+        }
+    }
+
+    pub fn ref_last_point(&self)
+        ->Option<&(f32,f32)>
+    {
+        match self {
+            StitchTreeNode::Empty => None,
+            StitchTreeNode::Plain(points) => points.last(),
+            StitchTreeNode::SubRegion(_, tree) => {
+                for node in &tree.nodes {
+                    if let Some(p) = node.ref_last_point() {
+                        return Some(p)
+                    }
+                }
+                None
+            }
+        }
+    }
+
+    pub fn last_point(&self)
+        ->Option<(f32,f32)>
+    {
+        self.ref_last_point().map(|&xy| xy)
+    }
+
+    pub fn transfer(self, dst: &mut Vec<(f32,f32)> )
+    {
+        match self {
+            StitchTreeNode::Empty => {},
+            StitchTreeNode::Plain(mut points) => {
+                dst.append(&mut points)
+            },
+            StitchTreeNode::SubRegion(_tag, tree)  => {
+                tree.transfer(dst)
+            },
+
+        }
+    }
+}
+
+impl Debug for StitchTreeNode
+{
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        match self {
+            StitchTreeNode::Empty => {f.write_str("Empty")},
+            StitchTreeNode::Plain(points) => {f.write_fmt(format_args!("Plain({:?})", points))},
+            StitchTreeNode::SubRegion(tag, tree) => {
+                f.debug_tuple("SubRegion").field(tag).field(tree).finish()
+            },
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct StitchTree
+{
+    nodes: Vec<StitchTreeNode>,
+}
+
+impl StitchTree
+{
+    pub fn new()
+        ->StitchTree
+    {
+        StitchTree {
+            nodes: Vec::new(),
+        }
+    }
+
+    pub fn push(&mut self, elt: StitchTreeNode)
+    {
+        self.nodes.push(elt);
+    }
+
+    pub fn last(&self)
+        -> Option<(f32,f32)>
+    {
+        for node in self.nodes.iter().rev() {
+            if let Some(p) = node.last_point() {
+                return Some(p)
+            }
+        }
+        None
+    }
+
+    pub fn last_from2(nodes: &Vec<StitchTreeNode>)
+        ->Option<(f32,f32)>
+         // where
+     // I:IntoIterator<Item=StitchTreeFlavor>,
+     // <I as std::iter::IntoIterator>::IntoIter: std::iter::DoubleEndedIterator
+
+    {
+        let iter = nodes.into_iter();
+        for node in iter.rev() {
+            if let Some(p) = node.last_point() {
+                return Some(p)
+            }
+        }
+        None
+    }
+
+    pub fn transfer(self, dst: &mut Vec<(f32,f32)>)
+    {
+        for node in self.nodes {
+            node.transfer(dst);
+        }
+    }
+
+    pub fn count_points(&self)
+        -> usize
+    {
+        self.nodes.iter()
+            .map(|n| n.count_points())
+            .sum()
+    }
+}
+
 
 //
 
@@ -328,11 +470,22 @@ impl FloodStitchPlan
                   canyon_pre: Option<((f32,f32),CanyonGeometry)>,
                   diag:&mut SVGCanyonDiagram)
     {
-        if !row_increasing {
-            self.stitch_backward(point_list, plan, x_scale, canyon_pre, diag);
+        let tree = self.stitch_(point_list.last().map(|&xy|xy), plan, row_increasing, x_scale, canyon_pre, diag);
+        tree.transfer(point_list);
+    }
+
+    pub fn stitch_(&self, prev_stitch_point: Option<(f32, f32)>, plan: &StitchFillPlan, row_increasing: bool, x_scale: f32, canyon_pre: Option<((f32, f32), CanyonGeometry)>, diag: &mut SVGCanyonDiagram)
+        -> StitchTreeNode
+    {
+        let nodes: Vec<StitchTreeNode> = if !row_increasing {
+            self.stitch_backward(prev_stitch_point, plan, x_scale, canyon_pre, diag)
         } else {
-            self.stitch_forward(point_list, plan, x_scale, diag);
-        }
+            self.stitch_forward(prev_stitch_point, plan, x_scale, diag)
+        };
+        let nodes = StitchTreeNode::SubRegion(self.tag, StitchTree {
+            nodes: nodes,
+        });
+        nodes
     }
 
     pub fn first_stitch_point<F>(&self, y_mapping:F, x_scale:f32, row_increasing: bool) -> (f32,f32)
@@ -359,8 +512,9 @@ impl FloodStitchPlan
         return (x, y);
     }
 
-    pub fn stitch_forward(&self, point_list: &mut Vec<(f32,f32)>, plan: &super::StitchFillPlan, x_scale:f32,
+    pub fn stitch_forward(&self, prev_stitch_point: Option<(f32,f32)>, plan: &super::StitchFillPlan, x_scale:f32,
                           diag:&mut SVGCanyonDiagram)
+                          ->Vec<StitchTreeNode>
     {
         let row_increasing=true;
         let mut narrator:Narrator = Narrator::new(&format!("/tmp/narrator_region{}.txt", self.tag));
@@ -372,25 +526,27 @@ impl FloodStitchPlan
             narrator.maybe_log(&format!("region {},{}", x, y));
         }
 
-        if point_list.len()>0 {
-            let (prev_x, prev_y) = point_list[point_list.len() - 1];
-            self.stitch_cracked_pre_run(point_list, plan, row_increasing, x_scale, prev_x, prev_y);
+        let mut rval = Vec::<StitchTreeNode>::new();
+        if let Some(prev) = prev_stitch_point {
+            rval.push( self.stitch_cracked_pre_run(plan, row_increasing, x_scale, prev.0, prev.1) );
         }
         {
             let cracked_runs = self.cracked_runs_for_row(0, x_scale, plan, row_increasing, &mut narrator);
-            self.stitch_cracked_and_predecessors(point_list, plan, row_increasing, x_scale, cracked_runs, &mut narrator, diag);
+            rval.append(&mut self.stitch_cracked_and_predecessors( plan, row_increasing, x_scale, cracked_runs, &mut narrator, diag));
         }
         // XXX what if there is only one row, and there are successors and predecessors?
         narrator.maybe_log(&format!("stitch_core 0..{}", self.region.row_count-1));
-        self.stitch_core(point_list, plan, x_scale, 1..(self.region.row_count - 1), row_increasing);
+        rval.push(self.stitch_core(plan, x_scale, 1..(self.region.row_count - 1), row_increasing));
 
         narrator.maybe_log(&format!("ends_left_to_right={};\t row[{}].left_to_right={}",
                  self.ends_left_to_right(), self.region.row_count-1, self.row_left_to_right(self.region.row_count-1)));
         let cracked_runs = self.cracked_runs_for_row(self.region.row_count-1, x_scale, plan, row_increasing, &mut narrator);
 
-        self.stitch_cracked_and_successors(point_list, plan, row_increasing, x_scale, cracked_runs, &mut narrator, None, diag);
+        rval.append(&mut self.stitch_cracked_and_successors( plan, row_increasing, x_scale, cracked_runs, &mut narrator, None, diag));
 
         narrator.maybe_log(&format!("}}{}", self.tag));
+
+        rval
     }
 
     pub fn cracked_runs_for_row(&self, row: usize, x_scale:f32, plan: &super::StitchFillPlan, row_increasing:bool, narrator: &mut Narrator) -> Vec<Vec<(f32,f32)>>
@@ -441,9 +597,10 @@ impl FloodStitchPlan
         return rval;
     }
 
-    pub fn stitch_backward(&self, point_list: &mut Vec<(f32,f32)>, plan: &super::StitchFillPlan, x_scale:f32,
+    pub fn stitch_backward(&self, prev_stitch_point: Option<(f32, f32)>, plan: &super::StitchFillPlan, x_scale:f32,
                            canyon_pre: Option<((f32,f32),CanyonGeometry)>,
                            diag:&mut SVGCanyonDiagram)
+        ->Vec<StitchTreeNode>
     {
         let row_increasing=false;
 
@@ -454,12 +611,12 @@ impl FloodStitchPlan
         let cracked_runs = self.cracked_runs_for_row(self.region.row_count - 1, x_scale, plan, row_increasing, &mut narrator);
 
         let canyon_pre: Option<((f32,f32),CanyonGeometry)> = match canyon_pre {
-            None => match point_list.last() {
+            None => match prev_stitch_point {
                 None => {
                     narrator.maybe_log("no canyon_pre");
                     None
                 },
-                Some(&xy) => {
+                Some(xy) => {
                     narrator.maybe_log(&format!("canyon_pre := ({:?}, from_root_region({:?})", xy, self.region));
                     Some( (xy, CanyonGeometry::from_root_region(&self, false) ) )
                 },
@@ -471,58 +628,68 @@ impl FloodStitchPlan
             },
         };
 
-        self.stitch_cracked_and_successors(point_list, plan, row_increasing, x_scale, cracked_runs, &mut narrator, canyon_pre, diag);
+        let mut rval:Vec<StitchTreeNode> = Vec::new();
+        rval.append(&mut self.stitch_cracked_and_successors(plan, row_increasing, x_scale, cracked_runs, &mut narrator, canyon_pre, diag));
 
-        self.stitch_core(point_list, plan, x_scale, (0..self.region.row_count-1).rev(), row_increasing);
+        rval.push(self.stitch_core(plan, x_scale, (0..self.region.row_count-1).rev(), row_increasing));
         narrator.maybe_log(&format!("stitched core of region tag={}", self.tag));
 
         narrator.maybe_log(&format!("crack_top = {:?} , crack mirror={:?}; \tlast stich = {:?}",
-                                   self.crack_top(|x| x as f32*x_scale, row_increasing),
-                                   self.crack_top(|x| x as f32*x_scale, !row_increasing),
-                                   point_list.last().unwrap()));
+                                    self.crack_top(|x| x as f32*x_scale, row_increasing),
+                                    self.crack_top(|x| x as f32*x_scale, !row_increasing),
+                                    StitchTree::last_from2(&rval)
+        ));
 
         narrator.maybe_log(&format!("}}{}", self.tag));
+
+        rval
     }
 
-    fn stitch_cracked_and_successors(&self, point_list: &mut Vec<(f32,f32)>, plan: &StitchFillPlan, row_increasing: bool, x_scale: f32, mut cracked_runs: Vec<Vec<(f32,f32)>>,
-    narrator: & mut Narrator, mut canyon_pre : Option<((f32,f32),CanyonGeometry)>, diag: &mut SVGCanyonDiagram)
+
+    fn stitch_cracked_and_successors(&self, plan: &StitchFillPlan, row_increasing: bool, x_scale: f32, mut cracked_runs: Vec<Vec<(f32,f32)>>,
+                                     narrator: & mut Narrator, canyon_pre : Option<((f32,f32),CanyonGeometry)>, diag: &mut SVGCanyonDiagram)
+        ->Vec<StitchTreeNode>
     {
         if row_increasing {
             // see if we can fudge the crack list to prevent a backstitch
             self.maybe_fudge_final_crack(row_increasing, x_scale, &mut cracked_runs, narrator)
         }
 
-        let maybe_consume_canyon_pre = |canyon_pre:& Option<((f32,f32),CanyonGeometry)>,
-                                        point_list: &mut Vec<(f32,f32)>,
+       /* let maybe_consume_canyon_pre = |canyon_pre:& Option<((f32,f32),CanyonGeometry)>,
                                         partial:& Vec<(f32,f32)>,
                                         narrator:&mut Narrator,
-                                        diag:&mut SVGCanyonDiagram| -> Option<((f32,f32),CanyonGeometry)>
+                                        diag:&mut SVGCanyonDiagram| -> (Option<((f32,f32),CanyonGeometry)>, StitchTreeFlavor)
             {
                 use canyon_navigator::calculate_run;
-                if let Some( (cursor_xy, canyon_geometry) ) = canyon_pre {
-                    let old_count=point_list.len();
-                    {
+                let node = if let Some( (cursor_xy, canyon_geometry) ) = canyon_pre {
+                    let node = {
                         //let mut narrator2 = Narrator::chain("CYN:\t", narrator);
-                        calculate_run(point_list, *cursor_xy, x_scale, plan.pitch, canyon_geometry, 3.,
-                                      &mut Narrator::chain("CYN:\t", narrator), diag);
-                    }
-                    let new_count = point_list.len();
+                        calculate_run( *cursor_xy, x_scale, plan.pitch, canyon_geometry, 3.,
+                                      &mut Narrator::chain("CYN:\t", narrator), diag)
+                    };
+                    let count = node.stitch_count();
                     narrator.maybe_log(&format!("canyon run; starts {:?}, ends {:?}, added {} stitches, resume stitching at {:?}",
-                                               *cursor_xy,
-                                               point_list.last().unwrap_or(&(std::f32::NAN, std::f32::NAN)),
-                                               new_count-old_count,
-                                               partial.first().unwrap_or(&(std::f32::NAN, std::f32::NAN))));
-                }
-                return None;
+                                                *cursor_xy,
+                                                (std::f32::NAN, std::f32::NAN), // XXX fix me
+                                                count,
+                                                partial.first().unwrap_or(&(std::f32::NAN, std::f32::NAN))));
+                    node
+                } else { StitchTreeFlavor::Empty};
+                return (None, node);
             };
+            */
 
-        narrator.maybe_log(&format!("stitch_cracked_and_successors(..., canyon_pre = {:?} )", canyon_pre));
+        let mut canyon_prelude = CanyonPrelude::new(x_scale, plan.pitch, canyon_pre);
+
+        let mut rval = Vec::new();
+
+        narrator.maybe_log(&format!("stitch_cracked_and_successors(..., canyon_pre = {:?} )", &canyon_prelude.canyon_pre));
         for si in 0..self.successors.len() {
-            let mut partial = cracked_runs.remove(0);
+            let partial = cracked_runs.remove(0);
             narrator.maybe_log(&format!("successor#{} : cracked run {:?}", si, partial));
             if si > 0 || partial.len() > 1 {
-                canyon_pre = maybe_consume_canyon_pre(&canyon_pre, point_list, &partial, narrator, diag);
-                point_list.append(&mut partial);
+                canyon_prelude.maybe_consume_canyon_pre(&partial, narrator, diag);
+                rval.push(StitchTreeNode::Plain(partial));
             }
 
             let succ = &self.successors[si];
@@ -531,52 +698,58 @@ impl FloodStitchPlan
             let child_row_increasing = row_increasing && si+1>=self.successors.len() && cracked_runs[0].len()<=1;
             narrator.maybe_log(&format!("region {} stitch; {}", succ.tag, if child_row_increasing {"increasing"} else {"decreasing"}));
 
-            succ.stitch(point_list, plan, child_row_increasing, x_scale, canyon_pre, diag);
-            narrator.maybe_log(&format!("last stitch of region{} = {:?}", succ.tag, point_list.last().expect("impossible?")));
-            canyon_pre=None;
+            rval.push(succ.stitch_(StitchTree::last_from2(&rval), plan, child_row_increasing, x_scale, canyon_prelude.canyon_pre.take(), diag));
+            narrator.maybe_log(&format!("last stitch of region{} = {:?}", succ.tag, StitchTree::last_from2(&rval).expect("impossible?")));
         }
         {
-            let mut partial = cracked_runs.remove(0);
-            maybe_consume_canyon_pre(&canyon_pre, point_list, &partial, narrator, diag);
+            let partial = cracked_runs.remove(0);
+            canyon_prelude.maybe_consume_canyon_pre(&partial, narrator, diag);
             if partial.len() > 1 {
                 narrator.maybe_log(&format!("after cracks : cracked run {:?}", partial));
-                point_list.append(&mut partial);
+                rval.push(StitchTreeNode::Plain(partial));
             }
         }
+
+        rval
     }
 
-    fn stitch_cracked_and_predecessors(&self, point_list: &mut Vec<(f32,f32)>, plan: &StitchFillPlan, row_increasing: bool, x_scale: f32, mut cracked_runs: Vec<Vec<(f32,f32)>>,
+    fn stitch_cracked_and_predecessors(&self, plan: &StitchFillPlan, row_increasing: bool, x_scale: f32, mut cracked_runs: Vec<Vec<(f32,f32)>>,
     narrator: & mut Narrator, diag: &mut SVGCanyonDiagram)
+        ->Vec<StitchTreeNode>
     {
         /*if row_increasing {
             // see if we can fudge the crack list to prevent a backstitch
             self.maybe_fudge_final_crack(row_increasing, x_scale, &mut cracked_runs, narrator) // this operates on successors
         }*/
 
+        let mut rval = Vec::new();
+
         narrator.maybe_log(&format!("stitch_cracked_and_predecessors(... )", ));
         for si in 0..self.predecessors.len() {
-            let mut partial = cracked_runs.remove(0);
+            let partial = cracked_runs.remove(0);
             narrator.maybe_log(&format!("predecessor#{} : cracked run {:?}", si, partial));
             if si > 0 || partial.len() > 1 {
-                point_list.append(&mut partial);
+                rval.push(StitchTreeNode::Plain(partial))
             }
 
             let succ = &self.predecessors[si];
             narrator.maybe_log(&format!("predecessor.tag = {}", succ.tag));
 
-            let child_row_increasing = row_increasing && si+1>=self.predecessors.len() && cracked_runs[0].len()<=1;
+            let child_row_increasing = !(row_increasing && si+1>=self.predecessors.len() && cracked_runs[0].len()<=1);
             narrator.maybe_log(&format!("region {} stitch; {}", succ.tag, if child_row_increasing {"increasing"} else {"decreasing"}));
 
-            succ.stitch(point_list, plan, child_row_increasing, x_scale, None, diag);
-            narrator.maybe_log(&format!("last stitch of region{} = {:?}", succ.tag, point_list.last().expect("impossible?")));
+            rval.push(succ.stitch_(StitchTree::last_from2(&rval), plan, child_row_increasing, x_scale, None, diag));
+            narrator.maybe_log(&format!("last stitch of region{} = {:?}", succ.tag, rval.last().expect("impossible?")));
         }
         {
-            let mut partial = cracked_runs.remove(0);
+            let partial = cracked_runs.remove(0);
             if partial.len() > 1 {
                 narrator.maybe_log(&format!("after cracks : cracked run {:?}", partial));
-                point_list.append(&mut partial);
+                rval.push(StitchTreeNode::Plain(partial));
             }
         }
+
+        rval
     }
 
     fn maybe_fudge_final_crack(&self, row_increasing: bool, x_scale: f32, cracked_runs: &mut Vec<Vec<(f32,f32)>>, narrator: &mut Narrator) -> () {
@@ -601,7 +774,8 @@ impl FloodStitchPlan
 
     // sometimes the previous region ends in the middle of the first scanline of the current region,
     // and we have to insert some stitches to bridge the exit of the previous and the start of the current
-    fn stitch_cracked_pre_run(&self, point_list: &mut Vec<(f32,f32)>, plan: &StitchFillPlan, row_increasing: bool, x_scale: f32, prev_x: f32, prev_y: f32)
+    fn stitch_cracked_pre_run(&self, plan: &StitchFillPlan, row_increasing: bool, x_scale: f32, prev_x: f32, prev_y: f32)
+                              -> StitchTreeNode
     {
         let row = 0;
         let (x1, y1) = self.first_stitch_point(|row| plan.y_for_row(self.region.min_row + row as i32), x_scale, row_increasing);
@@ -619,12 +793,16 @@ impl FloodStitchPlan
             let mut run: Vec<(f32, f32)> = runs.remove(0);
             run.reverse();
             run.pop();
-            point_list.append(&mut run);
+
+            StitchTreeNode::Plain(run)
+        } else {
+            StitchTreeNode::Empty
         }
     }
 
 
-    pub fn stitch_core<I>(&self, point_list: &mut Vec<(f32,f32)>, plan: &super::StitchFillPlan, x_scale:f32, range:I, row_increasing:bool)
+    pub fn stitch_core<I>(&self, plan: &super::StitchFillPlan, x_scale:f32, range:I, row_increasing:bool)
+        -> StitchTreeNode
         where I:Iterator<Item=usize>
     {
         use super::stitch_horiz_run2;
@@ -636,6 +814,7 @@ impl FloodStitchPlan
         }
 */
 
+        let mut point_list = Vec::new();
         for i in range {
 
             let xspan = self.region.x_spans[i];
@@ -647,9 +826,10 @@ impl FloodStitchPlan
                 let tmp = x1;x1 = x2;x2 = tmp;
             }
             let row = i as i32 + self.region.min_row;
-            stitch_horiz_run2(point_list, x1, x2, -row, plan, true, true);
+            stitch_horiz_run2(& mut point_list, x1, x2, -row, plan, true, true);
         }
 
+        StitchTreeNode::Plain(point_list)
     }
 }
 
@@ -1372,8 +1552,8 @@ mod baste_maze {
 
 use ::{StitchFillPlan, crack_stitch_points};
 use ::{CrackDirection, Narrator};
-use canyon_navigator::CanyonGeometry;
 use svg_diag::{SVGRegionDebug, SVGCanyonDiagram};
+use std::fmt::{Formatter, Debug};
 
 pub struct ScaleInfo
 {

@@ -9,7 +9,7 @@ pub mod flood_fill;
 pub mod canyon_navigator;
 pub mod svg_diag;
 
-use flood_fill::{L2, ScaleInfo, FloodStitchPlan};
+use flood_fill::{L2, ScaleInfo, FloodStitchPlan, StitchTreeNode};
 use canyon_navigator::CanyonParams;
 use svg_diag::SVGCanyonDiagram;
 
@@ -575,18 +575,22 @@ pub fn image_to_stitches(stitch_points: &mut Vec<(f32,f32)>, img:RGBImage, color
 
         let (x0,y0)= region_sequence.first_stitch_point(|row| - plan.y_for_row(row as i32), x_scale, true);
 
-        bridge_from_baste_maze_to_flood_start(stitch_points, plan, x_scale, &tack, &region_sequence, (x0, y0));
+        let run = bridge_from_baste_maze_to_flood_start(plan, x_scale, &tack, &region_sequence, (x0, y0));
+        run.transfer(stitch_points);
 
         region_sequence.stitch(stitch_points, plan, true, x_scale, None, &mut SVGCanyonDiagram::none());
     }
 }
 
 // add the tack stitch cycle to stitch_points, ending at the tack point closest to flood_stitch_start
-pub fn bridge_from_baste_maze_to_flood_start(stitch_points: &mut Vec<(f32, f32)>, plan: &StitchFillPlan, x_scale: f32, tack: &Vec<(f32, f32)>, region_sequence: &FloodStitchPlan, flood_stitch_start:(f32, f32))
+pub fn bridge_from_baste_maze_to_flood_start(plan: &StitchFillPlan, x_scale: f32, tack: &Vec<(f32, f32)>, region_sequence: &FloodStitchPlan, flood_stitch_start:(f32, f32))
+    -> StitchTreeNode
 {
     if let Some(idx0) = index_of_closest_point(&tack, flood_stitch_start) {
         println!("{:?} closest to {:?}", tack[idx0], flood_stitch_start);
         let count = tack.len();
+
+        let mut stitch_points = Vec::new();
         for i in 0..count {
             stitch_points.push(tack[(i + 1 + idx0) % count]);
         }
@@ -602,12 +606,15 @@ pub fn bridge_from_baste_maze_to_flood_start(stitch_points: &mut Vec<(f32, f32)>
                 let geom = CanyonParams::concat(&route);
                 let mut diag = SVGCanyonDiagram::new("/tmp/canyons.svg");
                 diag.draw_canyon(&geom, tack[idx0], |xy| (xy.0 * x_scale, xy.1 * plan.pitch));
-                let mut tmp = Vec::new();
-                params.calculate_run(&mut tmp, tack[idx0], &geom, &mut Narrator::stdout(), &mut diag);
-                println!("baste to stitch [{}]", tmp.len());
-                stitch_points.extend(tmp);
+                let run = params.calculate_run(tack[idx0], &geom, &mut Narrator::stdout(), &mut diag);
+                println!("baste to stitch [{}]", run.count_points());
+                run.transfer(&mut stitch_points);
             }
+
+            StitchTreeNode::Plain(stitch_points)
         }
+    } else {
+        StitchTreeNode::Empty
     }
 }
 

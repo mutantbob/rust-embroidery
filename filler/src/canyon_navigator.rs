@@ -1,4 +1,4 @@
-use flood_fill::FloodStitchPlan;
+use flood_fill::{FloodStitchPlan, StitchTreeNode};
 use std::cmp::{max,min};
 use Narrator;
 use svg_diag::SVGCanyonDiagram;
@@ -129,11 +129,13 @@ impl CanyonParams
     }
 
     /// stitches from `start_xy` to the begining of `plan` .  The stitches are appended to `point_list`
-    pub fn calculate_run(&self, point_list:&mut Vec<(f32,f32)>,mut start_xy:(f32,f32), meta: &CanyonGeometry,
+    pub fn calculate_run(&self, mut start_xy:(f32,f32), meta: &CanyonGeometry,
                          narrator: &mut Narrator, diag:&mut SVGCanyonDiagram)
+        -> StitchTreeNode
     {
         //println!("{:?}", meta);
 
+        let mut point_list = Vec::new();
         loop {
             narrator.maybe_log(&format!("increasing? {}", meta.row_increasing));
             let cr:CanyonResult = if meta.row_increasing {
@@ -155,7 +157,7 @@ impl CanyonParams
                     start_xy = next_xy;
                 },
                 CanyonResult::HomeRun(x9,y9) => {
-                    stitch_home_run_2(point_list, start_xy, (x9,y9), self.run_quantum);
+                    stitch_home_run_2(&mut point_list, start_xy, (x9,y9), self.run_quantum);
                     break;
                 }
             }
@@ -169,6 +171,8 @@ impl CanyonParams
                 panic!("NaN at [{}].1",i);
             }
         }
+
+        StitchTreeNode::Plain(point_list)
     }
 
     pub fn one_pass_increasing(&self, start_xy:(f32, f32), plan: &CanyonGeometry,
@@ -316,8 +320,9 @@ impl CanyonParams
 
 }
 
-pub fn calculate_run(point_list:&mut Vec<(f32,f32)>,start_xy:(f32,f32), scale_x:f32, scale_y:f32, plan: &CanyonGeometry, run_quantum:f32,
+pub fn calculate_run(start_xy:(f32,f32), scale_x:f32, scale_y:f32, plan: &CanyonGeometry, run_quantum:f32,
                      narrator: &mut Narrator, diag: &mut SVGCanyonDiagram)
+    -> StitchTreeNode
 {
     let params = CanyonParams {
         scale_x:scale_x,
@@ -325,7 +330,7 @@ pub fn calculate_run(point_list:&mut Vec<(f32,f32)>,start_xy:(f32,f32), scale_x:
         run_quantum:run_quantum,
     };
 
-    params.calculate_run(point_list, start_xy, plan, narrator, diag);
+    params.calculate_run(start_xy, plan, narrator, diag)
 }
 
 fn stitch_home_run_2(point_list: &mut Vec<(f32,f32)>, (x0,y0):(f32,f32), (x9,y9):(f32,f32), run_quantum:f32)
@@ -387,6 +392,57 @@ fn calc_dx_dy_for_length(length: f32, dxdy: f32) -> (f32, f32) {
     let dx = -length * dxdy / hypot;
     let dy = -length / hypot;
     (dx, dy)
+}
+
+//
+
+// a structure representing a canyon run leading to a stitch region
+pub struct CanyonPrelude
+{
+    x_scale:f32,
+    y_scale:f32,
+    pub canyon_pre: Option<((f32,f32),CanyonGeometry)>,
+}
+
+impl CanyonPrelude
+{
+    pub fn new(x_scale:f32, y_scale:f32, canyon_pre: Option<((f32,f32),CanyonGeometry)>)
+        ->CanyonPrelude
+    {
+        CanyonPrelude {
+            x_scale,
+            y_scale,
+            canyon_pre,
+        }
+    }
+
+    pub fn maybe_consume_canyon_pre(&mut self,
+                                partial:& Vec<(f32,f32)>,
+                                narrator:&mut Narrator,
+                                diag:&mut SVGCanyonDiagram)
+        ->( Option<((f32,f32),CanyonGeometry)>,
+            StitchTreeNode)
+    {
+        let stitches: StitchTreeNode = if let Some((cursor_xy, canyon_geometry) ) = &self.canyon_pre {
+            let tree =
+            {
+                //let mut narrator2 = Narrator::chain("CYN:\t", narrator);
+                calculate_run(*cursor_xy, self.x_scale, self.y_scale, canyon_geometry, 3.,
+                              &mut Narrator::chain("CYN:\t", narrator), diag)
+            };
+            let count = tree.count_points();
+            narrator.maybe_log(&format!("canyon run; starts {:?}, ends {:?}, added {} stitches, resume stitching at {:?}",
+                                        *cursor_xy,
+                                        (std::f32::NAN, std::f32::NAN), // XXX fix this
+                                        count,
+                                        partial.first().unwrap_or(&(std::f32::NAN, std::f32::NAN))));
+            self.canyon_pre = None;
+
+            tree
+        } else { StitchTreeNode::Empty };
+
+        return (None, stitches);
+    }
 }
 
 //
