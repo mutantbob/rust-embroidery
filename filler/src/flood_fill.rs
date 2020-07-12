@@ -1268,7 +1268,10 @@ pub fn recurse_region_sequence(regions: &Vec<FloodStitchRegion>, handled:&mut Ve
             let mut successors :Vec<FloodStitchPlan> = Vec::new();
             successors.push(recurse_region_sequence(regions, handled, successor_indices.remove(0), !ends_left_to_right));
             while successor_indices.len() > 0 {
-                successors.push(recurse_region_sequence(regions, handled, successor_indices.remove(0), !ends_left_to_right));
+                let child_idx = successor_indices.remove(0);
+                if !handled[child_idx] {
+                    successors.push(recurse_region_sequence(regions, handled, child_idx, !ends_left_to_right));
+                }
             }
             successors.reverse();
             rval.successors.append(&mut successors);
@@ -1302,7 +1305,10 @@ pub fn recurse_region_sequence(regions: &Vec<FloodStitchRegion>, handled:&mut Ve
 
             let mut predecessors: Vec<FloodStitchPlan> = Vec::new();
             while predecessor_indices.len()>0 {
-                predecessors.push(recurse_region_sequence(regions, handled, predecessor_indices.remove(0), !starts_left_to_right));
+                let child_idx = predecessor_indices.remove(0);
+                if !handled[child_idx] {
+                    predecessors.push(recurse_region_sequence(regions, handled, child_idx, !starts_left_to_right));
+                }
             }
             predecessors.reverse();
             rval.predecessors.append(&mut predecessors);
