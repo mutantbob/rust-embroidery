@@ -959,6 +959,40 @@ impl<'a,'b,'z> Write for NarratorWithPrefix<'a,'b,'z>
     }
 }
 
+pub struct ImageToWorld
+{
+    scale:(f32,f32),
+}
+
+impl ImageToWorld
+{
+    pub fn new(x:f32, y:f32)
+    ->ImageToWorld
+    {
+        ImageToWorld {
+            scale:(x,y),
+        }
+    }
+
+    pub fn x_for(&self, col:i32)
+        ->f32
+    {
+        col as f32 * self.scale.0
+    }
+
+    pub fn y_for(&self, row:i32)
+        ->f32
+    {
+        - row as f32 * self.scale.1
+    }
+
+    pub fn xform(&self, col_row:(i32,i32))
+    -> (f32,f32)
+    {
+        (self.x_for(col_row.0), self.y_for(col_row.1) )
+    }
+}
+
 #[cfg(test)]
 mod tests
 {

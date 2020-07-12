@@ -35,9 +35,42 @@ impl CanyonGeometry
 
     pub fn concatenated(&self, next: &FloodStitchPlan) ->CanyonGeometry
     {
+        if self.row_increasing {
+            if next.region.min_row != self.min_row + self.row_count as i32 {
+                panic!("concatenation incorrect; {} != {}+{}", next.region.min_row, self.min_row, self.row_count)
+            }
+        } else {
+            if next.region.min_row + next.region.row_count as i32 != self.min_row {
+                panic!("concatenation incorrect; {}+{} != {}", next.region.min_row, next.region.row_count, self.min_row)
+            }
+        }
         let row_count = self.row_count + next.region.row_count;
         let mut x_spans = self.x_spans.clone();
         x_spans.extend_from_slice( & next.region.x_spans);
+
+        CanyonGeometry {
+            min_row: self.min_row,
+            row_count: row_count,
+            x_spans: x_spans,
+            row_increasing: self.row_increasing,
+            row0_left_to_right: self.row0_left_to_right,
+        }
+    }
+
+    pub fn preconcatenated(&self, next: &FloodStitchPlan) ->CanyonGeometry
+    {
+        if !self.row_increasing {
+            if next.region.min_row != self.min_row + self.row_count as i32 {
+                panic!("concatenation incorrect; {} != {}+{}", next.region.min_row, self.min_row, self.row_count)
+            }
+        } else {
+            if next.region.min_row + next.region.row_count as i32 != self.min_row {
+                panic!("concatenation incorrect; {}+{} != {}", next.region.min_row, next.region.row_count, self.min_row)
+            }
+        }
+        let row_count = self.row_count + next.region.row_count;
+        let mut x_spans = next.region.x_spans.clone();
+        x_spans.extend_from_slice( & self.x_spans);
 
         CanyonGeometry {
             min_row: self.min_row,

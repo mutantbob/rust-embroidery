@@ -11,13 +11,22 @@ use std::io::Error;
 use filler::flood_fill::{FloodStitchRegion, PixelRun};
 use filler::svg_diag::SVGCanyonDiagram;
 
-fn main() {
+fn main()
+{
     if let Err(e) = mission_rect_holes("/tmp/rects.csv", "/tmp/rects.svg") {
         println!("malfunction during mission_rect_holes\n{:?}", e);
     }
 
     if let Err(e) = mission_backfill_test_1("/tmp/backfill1.csv", "/tmp/backfill1.svg") {
         println!("malfunction during mission_backfill_test_1\n{:?}", e);
+    }
+
+    if let Err(e) = mission_backfill_test_2("/tmp/backfill2.csv", "/tmp/backfill2.svg") {
+        println!("malfunction during mission_backfill_test_2\n{:?}", e);
+    }
+
+    if let Err(e) = mission_backfill_test_3("/tmp/backfill3.csv", "/tmp/backfill3.svg") {
+        println!("malfunction during mission_backfill_test_3\n{:?}", e);
     }
 }
 
@@ -259,13 +268,7 @@ fn mission_backfill_test_1(csv_fname: &str, svg_fname: &str)
 
     let pitch = 1.0;
 
-    let regions = vec![
-        FloodStitchRegion::new(&rectangular_pixel_run(-5,5, 10,20)),
-        FloodStitchRegion::new(&rectangular_pixel_run(-20,-10, 15,20)),
-        FloodStitchRegion::new(&rectangular_pixel_run(10,20, 15,20)),
-        FloodStitchRegion::new(&rectangular_pixel_run(-30,30, 20,30)),
-        FloodStitchRegion::new(&rectangular_pixel_run(-15,-5, 30,35)),
-    ];
+    let regions = backfill_regions_1();
 
     let region_sequence = flood_fill::sequence_regions(&regions, &None).unwrap();
 
@@ -282,6 +285,136 @@ fn mission_backfill_test_1(csv_fname: &str, svg_fname: &str)
     es.next_color()?;
 
     Ok(())
+}
+
+fn backfill_regions_1()
+->Vec<FloodStitchRegion>
+{
+    vec![
+        FloodStitchRegion::new(&rectangular_pixel_run(-5, 5, 10, 20)),
+        FloodStitchRegion::new(&rectangular_pixel_run(-20, -10, 15, 20)),
+        FloodStitchRegion::new(&
+            //rectangular_pixel_run(10,20, 15,20)
+            &((15..18).map(|y| PixelRun {
+                row: y,
+                min_x: 10,
+                max_x: 30,
+            })
+                .chain((18..20)
+                    .map(|y| PixelRun {
+                        row: y,
+                        min_x: 10,
+                        max_x: 18,
+                    }))
+                .collect()
+            )
+        ),
+        FloodStitchRegion::new(&rectangular_pixel_run(-30, 30, 20, 30)),
+        FloodStitchRegion::new(&rectangular_pixel_run(-15, -5, 30, 35)),
+    ]
+}
+
+fn mission_backfill_test_2(csv_fname: &str, svg_fname: &str)
+    ->Result<(), Error>
+{
+    let mut es: EmbroideryStitcher = EmbroideryStitcher::new(vec![
+        ThreadColor::new(1, 255, 0, 0, "red"),
+        ThreadColor::new(1, 0, 255, 0, "green"),
+    ], csv_fname)?;
+
+    es.set_svg(svg_fname)?;
+    es.stroke_width = 0.1;
+
+    let pitch = 1.0;
+
+    let regions = backfill_regions_2();
+
+    let region_sequence = flood_fill::sequence_regions(&regions, &None).unwrap();
+
+    let plan = StitchFillPlan::new(0.0, pitch, StitchFillPattern::tatami(4.), 0.);
+
+
+    let tree = region_sequence.stitch_(None, &plan, true, pitch, None, &mut SVGCanyonDiagram::none());
+    println!("stitch tree {:#?}", tree);
+
+    let mut stitch_points = Vec::<(f32, f32)>::new();
+    tree.transfer(&mut stitch_points);
+    stitch_point_list(&mut es, &mut stitch_points)?;
+
+    es.next_color()?;
+
+    Ok(())
+}
+
+fn backfill_regions_2()
+    ->Vec<FloodStitchRegion>
+{
+    vec![
+        FloodStitchRegion::new(&rectangular_pixel_run(-5, 5, -50, 20)),
+        FloodStitchRegion::new(&rectangular_pixel_run(-20, -10, 15, 20)),
+        FloodStitchRegion::new(&
+            //rectangular_pixel_run(10,20, 15,20)
+            &((-40..20).map(|y| PixelRun {
+                row: y,
+                min_x: 10,
+                max_x: 100-
+                    ( { let dy = y-30; (75*75-dy*dy) as f32}).sqrt() as i32
+            })
+                .collect()
+            )
+        ),
+        FloodStitchRegion::new(&rectangular_pixel_run(-30, 30, 20, 30)),
+        FloodStitchRegion::new(&rectangular_pixel_run(-15, -5, 30, 35)),
+    ]
+}
+
+fn mission_backfill_test_3(csv_fname: &str, svg_fname: &str)
+    ->Result<(), Error>
+{
+    let mut es: EmbroideryStitcher = EmbroideryStitcher::new(vec![
+        ThreadColor::new(1, 255, 0, 0, "red"),
+        ThreadColor::new(1, 0, 255, 0, "green"),
+    ], csv_fname)?;
+
+    es.set_svg(svg_fname)?;
+    es.stroke_width = 0.1;
+
+    let pitch = 1.0;
+
+    let regions = backfill_regions_3();
+
+    let region_sequence = flood_fill::sequence_regions(&regions, &None).unwrap();
+
+    let plan = StitchFillPlan::new(0.0, pitch, StitchFillPattern::tatami(4.), 0.);
+
+
+    let tree = region_sequence.stitch_(None, &plan, true, pitch, None, &mut SVGCanyonDiagram::none());
+    println!("stitch tree {:#?}", tree);
+
+    let mut stitch_points = Vec::<(f32, f32)>::new();
+    tree.transfer(&mut stitch_points);
+    stitch_point_list(&mut es, &mut stitch_points)?;
+
+    es.next_color()?;
+
+    Ok(())
+}
+
+fn backfill_regions_3()
+    ->Vec<FloodStitchRegion>
+{
+    vec![
+        FloodStitchRegion::new(&rectangular_pixel_run(0, 40, 0, 10)),
+
+        //FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 10, 30)),
+        FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 10, 15)),
+        FloodStitchRegion::new(&rectangular_pixel_run(0, 25, 15, 20)),
+        FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 20, 30)),
+        FloodStitchRegion::new(&rectangular_pixel_run(20, 25, 20, 25)),
+
+        FloodStitchRegion::new(&rectangular_pixel_run(30, 40, 10, 30)),
+        FloodStitchRegion::new(&rectangular_pixel_run(0, 40, 30, 40)),
+    ]
 }
 
 fn rectangular_pixel_run(x1:i32, x2:i32, y1:i32, y2:i32)
