@@ -503,11 +503,12 @@ mod test
         };
         let plan:FloodStitchPlan = FloodStitchPlan::new(r1, true, 0);
 
-        let mut point_list = Vec::new();
+        let mut point_list:Vec<(f32,f32)> = Vec::new();
         let pitch = 1.;
         let xy1 = (42. * pitch, -10. * pitch);
         let canyon:CanyonGeometry = CanyonParams::concat(&plan);
-        calculate_run(&mut point_list, xy1, pitch, pitch, &canyon, 4., &mut super::Narrator::stdout(), &mut SVGCanyonDiagram::none());
+        let node = calculate_run(xy1, pitch, pitch, &canyon, 4., &mut super::Narrator::stdout(), &mut SVGCanyonDiagram::none());
+        node.transfer(&mut point_list);
 
         //panic!("debug {:?}", point_list);
 
