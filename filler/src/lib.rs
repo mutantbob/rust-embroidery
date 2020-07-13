@@ -748,6 +748,7 @@ pub fn better_mod(num:i32, denom:usize) ->usize
 
 //
 
+#[derive(Debug)]
 pub struct StitchFillPattern
 {
     rows : Vec<Vec<f32>>,
@@ -758,6 +759,9 @@ impl StitchFillPattern
 {
     pub fn new(rows: Vec<Vec<f32>>, length:f32) ->StitchFillPattern
     {
+        if rows.len()<1 {
+            panic!("bad stitch fill pattern, no rows");
+        }
         return StitchFillPattern {
             rows:rows,
             length:length,
@@ -820,6 +824,7 @@ impl StitchFillPattern
     }
 }
 
+#[derive(Debug)]
 pub struct StitchFillPlan
 {
     y0: f32,
@@ -1036,6 +1041,8 @@ mod tests
 {
     use super::*;
     use CrackDirection::*;
+    use flood_fill::{FloodStitchRegion, PixelRun};
+    use flood_fill::StitchTreeNode::*;
 
     #[test]
     fn test1()
@@ -1097,7 +1104,7 @@ mod tests
         use CrackDirection::*;
         let y=7.6;
         let stitch_points = vec![ (3.,y), (2.,y), (1.,y), (0.,y)];
-        let _plan = StitchFillPlan::new(0., 1., StitchFillPattern::new(vec![], 1.), 0.);
+        let _plan = fill_plan_a();
         let cracks = crack_stitch_points(&stitch_points, &vec![
             //(77., OrLesser),
             (2.,OrLesser),
@@ -1111,6 +1118,10 @@ mod tests
         assert_eq!(cracks[1].as_slice(), &stitch_points[1..3]);
         assert_eq!(cracks[2].as_slice(), &stitch_points[2..4]);
 
+    }
+
+    fn fill_plan_a() -> StitchFillPlan {
+        StitchFillPlan::new(0., 1., StitchFillPattern::tatami(4.), 0.)
     }
 
     #[test]
@@ -1143,5 +1154,62 @@ mod tests
         let y = 7.6;
         let stitch_points = vec![(3., y), (2., y), (1., y), (0., y)];
         stitch_points
+    }
+
+    fn assert_monotonous(prefix:&str, seq:Vec<f32>)
+    {
+        if seq.len()<2 {
+            return;
+        }
+        let mut left = seq[0];
+        let right = seq[seq.len()-1];
+        if left<right {
+            for i in (1..seq.len() - 1) {
+                let mid = seq[i];
+                assert!(left <= mid && mid <= right, format!("{} is not monotonous : {:?}", prefix, seq));
+                left = mid;
+            }
+        } else {
+            for i in (1..seq.len() - 1) {
+                let mid = seq[i];
+                assert!(left >= mid && mid >= right, format!("{} is not monotonous : {:?}", prefix, seq));
+                left = mid;
+            }
+        }
+    }
+
+    #[test]
+    fn test_canyon_1()
+    {
+        let region4 = FloodStitchRegion::new( &
+            (20..25)
+                .map(|row| PixelRun{
+                    row,
+                    min_x: 20,
+                    max_x: 25
+                }).collect()
+        );
+        let stitch_plan = fill_plan_a();
+        let flood_plan = FloodStitchPlan::new(region4, true, 4);
+        let start_xy = (22.0, -19.0);
+        let node = flood_plan.stitch_(Some(start_xy), &stitch_plan, false, 1.0, None, &mut SVGCanyonDiagram::new("/tmp/test_canyon_1.txt"));
+
+        println!("{:#?}", node);
+
+        if let SubRegion(_, tree) = node {
+            if let ( Canyon(stitches1), Plain(stitches2) ) = (&tree.nodes[0], &tree.nodes[1]) {
+                let mut seq:Vec<(f32,f32)> = vec![start_xy];
+                    //std::iter::once( start_xy).chain(stitches1).chain(std::iter::once(stitches2[0]))
+                    //.map(|&xy|xy)
+                    //.collect();
+                seq.extend(stitches1);
+                seq.push(stitches2[0]);
+
+                println!("canyon xs = {:?}", seq);
+                assert_monotonous("canyon stitches", seq.iter().map(|xy| xy.0).collect());
+            }
+        } else {
+            panic!("wat")
+        }
     }
 }

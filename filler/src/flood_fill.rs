@@ -159,7 +159,7 @@ impl Debug for StitchTreeNode
 #[derive(Debug)]
 pub struct StitchTree
 {
-    nodes: Vec<StitchTreeNode>,
+    pub nodes: Vec<StitchTreeNode>,
 }
 
 impl StitchTree
