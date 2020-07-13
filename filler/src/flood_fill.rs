@@ -15,7 +15,7 @@ pub struct SearchFront
     direction: SearchDirection,
     src: PixelRun,
     min_x: i32,
-    max_x: i32
+    max_x: i32 // XXX is this the image max, or the run max?
 }
 
 impl SearchFront
@@ -1054,12 +1054,12 @@ pub fn search_for_more_runs(prev: &SearchFront, img: &RGBImage, color: (u8,u8,u8
                     let new_run = PixelRun { row: y, min_x: min_x, max_x: max_x };
                     runs.push(new_run);
                     search_fronts.push(SearchFront::new(SearchDirection::RowDecreasing, new_run, 0, x1 - 1));
-                    search_fronts.push(SearchFront::new(SearchDirection::RowIncreasing, new_run, 0, img.width - 1));
+                    search_fronts.push(SearchFront::new(SearchDirection::RowIncreasing, new_run, 0, img.width - 1)); // XXX really?
                     x1 = max_x + 1;
                 }
                 if verbose { println!("sweep right from {},{}", x1, y); }
                 // sweep right
-                while x1 < prev.max_x {
+                while x1 < prev.src.max_x {
                     match skip_gap_right(img, x1, y, color, visited, prev.max_x) {
                         None => {
                             if verbose { println!("skip_gap_right(,{},{},,,{}) = None", x1, y, prev.max_x) }
@@ -1073,9 +1073,9 @@ pub fn search_for_more_runs(prev: &SearchFront, img: &RGBImage, color: (u8,u8,u8
                             let new_run = PixelRun { row: y, min_x: x2, max_x: max_x };
                             runs.push(new_run);
                             if max_x > prev.max_x {
-                                search_fronts.push(SearchFront::new(SearchDirection::RowDecreasing, new_run, prev.max_x + 1, img.width));
+                                search_fronts.push(SearchFront::new(SearchDirection::RowDecreasing, new_run, prev.max_x + 1, img.width)); // XXX really?
                             }
-                            search_fronts.push(SearchFront::new(SearchDirection::RowIncreasing, new_run, 0, img.width - 1));
+                            search_fronts.push(SearchFront::new(SearchDirection::RowIncreasing, new_run, 0, img.width - 1)); // XXX really?
                             x1 = max_x + 1;
                         }
                     }
@@ -1097,12 +1097,12 @@ pub fn search_for_more_runs(prev: &SearchFront, img: &RGBImage, color: (u8,u8,u8
                     let new_run = PixelRun { row: y, min_x: min_x, max_x: max_x };
                     runs.push(new_run);
                     search_fronts.push(SearchFront::new(SearchDirection::RowIncreasing, new_run, 0, x1 - 1));
-                    search_fronts.push(SearchFront::new(SearchDirection::RowDecreasing, new_run, 0, img.width - 1));
+                    search_fronts.push(SearchFront::new(SearchDirection::RowDecreasing, new_run, 0, img.width - 1)); // XXX really?
                     x1 = max_x + 1;
                 }
                 if verbose { println!("sweep right from {},{}", x1, y); }
                 // sweep right
-                while x1 < prev.max_x {
+                while x1 < prev.src.max_x {
                     match skip_gap_right(img, x1, y, color, visited, prev.max_x) {
                         None => {
                             if verbose { println!("skip_gap_right(,{},{},,,{}) = None", x1, y, prev.max_x) }
@@ -1116,9 +1116,9 @@ pub fn search_for_more_runs(prev: &SearchFront, img: &RGBImage, color: (u8,u8,u8
                             let new_run = PixelRun { row: y, min_x: x2, max_x: max_x };
                             runs.push(new_run);
                             if max_x > prev.max_x {
-                                search_fronts.push(SearchFront::new(SearchDirection::RowIncreasing, new_run, prev.max_x + 1, img.width));
+                                search_fronts.push(SearchFront::new(SearchDirection::RowIncreasing, new_run, prev.max_x + 1, img.width)); // XXX really?
                             }
-                            search_fronts.push(SearchFront::new(SearchDirection::RowDecreasing, new_run, 0, img.width - 1));
+                            search_fronts.push(SearchFront::new(SearchDirection::RowDecreasing, new_run, 0, img.width - 1)); // XXX really?
                             x1 = max_x + 1;
                         }
                     }
