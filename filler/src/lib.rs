@@ -448,6 +448,10 @@ pub fn index_to_crack(stitch_points: &Vec<(f32,f32)>, crack: (f32, CrackDirectio
 
 pub fn crack_stitch_points(stitch_points: &Vec<(f32,f32)>, cracks:&Vec<(f32, CrackDirection)>) -> Vec<Vec<(f32,f32)>>
 {
+    if true { // make sure that stitch_points and cracks have x coordinates going in the same direction
+        audit_directions(stitch_points, cracks)
+    }
+
     let mut rval = Vec::new();
 
     let mut mark:usize=0;
@@ -455,7 +459,7 @@ pub fn crack_stitch_points(stitch_points: &Vec<(f32,f32)>, cracks:&Vec<(f32, Cra
     while i<cracks.len() {
 
         let cursor = index_to_crack(stitch_points, cracks[i]);
-        println!(" crack stitch_points at {} for ({},{:?})", cursor, cracks[i].0, cracks[i].1);
+        println!(" crack[{}] stitch_points at {} for ({},{:?})", i, cursor, cracks[i].0, cracks[i].1);
 
         if mark > (cursor+1) as usize {
             println!("brace for impact {}>{}+1 \ncracks = {:?}\nstitch_points={:?}", mark, cursor, cracks, stitch_points);
@@ -472,6 +476,29 @@ pub fn crack_stitch_points(stitch_points: &Vec<(f32,f32)>, cracks:&Vec<(f32, Cra
     rval.push(piece);
 
     return rval;
+}
+
+fn audit_directions(stitch_points: &Vec<(f32, f32)>, cracks: &Vec<(f32, CrackDirection)>) {
+    println!("stitch/crack direction audit");
+    if stitch_points.len() >= 2 {
+        let increasing = stitch_points[0].0 < stitch_points[1].0;
+        println!("increasing? {}", increasing);
+        if increasing {
+            let x = (1..stitch_points.len())
+                .any(|i| stitch_points[i - 1].0 > stitch_points[i].0);
+
+            if x {
+                panic!("stitch points are not all increasing");
+            }
+
+            if (1..cracks.len())
+                .any(|i| cracks[i - 1].0 > cracks[i].0) {
+                panic!("cracks are not all increasing");
+            } else {
+                println!("{:?}", cracks);
+            }
+        }
+    }
 }
 
 fn last_tatami_before(left_x: f32, stitch_length: f32, right_x: f32, phase :f32) -> f32 {

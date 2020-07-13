@@ -574,7 +574,7 @@ impl FloodStitchPlan
             panic!("cracking in the middle makes no sense")
         };
 
-        let cracks:Vec<(f32, CrackDirection)> = others.iter()
+        let mut cracks:Vec<(f32, CrackDirection)> = others.iter()
             .map( |subplan| {
                 let other_row = if below { 0 } else {subplan.region.row_count-1 };
                 let rval = subplan.crack(|col| col as f32 * x_scale, row_increasing, other_row);
@@ -583,6 +583,10 @@ impl FloodStitchPlan
             }
             )
             .collect();
+
+        if !row_increasing {
+            cracks.reverse();
+        }
 
         return self.cracked_runs_for_row_2(row, x_scale, plan, &cracks, row_increasing);
     }
