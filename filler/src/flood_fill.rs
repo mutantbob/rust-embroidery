@@ -283,7 +283,10 @@ impl RegionAssembler
 
     pub fn assemble_regions(hr: Vec<PixelRun>) ->Vec< FloodStitchRegion >
     {
-        return RegionAssembler::new(hr).assemble_regions_(&None);
+        //println!("assemble_regions({:?})", &hr);
+        let rval = RegionAssembler::new(hr).assemble_regions_(&None);
+        //println!("assemble_regions() = {:?}", &rval);
+        return rval;
     }
 
     pub fn assemble_regions_(&mut self, scale_info:&Option<ScaleInfo>) -> Vec< FloodStitchRegion >
