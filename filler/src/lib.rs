@@ -584,28 +584,33 @@ impl std::ops::Index<(i32,i32)> for RGBImage
     }
 }
 
-pub fn image_to_stitches(stitch_points: &mut Vec<(f32,f32)>, img:RGBImage, color:(u8,u8,u8), plan: &StitchFillPlan, x_scale:f32)
+pub fn image_to_stitches(stitch_points: &mut Vec<(f32,f32)>, img:RGBImage, color:(u8,u8,u8), plan: &StitchFillPlan, x_scale:f32, baste_maze:bool)
 {
     println!("regionize");
-    let regions = flood_fill::regionize(&img, color);
-    println!("{:?}", regions);
-    let regions = match regions {
-        None => return,
-        Some(r) => r,
-    };
+    let multi_regions = flood_fill::regionize(&img, color);
+    println!("{:?}", multi_regions);
 
-    let tack:Vec<(f32,f32)> = flood_fill::baste_maze(&img, (0, 0, 255), (plan.pitch/x_scale * 8.) as usize, 8);
-    let tack:Vec<(f32,f32)> = tack.iter().map(|xy| (xy.0 * x_scale, -xy.1 * plan.pitch)).collect();
+    for regions in multi_regions {
+        let tack = if baste_maze {
+            let tack: Vec<(f32, f32)> = flood_fill::baste_maze(&img, (0, 0, 255), (plan.pitch / x_scale * 8.) as usize, 8);
+            let tack: Vec<(f32, f32)> = tack.iter().map(|xy| (xy.0 * x_scale, -xy.1 * plan.pitch)).collect();
+            Some(tack)
+        } else {
+            None
+        };
 
-    if let Some(region_sequence) = flood_fill::sequence_regions(&regions, &Some(ScaleInfo{ x:x_scale, y:plan.pitch })) {
-        println!("region sequence {:?}", region_sequence);
+        if let Some(region_sequence) = flood_fill::sequence_regions(&regions, &Some(ScaleInfo { x: x_scale, y: plan.pitch })) {
+            println!("region sequence {:?}", region_sequence);
 
-        let (x0,y0)= region_sequence.first_stitch_point(|row| - plan.y_for_row(row as i32), x_scale, true);
+            let (x0, y0) = region_sequence.first_stitch_point(|row| -plan.y_for_row(row as i32), x_scale, true);
 
-        let run = bridge_from_baste_maze_to_flood_start(plan, x_scale, &tack, &region_sequence, (x0, y0));
-        run.transfer(stitch_points);
+            if let Some(tack) = tack {
+                let run = bridge_from_baste_maze_to_flood_start(plan, x_scale, &tack, &region_sequence, (x0, y0));
+                run.transfer(stitch_points);
+            }
 
-        region_sequence.stitch(stitch_points, plan, true, x_scale, None, &mut SVGCanyonDiagram::none());
+            region_sequence.stitch(stitch_points, plan, true, x_scale, None, &mut SVGCanyonDiagram::none());
+        }
     }
 }
 
@@ -645,11 +650,11 @@ pub fn bridge_from_baste_maze_to_flood_start(plan: &StitchFillPlan, x_scale: f32
     }
 }
 
-pub fn stitch_fill(es: &mut EmbroideryStitcher, img:RGBImage, color:(u8,u8,u8), plan: &StitchFillPlan, x_scale:f32) -> Result<(), std::io::Error>
+pub fn stitch_fill(es: &mut EmbroideryStitcher, img:RGBImage, color:(u8,u8,u8), plan: &StitchFillPlan, x_scale:f32, baste_maze:bool) -> Result<(), std::io::Error>
 {
     let mut stitch_points = Vec::new();
 
-    image_to_stitches(&mut stitch_points,img, color, plan, x_scale);
+    image_to_stitches(&mut stitch_points,img, color, plan, x_scale, baste_maze);
     println!("stitch_fill, {} points", stitch_points.len());
 
     return stitch_point_list(es, &mut stitch_points);
@@ -1017,6 +1022,12 @@ impl ImageToWorld
     -> (f32,f32)
     {
         (self.x_for(col_row.0), self.y_for(col_row.1) )
+    }
+
+    pub fn xform_f(&self, col_row:(f32,f32))
+    -> (f32,f32)
+    {
+        (col_row.0*self.scale.0, - col_row.1*self.scale.1 )
     }
 }
 

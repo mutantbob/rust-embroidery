@@ -2,13 +2,14 @@ use super::RGBImage;
 use std::cmp::{max,min,Ordering};
 use canyon_navigator::{CanyonGeometry, CanyonPrelude};
 
-#[derive(PartialEq)]
+#[derive(PartialEq, Debug)]
 pub enum SearchDirection
 {
     RowIncreasing,
     RowDecreasing,
 }
 
+#[derive(Debug)]
 pub struct SearchFront
 {
     direction: SearchDirection,
@@ -516,7 +517,7 @@ impl FloodStitchPlan
         return (x, y);
     }
 
-    pub fn stitch_forward(&self, mut prev_stitch_point: Option<(f32,f32)>, plan: &super::StitchFillPlan, x_scale:f32,
+    pub fn stitch_forward(&self, prev_stitch_point: Option<(f32,f32)>, plan: &super::StitchFillPlan, x_scale:f32,
                           canyon_pre: Option<((f32,f32),CanyonGeometry)>,
                           diag:&mut SVGCanyonDiagram)
                           ->Vec<StitchTreeNode>
@@ -902,39 +903,68 @@ pub fn lerp(x1:f32, t:f32, x2:f32) ->f32
 ///  If a row is broken, then each piece must belong to a different FloodStitchRegion.
 /// `color` designates what color pixel represents stitchable area.
 /// Only the first connected pixel set will be returned.  Other pixel sets will be ignored.
-pub fn regionize(img: &RGBImage, color: (u8, u8, u8)) ->Option<Vec<FloodStitchRegion>>
+pub fn regionize(img: &RGBImage, color: (u8, u8, u8)) ->Vec<Vec<FloodStitchRegion>>
 {
-    let all_found = match find_horiz_runs(&img, color) {
-        None => return None,
-        Some(x) => x,
-    };
-
-    match SVGRegionDebug::dump_strips(&all_found, "/tmp/runs.svg") {
-        Ok(_) => {},
-        Err(e) => println!("disappointment {}", e)
+    let mut multi = find_horiz_runs(&img, color);
+    if false {
+        for runs in &multi {
+            println!("horiz_runs {{");
+            for run in runs {
+                println!("    {:?}", run);
+            }
+            println!("}}");
+        }
     }
 
-    let rval = RegionAssembler::assemble_regions(all_found);
-    if rval.len()>0 {
-        return Some(rval);
-    } else {
-        return None;
+    let mut rval = Vec::new();
+    let mut seq=0;
+    while multi.len()>0 {
+        let all_found = multi.remove(0);
+
+        match SVGRegionDebug::dump_strips(&all_found, &format!("/tmp/runs{}.svg", seq)) {
+            Ok(_) => {},
+            Err(e) => println!("disappointment {}", e)
+        }
+
+        let regions = RegionAssembler::assemble_regions(all_found);
+        rval.push(regions);
+        seq += 1;
+    }
+
+    rval
+}
+
+pub fn find_horiz_runs(img: &RGBImage, color: (u8, u8, u8))
+    -> Vec<Vec<PixelRun>>
+{
+    //println!("regionize");
+    let mut visited = VisitedMap::new(img.width, img.height);
+    let mut rval = Vec::new();
+    loop {
+        match find_contiguous_horiz_runs(&img, &color, &mut visited)    {
+            None => {
+                println!("found {} discontiguous pixel regions", rval.len());
+                return rval
+            },
+            Some(x) => {
+                rval.push(x)
+            },
+        }
     }
 }
 
-pub fn find_horiz_runs(img: &RGBImage, color: (u8, u8, u8)) -> Option<Vec<PixelRun>> {
-//println!("regionize");
-    let mut visited = VisitedMap::new(img.width, img.height);
-    let addr = find_first_pixel(&img, &color)?;
+fn find_contiguous_horiz_runs(img: &&RGBImage, color: &(u8, u8, u8), mut visited: &mut VisitedMap) -> Option<Vec<PixelRun>> {
+    let addr = find_first_pixel(&img, &color, &mut visited)?;
 
-    let (found, mut searches) = find_first_run(addr.0, addr.1, &img, color);
-    //println!(" pixel run {:?}", found);
+    let (found, mut searches) = find_first_run(addr.0, addr.1, &img, *color, &mut visited);
+    //println!(" first pixel run {:?}", &found);
+    //println!(" searches = {:?}", &searches);
     visited.mark_visited(&found);
     let mut all_found = Vec::new();
     all_found.push(found);
     while searches.len() > 0 {
         let next = searches.pop().unwrap();
-        let (found, mut more) = search_for_more_runs(&next, &img, color, &mut visited);
+        let (found, mut more) = search_for_more_runs(&next, &img, *color, &mut visited);
         for run in found.iter() {
             //println!("found more {:?}", run);
             visited.mark_visited(&run);
@@ -947,11 +977,12 @@ pub fn find_horiz_runs(img: &RGBImage, color: (u8, u8, u8)) -> Option<Vec<PixelR
     Some(all_found)
 }
 
-pub fn find_first_pixel(img: &RGBImage, color: &(u8, u8, u8)) -> Option< (i32, i32) >
+pub fn find_first_pixel(img: &RGBImage, color: &(u8, u8, u8), visited: &mut VisitedMap)
+    -> Option< (i32, i32) >
 {
     for r in 0..img.height {
         for c in 0..img.width {
-            if img.match_at(c, r, *color) {
+            if img.match_at(c, r, *color) && !visited.at(c,r) {
                 //println!("found color at r{},c{}", r, c);
                 return Some((r, c));
             }
@@ -960,12 +991,13 @@ pub fn find_first_pixel(img: &RGBImage, color: &(u8, u8, u8)) -> Option< (i32, i
     None
 }
 
-pub fn find_first_run(row: i32, col: i32, img: &RGBImage, color: (u8, u8, u8)) -> (PixelRun, Vec<SearchFront>)
+pub fn find_first_run(row: i32, col: i32, img: &RGBImage, color: (u8, u8, u8), visited:&mut VisitedMap)
+    -> (PixelRun, Vec<SearchFront>)
 {
     let w = img.width;
     let mut x = col;
     while x >= 0 {
-        if img.match_at(x,row, color) {
+        if img.match_at(x,row, color) && !visited.at(x,row) {
             x -= 1;
         } else { break; }
     }
@@ -974,7 +1006,7 @@ pub fn find_first_run(row: i32, col: i32, img: &RGBImage, color: (u8, u8, u8)) -
 
     let mut x = col;
     while x < w {
-        if img.match_at(x,row, color) {
+        if img.match_at(x,row, color) && !visited.at(x,row) {
             x += 1;
         } else { break; }
     }
@@ -1001,6 +1033,10 @@ pub fn search_for_more_runs(prev: &SearchFront, img: &RGBImage, color: (u8,u8,u8
 
     let mut runs = Vec::new();
     let mut search_fronts = Vec::new();
+
+    if verbose {
+        println!("search_for_more_runs(); prev.direction={:?}", &prev.direction);
+    }
     match prev.direction {
         SearchDirection::RowIncreasing => {
             let y = prev.src.row + 1;
@@ -1014,6 +1050,7 @@ pub fn search_for_more_runs(prev: &SearchFront, img: &RGBImage, color: (u8,u8,u8
                     let min_x = scan_left(img, x1, y, color, visited);
                     if verbose { println!("scan_left(,{},{},,) = {}", x1, y, min_x); }
                     let max_x = scan_right(img, x1, y, color, visited);
+                    if verbose { println!("scan_right(,{},{},,) = {}", x1, y, max_x); }
                     let new_run = PixelRun { row: y, min_x: min_x, max_x: max_x };
                     runs.push(new_run);
                     search_fronts.push(SearchFront::new(SearchDirection::RowDecreasing, new_run, 0, x1 - 1));
