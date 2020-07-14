@@ -95,7 +95,7 @@ impl CanyonGeometry
             } else {
                 self.row_count-1
             };
-        let left_to_right = self.row_left_to_right(row);
+        let left_to_right = self.row_left_to_right(row) == self.row_increasing;
         let x = if left_to_right {
             self.x_spans[row].0
         } else {
