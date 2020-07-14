@@ -587,10 +587,10 @@ impl std::ops::Index<(i32,i32)> for RGBImage
 pub fn image_to_stitches(stitch_points: &mut Vec<(f32,f32)>, img:RGBImage, color:(u8,u8,u8), plan: &StitchFillPlan, x_scale:f32, baste_maze:bool)
 {
     println!("regionize");
-    let multi_regions = flood_fill::regionize(&img, color);
-    println!("{:?}", multi_regions);
+    let mut regions = flood_fill::regionize(&img, color);
+    println!("{:?}", regions);
 
-    for regions in multi_regions {
+    loop {
         let tack = if baste_maze {
             let tack: Vec<(f32, f32)> = flood_fill::baste_maze(&img, (0, 0, 255), (plan.pitch / x_scale * 8.) as usize, 8);
             let tack: Vec<(f32, f32)> = tack.iter().map(|xy| (xy.0 * x_scale, -xy.1 * plan.pitch)).collect();
@@ -599,7 +599,7 @@ pub fn image_to_stitches(stitch_points: &mut Vec<(f32,f32)>, img:RGBImage, color
             None
         };
 
-        if let Some(region_sequence) = flood_fill::sequence_regions(&regions, &Some(ScaleInfo { x: x_scale, y: plan.pitch })) {
+        if let Some((region_sequence, orphans)) = flood_fill::sequence_regions(regions, &Some(ScaleInfo { x: x_scale, y: plan.pitch })) {
             println!("region sequence {:?}", region_sequence);
 
             let (x0, y0) = region_sequence.first_stitch_point(|row| -plan.y_for_row(row as i32), x_scale, true);
@@ -610,6 +610,14 @@ pub fn image_to_stitches(stitch_points: &mut Vec<(f32,f32)>, img:RGBImage, color
             }
 
             region_sequence.stitch(stitch_points, plan, true, x_scale, None, &mut SVGCanyonDiagram::none());
+
+            if orphans.len()>0 {
+                regions = orphans;
+            } else {
+                break
+            }
+        } else {
+            break
         }
     }
 }
@@ -1041,8 +1049,9 @@ mod tests
 {
     use super::*;
     use CrackDirection::*;
-    use flood_fill::{FloodStitchRegion, PixelRun};
+    use flood_fill::{FloodStitchRegion, PixelRun, find_horiz_runs};
     use flood_fill::StitchTreeNode::*;
+    use embroidery_stitcher::ThreadColor;
 
     #[test]
     fn test1()
@@ -1164,13 +1173,13 @@ mod tests
         let mut left = seq[0];
         let right = seq[seq.len()-1];
         if left<right {
-            for i in (1..seq.len() - 1) {
+            for i in 1..(seq.len() - 1) {
                 let mid = seq[i];
                 assert!(left <= mid && mid <= right, format!("{} is not monotonous : {:?}", prefix, seq));
                 left = mid;
             }
         } else {
-            for i in (1..seq.len() - 1) {
+            for i in 1..seq.len() - 1 {
                 let mid = seq[i];
                 assert!(left >= mid && mid >= right, format!("{} is not monotonous : {:?}", prefix, seq));
                 left = mid;
@@ -1198,18 +1207,170 @@ mod tests
 
         if let SubRegion(_, tree) = node {
             if let ( Canyon(stitches1), Plain(stitches2) ) = (&tree.nodes[0], &tree.nodes[1]) {
-                let mut seq:Vec<(f32,f32)> = vec![start_xy];
-                    //std::iter::once( start_xy).chain(stitches1).chain(std::iter::once(stitches2[0]))
-                    //.map(|&xy|xy)
-                    //.collect();
-                seq.extend(stitches1);
-                seq.push(stitches2[0]);
+                let seq = concat1v1(start_xy, stitches1, stitches2[0]);
 
-                println!("canyon xs = {:?}", seq);
+                //println!("canyon xs = {:?}", seq);
                 assert_monotonous("canyon stitches", seq.iter().map(|xy| xy.0).collect());
             }
         } else {
             panic!("wat")
         }
+    }
+
+    fn concat1v1(first: (f32, f32), middle: &Vec<(f32, f32)>, last: (f32, f32)) -> Vec<(f32, f32)> {
+        let mut seq: Vec<(f32, f32)> = vec![first];
+        //std::iter::once( start_xy).chain(stitches1).chain(std::iter::once(stitches2[0]))
+        //.map(|&xy|xy)
+        //.collect();
+        seq.extend(middle);
+        seq.push(last);
+        seq
+    }
+
+    #[test]
+    fn test_canyon_2()
+    {
+        let region4 = FloodStitchRegion::new( &
+            (20..25)
+                .map(|row| PixelRun{
+                    row,
+                    min_x: 20,
+                    max_x: 25
+                }).collect()
+        );
+        let stitch_plan = fill_plan_a();
+        let flood_plan = FloodStitchPlan::new(region4, true, 4);
+        let start_xy = (22.0, -25.0);
+        let node = flood_plan.stitch_(Some(start_xy), &stitch_plan, true, 1.0, None, &mut SVGCanyonDiagram::new("/tmp/test_canyon_2.txt"));
+
+        println!("{:#?}", node);
+
+        if let SubRegion(_, tree) = node {
+            if let ( Canyon(stitches1), Plain(stitches2) ) = (&tree.nodes[0], &tree.nodes[1]) {
+                let seq:Vec<(f32,f32)> = concat1v1(start_xy, stitches1, stitches2[0]);
+
+                //println!("canyon xs = {:?}", seq);
+                assert_monotonous("canyon stitches", seq.iter().map(|xy| xy.0).collect());
+            }
+        } else {
+            panic!("wat")
+        }
+    }
+
+    fn dump_stitches(node : StitchTreeNode)
+        ->Result<(), std::io::Error>
+    {
+
+        let mut es = EmbroideryStitcher::new(vec![
+        ThreadColor::new(1, 0,0,255, "blue")], "/tmp/x.csv")?;
+        es.set_svg("/tmp/x.svg");
+
+        let mut stitches = Vec::new();
+        node.transfer(&mut stitches);
+        for xy in stitches {
+            es.stitch(xy)?;
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn test_canyon_3()
+    {
+        let region1 = FloodStitchRegion::new(&
+            (30..70)
+                .map(|row| {
+                    let dy = 50-row;
+                    let x = ((22*22-dy*dy) as f32).sqrt();
+                    PixelRun {
+                        row,
+                        min_x: x as i32,
+                        max_x: 25,
+                    }
+                }).collect()
+        );
+
+        let stitch_plan = fill_plan_a();
+
+        let flood_plan = FloodStitchPlan::new(region1, true, 4);
+        let start_xy = (15.0, -29.0);
+        let node = flood_plan.stitch_(Some(start_xy), &stitch_plan, false, 1.0, None, &mut SVGCanyonDiagram::new("/tmp/test_canyon_2.txt"));
+
+        if true {
+            dump_stitches(node);
+            return;
+        }
+
+        println!("{:#?}", node);
+
+        if let SubRegion(_, tree) = node {
+            if let ( Canyon(stitches1), Plain(stitches2) ) = (&tree.nodes[0], &tree.nodes[1]) {
+                let seq:Vec<(f32,f32)> = concat1v1(start_xy, stitches1, stitches2[0]);
+
+                //println!("canyon xs = {:?}", seq);
+                assert_monotonous("canyon stitches", seq.iter().map(|xy| xy.0).collect());
+            }
+        } else {
+            panic!("wat")
+        }
+    }
+
+    fn parse_test_image( bacon:&str, color:&(u8,u8,u8))
+        ->RGBImage
+    {
+        let mut rows:Vec<Vec<bool>> = Vec::new();
+        {
+            let mut row = 0;
+            let mut col = 0;
+            let mut curr_row = Vec::new();
+            for ch in bacon.chars() {
+                if ch == '\n' {
+                    rows.push(curr_row);
+                    curr_row = Vec::new();
+                    col = 0;
+                    row += 1;
+                } else {
+                    curr_row.push(ch == '#');
+                    col += 1;
+                }
+            }
+            if curr_row.len()>0 {
+                rows.push(curr_row);
+            }
+        }
+
+        let height = rows.len();
+        let width = rows.iter().map(|row| row.len()).max().expect("why did you have zero rows?");
+
+        let mut rgbs = Vec::new();
+        for row in 0..height {
+            let bit_row = &rows[row];
+            for col in 0..width {
+                let idx = (row *width + col)*3;
+                if col < bit_row.len() && bit_row[col] {
+                    rgbs.push(color.0);
+                    rgbs.push(color.1);
+                    rgbs.push(color.2);
+                    rgbs[idx + 1] = color.1;
+                    rgbs[idx + 2] = color.2;
+                } else {
+                    rgbs.push(0);
+                    rgbs.push(0);
+                    rgbs.push(0);
+                }
+            }
+        }
+
+        RGBImage::new(width as i32, height as i32, rgbs)
+    }
+
+    #[test]
+    fn test_fill_1()
+    {
+        let fill_color = (0,0,255);
+        let img = parse_test_image(include_str!("test_fill_1.txt"), &fill_color);
+
+        let runs = find_horiz_runs(&img, fill_color);
+
+        println!("{:?}", runs);
     }
 }

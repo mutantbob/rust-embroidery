@@ -289,7 +289,7 @@ impl RegionAssembler
         return rval;
     }
 
-    pub fn assemble_regions_(&mut self, scale_info:&Option<ScaleInfo>) -> Vec< FloodStitchRegion >
+    pub fn assemble_regions_(mut self, scale_info:&Option<ScaleInfo>) -> Vec< FloodStitchRegion >
     {
         let idx0 = match self.index_of_first_run() {
             None => return vec![],
@@ -906,38 +906,69 @@ pub fn lerp(x1:f32, t:f32, x2:f32) ->f32
 ///  If a row is broken, then each piece must belong to a different FloodStitchRegion.
 /// `color` designates what color pixel represents stitchable area.
 /// Only the first connected pixel set will be returned.  Other pixel sets will be ignored.
-pub fn regionize(img: &RGBImage, color: (u8, u8, u8)) ->Vec<Vec<FloodStitchRegion>>
+pub fn regionize(img: &RGBImage, color: (u8, u8, u8)) ->Vec<FloodStitchRegion>
 {
-    let mut multi = find_horiz_runs(&img, color);
-    if false {
-        for runs in &multi {
+    let mut runs = find_horiz_runs(&img, color);
+    if true {
+        //for runs in &multi {
             println!("horiz_runs {{");
-            for run in runs {
+            for run in &runs {
                 println!("    {:?}", run);
             }
             println!("}}");
-        }
+        //}
     }
 
-    let mut rval = Vec::new();
     let mut seq=0;
-    while multi.len()>0 {
-        let all_found = multi.remove(0);
 
-        match SVGRegionDebug::dump_strips(&all_found, &format!("/tmp/runs{}.svg", seq)) {
-            Ok(_) => {},
-            Err(e) => println!("disappointment {}", e)
-        }
-
-        let regions = RegionAssembler::assemble_regions(all_found);
-        rval.push(regions);
-        seq += 1;
+    match SVGRegionDebug::dump_strips(&runs, &format!("/tmp/runs{}.svg", seq)) {
+        Ok(_) => {},
+        Err(e) => println!("disappointment {}", e)
     }
 
-    rval
+    let regions = RegionAssembler::assemble_regions(runs);
+
+    regions
 }
 
 pub fn find_horiz_runs(img: &RGBImage, color: (u8, u8, u8))
+    -> Vec<PixelRun>
+{
+    let mut rval = Vec::new();
+    for row in 0..img.height {
+        let mut run_start:Option<i32> = None;
+
+        for col in 0..img.width {
+            if img.match_at(col,row, color) {
+                if let None = run_start {
+                    run_start = Some(col);
+                }
+            } else {
+                if let Some(min_x) = run_start {
+                    rval.push( PixelRun{
+                        row,
+                        min_x: min_x,
+                        max_x: col-1,
+                    });
+                    run_start = None;
+                }
+            }
+        }
+
+        if let Some(min_x) = run_start {
+            rval.push( PixelRun{
+                row,
+                min_x: min_x,
+                max_x: img.width-1,
+            });
+            run_start = None;
+        }
+    }
+
+    return rval;
+}
+
+pub fn find_horiz_runs_old(img: &RGBImage, color: (u8, u8, u8))
     -> Vec<Vec<PixelRun>>
 {
     //println!("regionize");
@@ -1038,7 +1069,7 @@ pub fn search_for_more_runs(prev: &SearchFront, img: &RGBImage, color: (u8,u8,u8
     let mut search_fronts = Vec::new();
 
     if verbose {
-        println!("search_for_more_runs(); prev.direction={:?}", &prev.direction);
+        println!("search_for_more_runs(); prev.direction={:?} ; prev.row={}; Xs= {} .. {}", prev.direction, prev.src.row, prev.min_x, prev.max_x);
     }
     match prev.direction {
         SearchDirection::RowIncreasing => {
@@ -1075,8 +1106,10 @@ pub fn search_for_more_runs(prev: &SearchFront, img: &RGBImage, color: (u8,u8,u8
 
                             let new_run = PixelRun { row: y, min_x: x2, max_x: max_x };
                             runs.push(new_run);
-                            if max_x > prev.max_x {
-                                search_fronts.push(SearchFront::new(SearchDirection::RowDecreasing, new_run, prev.max_x + 1, img.width)); // XXX really?
+                            println!("build new search fronts prev.src.max_x={}; img.width={} ", prev.src.max_x, img.width);
+                            if max_x > prev.src.max_x {
+                                println!("search from y={}, decreasing", new_run.row);
+                                search_fronts.push(SearchFront::new(SearchDirection::RowDecreasing, new_run, prev.src.max_x + 1, img.width)); // XXX really?
                             }
                             search_fronts.push(SearchFront::new(SearchDirection::RowIncreasing, new_run, 0, img.width - 1)); // XXX really?
                             x1 = max_x + 1;
@@ -1088,12 +1121,12 @@ pub fn search_for_more_runs(prev: &SearchFront, img: &RGBImage, color: (u8,u8,u8
         SearchDirection::RowDecreasing => {
             let y = prev.src.row - 1;
             if y >=0 {
-                let mut x1 = prev.src.min_x;
+                let mut x1 = prev.min_x;
                 if verbose {
                     println!("check left side of {},{}", x1, y);
                 }
                 // check the left side
-                if img.match_at(x1, y, color) && !visited.at(prev.src.min_x, y) {
+                if img.match_at(x1, y, color) && !visited.at(x1, y) {
                     let min_x = scan_left(img, x1, y, color, visited);
                     if verbose { println!("scan_left(,{},{},,) = {}", x1, y, min_x); }
                     let max_x = scan_right(img, x1, y, color, visited);
@@ -1235,13 +1268,13 @@ where
     return Some(rval);
 }
 
-pub fn sequence_regions(regions: &Vec<FloodStitchRegion>, scale_info: &Option<ScaleInfo>) -> Option<FloodStitchPlan>
+pub fn sequence_regions(regions: Vec<FloodStitchRegion>, scale_info: &Option<ScaleInfo>) -> Option<(FloodStitchPlan, Vec<FloodStitchRegion>)>
 {
-    let first_idx = find_index_of_least(regions, |a,b| a.min_row.cmp(&b.min_row))?;
+    let first_idx = find_index_of_least(&regions, |a,b| a.min_row.cmp(&b.min_row))?;
 
     let mut handled = vec![false; regions.len()];
 
-    let rval = recurse_region_sequence(regions, &mut handled, first_idx, true);
+    let rval = recurse_region_sequence(&regions, &mut handled, first_idx, true);
 
     let n = handled.iter().filter(|&h| !h).count();
     if n>0 {
@@ -1258,7 +1291,11 @@ pub fn sequence_regions(regions: &Vec<FloodStitchRegion>, scale_info: &Option<Sc
         let _ = svg.dump_flood_plan(&rval, scale_info);
     }
 
-    return Some(rval);
+    let orphans =  regions.into_iter().enumerate()
+        .filter(|(i, _r)| !handled[*i])
+        .map(|(_i,r)| r).collect();
+
+    return Some((rval, orphans));
 }
 
 pub fn region_comparator_startx_rev<'a>(regions: &'a Vec<FloodStitchRegion>, ends_left_to_right:bool) -> Box<dyn Fn(&usize, &usize) -> Ordering + 'a>
