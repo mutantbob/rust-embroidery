@@ -446,8 +446,9 @@ pub fn index_to_crack(stitch_points: &Vec<(f32,f32)>, crack: (f32, CrackDirectio
     return stitch_points.len() as i32-1;
 }
 
-pub fn crack_stitch_points(stitch_points: &Vec<(f32,f32)>, cracks:&Vec<(f32, CrackDirection)>) -> Vec<Vec<(f32,f32)>>
+pub fn crack_stitch_points(stitch_points: &Vec<(f32,f32)>, cracks:&[(f32, CrackDirection)]) -> Vec<Vec<(f32,f32)>>
 {
+    println!("crack_stitch_points([{}], [{}])", stitch_points.len(), cracks.len());
     if true { // make sure that stitch_points and cracks have x coordinates going in the same direction
         audit_directions(stitch_points, cracks)
     }
@@ -478,7 +479,7 @@ pub fn crack_stitch_points(stitch_points: &Vec<(f32,f32)>, cracks:&Vec<(f32, Cra
     return rval;
 }
 
-fn audit_directions(stitch_points: &Vec<(f32, f32)>, cracks: &Vec<(f32, CrackDirection)>) {
+fn audit_directions(stitch_points: &Vec<(f32, f32)>, cracks: &[(f32, CrackDirection)]) {
     println!("stitch/crack direction audit");
     if stitch_points.len() >= 2 {
         let increasing = stitch_points[0].0 < stitch_points[1].0;
@@ -493,7 +494,25 @@ fn audit_directions(stitch_points: &Vec<(f32, f32)>, cracks: &Vec<(f32, CrackDir
 
             if (1..cracks.len())
                 .any(|i| cracks[i - 1].0 > cracks[i].0) {
+                println!("cracks = {:?}", cracks);
+                println!("stitches = {:?}", stitch_points);
                 panic!("cracks are not all increasing");
+            } else {
+                println!("{:?}", cracks);
+            }
+        } else {
+            let x = (1..stitch_points.len())
+                .any(|i| stitch_points[i - 1].0 < stitch_points[i].0);
+
+            if x {
+                panic!("stitch points are not all decreasing");
+            }
+
+            if (1..cracks.len())
+                .any(|i| cracks[i - 1].0 < cracks[i].0) {
+                println!("cracks = {:?}", cracks);
+                println!("stitches = {:?}", stitch_points);
+                panic!("cracks are not all decreasing");
             } else {
                 println!("{:?}", cracks);
             }
@@ -1049,7 +1068,7 @@ mod tests
 {
     use super::*;
     use CrackDirection::*;
-    use flood_fill::{FloodStitchRegion, PixelRun, find_horiz_runs};
+    use flood_fill::{FloodStitchRegion, PixelRun, find_horiz_runs, sequence_regions};
     use flood_fill::StitchTreeNode::*;
     use embroidery_stitcher::ThreadColor;
 
@@ -1163,6 +1182,29 @@ mod tests
         let y = 7.6;
         let stitch_points = vec![(3., y), (2., y), (1., y), (0., y)];
         stitch_points
+    }
+
+    #[test]
+    fn test_crackings_1()
+    {
+        let region0_ = rectangular_pixel_run(10, 20, 0, 10);
+        let region0 = FloodStitchRegion::new(&region0_);
+
+        {
+            let plan: FloodStitchPlan = FloodStitchPlan::new(region0.clone(), true, 0);
+
+            let x = plan.cracks_for_row(0, 0.1, true, &mut Narrator::stdout());
+            assert_eq!(0, x.len());
+        }
+
+        let region1 = rectangular_pixel_run(15, 30, 10, 20);
+
+        {
+            let (plan, orphans) = sequence_regions(vec![region0, FloodStitchRegion::new(&region1)], &None).unwrap();
+
+            let x = plan.cracks_for_row(plan.region.row_count-1, 0.1, true, &mut Narrator::stdout());
+            assert_eq!(1, x.len());
+        }
     }
 
     fn assert_monotonous(prefix:&str, seq:Vec<f32>)
@@ -1363,6 +1405,7 @@ mod tests
         RGBImage::new(width as i32, height as i32, rgbs)
     }
 
+    /// can probably get rid of this since I completely reworked flood fill
     #[test]
     fn test_fill_1()
     {
@@ -1372,5 +1415,101 @@ mod tests
         let runs = find_horiz_runs(&img, fill_color);
 
         println!("{:?}", runs);
+    }
+
+
+    pub fn rectangular_pixel_run(x1:i32, x2:i32, y1:i32, y2:i32)
+        ->Vec<PixelRun>
+    {
+        (y1..y2)
+            .map(|y| PixelRun{
+                row: y,
+                min_x: x1,
+                max_x: x2,
+            })
+            .collect()
+    }
+
+    #[test]
+    pub fn test_single_line_surrounded_cracks()
+    {
+        let y0 = 0;
+        let y1 = 5;
+        let y2 = y1+1;
+        let y3 = 10;
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0,7, y0,y1)),
+            FloodStitchRegion::new(&rectangular_pixel_run(10,17, y0,y1)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0,40, y1,y2)),
+            FloodStitchRegion::new(&rectangular_pixel_run(5,10, y2,y3)),
+        ];
+
+
+        let (region_sequence, orphans) = flood_fill::sequence_regions(regions, &None).unwrap();
+
+        println!("{:#?}", &region_sequence);
+
+        let pitch = 1.;
+
+        let plan = StitchFillPlan::new(0.0, pitch, StitchFillPattern::tatami(4.), 0.);
+
+
+        let tree = region_sequence.stitch_(None, &plan, true, pitch, None, &mut SVGCanyonDiagram::none());
+        println!("{:#?}", tree);
+
+        dump_stitches(tree);
+    }
+
+    #[test]
+    pub fn test_single_line_surrounded_cracks2()
+    {
+        let y0 = 0;
+        let y1 = 5;
+        let y2 = y1+1;
+        let y3 = 10;
+        let regions = vec![
+            // FloodStitchRegion::new(&rectangular_pixel_run(0,7, y0,y1)),
+            FloodStitchRegion::new(&rectangular_pixel_run(10,17, y0,y1)),
+            FloodStitchRegion::new(&rectangular_pixel_run(20,47, y0,y1)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0,40, y1,y2)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0,60, y2,y3)),
+        ];
+
+
+        let (region_sequence, orphans) = flood_fill::sequence_regions(regions, &None).unwrap();
+
+        println!("{:?}", &region_sequence);
+
+        let pitch = 1.;
+
+        let plan = StitchFillPlan::new(0.0, pitch, StitchFillPattern::tatami(4.), 0.);
+
+
+        let tree = region_sequence.stitch_(None, &plan, true, pitch, None, &mut SVGCanyonDiagram::none());
+
+        println!("{:#?}", &tree);
+
+        {
+            let x1 = tree.as_subregion().and_then(|(tag, tree0)| {
+                tree0.nodes[3].as_subregion()
+            });
+            let (tag, subnodes) = x1.unwrap();
+
+            assert_eq!(tag, 2);
+
+            for subnode in &subnodes.nodes {
+                match subnode  {
+                    SubRegion(tag2, _) => {println!("subregion({}, _)", tag2)},
+                    Empty => {}
+                    Plain(stitches) => {println!("plain ({:?})", stitches)}
+                    Canyon(_) => { println!("canyon") }
+                }
+            }
+
+            let region_stitches: Vec<(usize, Option<(f32, f32)>)> = flood_fill::debug_harvest_subregion_first_stitches(subnodes);
+            println!(" first stitches of regions = {:?}", region_stitches);
+        }
+
+        dump_stitches(tree);
     }
 }

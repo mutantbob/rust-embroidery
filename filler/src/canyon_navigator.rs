@@ -171,6 +171,8 @@ impl CanyonParams
         let mut point_list = Vec::new();
         loop {
             narrator.maybe_log(&format!("increasing? {}", meta.row_increasing));
+            // this next bit is backwards, because if the region is stitched row_increasing,
+            // then the canyon run to get there will be row_decreasing?
             let cr:CanyonResult = if meta.row_increasing {
                 self.one_pass_decreasing(start_xy, &meta, narrator, diag)
             } else {
@@ -225,6 +227,7 @@ impl CanyonParams
             if row0 < plan.row_count {
                 for i in (row0)..plan.row_count {
                     let (min, max) = calc_dxdys(x0, y0, &plan, i, self.scale_x, self.scale_y, diag);
+                    narrator.maybe_log(&format!("dx/dy in [{} .. {}]", min, max));
 
                     if max < min_dxdy {
                         let y2 = y_for_subrow(i as i32);
