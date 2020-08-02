@@ -36,7 +36,7 @@ pub fn bean_stitch_point_list(es: &mut EmbroideryStitcher, point_list: &mut Vec<
     let pattern = vec![0,1,0];
     let epilogue = vec![0,-1,-2];
 
-    return stitch_point_list_pattern(es, point_list, &prelude, &pattern, &epilogue);
+    stitch_point_list_pattern(es, point_list, &prelude, &pattern, &epilogue)
 }
 
 pub fn stitch_point_list_pattern(es: &mut EmbroideryStitcher, point_list: &mut Vec<(f32,f32)>,
@@ -108,7 +108,7 @@ pub fn tatami_split_rect(stitch_points:&mut Vec< (f32,f32) >, x1:f32, x2:f32, x3
         gap_fn = Box::new(|y:f32| ->f32 {
             let t = (y - y1) / (y2 - y1);
 
-            return pitch * (t*4.-3.);
+            pitch * (t*4.-3.)
         });
     } else {
         gap_fn = Box::new(|y:f32| ->f32 { pitch * (y - y1) / (y2 - y1)});
@@ -297,7 +297,7 @@ pub fn tatami_jiggy_rect(stitch_points:&mut Vec< (f32,f32) >, x1:f32, x3:f32, y1
 pub fn quantize_up(x: f32, x0: f32, quant:f32, phase:f32, fence:f32) -> f32
 {
     let n = ( (x-x0)/quant - phase-fence).ceil();
-    return (n+phase)*quant + x0;
+    (n+phase)*quant + x0
 }
 
 /**
@@ -306,7 +306,7 @@ pub fn quantize_up(x: f32, x0: f32, quant:f32, phase:f32, fence:f32) -> f32
 pub fn quantize_down(x: f32, x0: f32, quant:f32, phase:f32, fence:f32) -> f32
 {
     let n = ( (x-x0)/quant - phase-fence).floor();
-    return (n+phase)*quant + x0;
+    (n+phase)*quant + x0
 }
 
 pub fn stitch_horiz_run(stitch_points: &mut Vec< (f32,f32)>, start_x:f32, end_x: f32, anchor_x:f32, y:f32, stride:f32, stitch_first: bool, stitch_last: bool)
@@ -443,7 +443,7 @@ pub fn index_to_crack(stitch_points: &Vec<(f32,f32)>, crack: (f32, CrackDirectio
             }
         }
     }
-    return stitch_points.len() as i32-1;
+    stitch_points.len() as i32 - 1
 }
 
 pub fn crack_stitch_points(stitch_points: &Vec<(f32,f32)>, cracks:&[(f32, CrackDirection)]) -> Vec<Vec<(f32,f32)>>
@@ -476,7 +476,7 @@ pub fn crack_stitch_points(stitch_points: &Vec<(f32,f32)>, cracks:&[(f32, CrackD
     let piece:Vec<(f32,f32)> = stitch_points[mark..].to_vec();
     rval.push(piece);
 
-    return rval;
+    rval
 }
 
 fn audit_directions(stitch_points: &Vec<(f32, f32)>, cracks: &[(f32, CrackDirection)]) {
@@ -535,17 +535,17 @@ fn i_div_mod(num: i32, denom:i32) -> (i32, i32)
         whole -=1;
     }
 
-    return (whole, remainder);
+    (whole, remainder)
 }
 
 pub fn rotator(ncols: i32, nrows: i32, x_scale: f32, y_scale: f32, theta_cw: f32) -> impl Fn(&(f32, f32)) -> (f32, f32)
 {
-    return move |xy: &(f32, f32)| rotated(*xy, ncols as f32 * x_scale / 2., -nrows as f32 * y_scale / 2., theta_cw);
+    move |xy: &(f32, f32)| rotated(*xy, ncols as f32 * x_scale / 2., -nrows as f32 * y_scale / 2., theta_cw)
 }
 
 pub fn rotator1(ncols: i32, nrows: i32, theta_cw: f32) -> impl Fn(&(f32, f32)) -> (f32, f32)
 {
-    return move |xy: &(f32, f32)| rotated(*xy, ncols as f32 / 2., -nrows as f32 / 2., theta_cw);
+    move |xy: &(f32, f32)| rotated(*xy, ncols as f32 / 2., -nrows as f32 / 2., theta_cw)
 }
 
 pub fn rotated(xy:(f32,f32), cx:f32, cy:f32, theta_cw:f32) ->(f32,f32)
@@ -558,7 +558,7 @@ pub fn rotated(xy:(f32,f32), cx:f32, cy:f32, theta_cw:f32) ->(f32,f32)
     let x2 = x1*ct - y1*st;
     let y2 = x1*st + y1*ct;
 
-    return (x2+cx, y2+cy);
+    (x2+cx, y2+cy)
 }
 
 //
@@ -574,19 +574,19 @@ impl RGBImage
 {
     pub fn new(w:i32, h:i32, rgbs: Vec<u8> ) ->RGBImage
     {
-        return RGBImage{
+        RGBImage{
             width:w,
             height:h,
-            rgbs:rgbs
-        };
+            rgbs,
+        }
     }
 
     pub fn match_at(&self, x:i32, y:i32, color:(u8,u8,u8)) ->bool
     {
         let rgb = & self[(x,y)];
-        return rgb[0]==color.0
-        && rgb[1] == color.1
-        && rgb[2] == color.2;
+        rgb[0]==color.0
+            && rgb[1] == color.1
+            && rgb[2] == color.2
     }
 }
 
@@ -599,7 +599,8 @@ impl std::ops::Index<(i32,i32)> for RGBImage
         if idx > self.rgbs.len() {
             println!("rgb index out of bounds {} = {}*{}+{}", idx, xy.1, self.width, xy.0);
         }
-        return &self.rgbs[idx..idx+3];
+
+        &self.rgbs[idx..idx+3]
     }
 }
 
@@ -684,7 +685,7 @@ pub fn stitch_fill(es: &mut EmbroideryStitcher, img:RGBImage, color:(u8,u8,u8), 
     image_to_stitches(&mut stitch_points,img, color, plan, x_scale, baste_maze);
     println!("stitch_fill, {} points", stitch_points.len());
 
-    return stitch_point_list(es, &mut stitch_points);
+    stitch_point_list(es, &mut stitch_points)
 }
 
 pub fn index_of_closest_point(points: &Vec<(f32,f32)>, (x0,y0):(f32,f32)) -> Option<usize>
@@ -708,7 +709,7 @@ pub fn index_of_closest_point(points: &Vec<(f32,f32)>, (x0,y0):(f32,f32)) -> Opt
         }
     }
 
-    return Some(rval);
+    Some(rval)
 }
 
 
@@ -718,7 +719,8 @@ pub fn match_adjacent_4(img:&RGBImage, color:(u8,u8,u8), x:i32, y:i32) ->bool
     let r0 = x + 1 < img.width && img.match_at(x + 1, y, color);
     let cu = y > 0 && img.match_at(x, y - 1, color);
     let cd = y + 1 < img.height && img.match_at(x, y + 1, color);
-    return  l0 || r0 || cu || cd;
+
+    l0 || r0 || cu || cd
 }
 
 pub fn match_adjacent_8(img:&RGBImage, color:(u8,u8,u8), x:i32, y:i32) ->bool
@@ -731,10 +733,10 @@ pub fn match_adjacent_8(img:&RGBImage, color:(u8,u8,u8), x:i32, y:i32) ->bool
     let rd = x + 1 < img.width && y+1<img.height && img.match_at(x + 1, y+1, color);
     let cu = y > 0 && img.match_at(x, y - 1, color);
     let cd = y + 1 < img.height && img.match_at(x, y + 1, color);
-    return  l0 || lu || ld
+
+    l0 || lu || ld
         || r0 || ru || rd
         || cu || cd
-    ;
 }
 
 /**
@@ -761,7 +763,7 @@ pub fn dilate_image(img:&RGBImage, fill_color:(u8,u8,u8), mask_color:(u8,u8,u8))
         }
     }
 
-    return RGBImage::new(img.width, img.height, new_rgbs);
+    RGBImage::new(img.width, img.height, new_rgbs)
 }
 
 pub fn better_mod(num:i32, denom:usize) ->usize
@@ -770,7 +772,7 @@ pub fn better_mod(num:i32, denom:usize) ->usize
     while rval<0 {
         rval += denom as i32;
     }
-    return rval as usize;
+    rval as usize
 }
 
 //
@@ -789,17 +791,18 @@ impl StitchFillPattern
         if rows.len()<1 {
             panic!("bad stitch fill pattern, no rows");
         }
-        return StitchFillPattern {
-            rows:rows,
-            length:length,
-        };
+        StitchFillPattern {
+            rows,
+            length,
+        }
     }
 
     pub fn pattern_for_row(&self, row:i32) -> &Vec<f32>
     {
         let n_rows = self.rows.len();
         let r2:usize = better_mod(row, n_rows);
-        return & self.rows[r2];
+
+        & self.rows[r2]
     }
 
     pub fn x_for_pos(&self, row:i32, col:i32) -> f32
@@ -807,7 +810,8 @@ impl StitchFillPattern
         let pattern = self.pattern_for_row(row);
         let p_len:i32 = pattern.len() as i32;
         let (u,j) = i_div_mod(col, p_len);
-        return (u as f32)*self.length + pattern[j as usize];
+
+        (u as f32)*self.length + pattern[j as usize]
     }
 
     pub fn next_col_after_x(&self, row: i32, x:f32) -> i32
@@ -825,7 +829,8 @@ impl StitchFillPattern
             }
         }
         //println!("return (1+{})*{} ", cycles, pattern.len());
-        return ( 1+ cycles as i32) * pattern.len()as i32 ;
+
+        ( 1+ cycles as i32) * pattern.len()as i32
     }
 
     pub fn prev_col_before_x(&self, row:i32, x:f32) -> i32
@@ -842,12 +847,13 @@ impl StitchFillPattern
             }
         }
         //println!("return {}*{} + {} -1", cycles, pattern.len(), pattern.len());
-        return cycles as i32 * pattern.len()as i32 + pattern.len() as i32 -1;
+
+        cycles as i32 * pattern.len()as i32 + pattern.len() as i32 -1
     }
 
     pub fn tatami(length: f32) -> StitchFillPattern
     {
-        return StitchFillPattern::new(vec![ vec![0.], vec![0.5*length]], length);
+        StitchFillPattern::new(vec![ vec![0.], vec![0.5*length]], length)
     }
 }
 
@@ -864,37 +870,37 @@ impl StitchFillPlan
 {
     pub fn new(y0:f32, pitch:f32, pattern: StitchFillPattern, pattern_anchor_x:f32) -> StitchFillPlan
     {
-        return StitchFillPlan {
-            y0:y0,
-            pitch:pitch,
-            pattern:pattern,
-            pattern_anchor_x: pattern_anchor_x,
-        };
+        StitchFillPlan {
+            y0,
+            pitch,
+            pattern,
+            pattern_anchor_x,
+        }
     }
 
     pub fn y_for_row(&self, row: i32) -> f32
     {
-        return self.y0 + row as f32 * self.pitch;
+        self.y0 + row as f32 * self.pitch
     }
 
     pub fn next_col_after_x(&self, row:i32, x:f32) -> i32
     {
-        return self.pattern.next_col_after_x(row, x-self.pattern_anchor_x);
+        self.pattern.next_col_after_x(row, x-self.pattern_anchor_x)
     }
 
     pub fn prev_col_before_x(&self, row:i32, x:f32) -> i32
     {
-        return self.pattern.prev_col_before_x(row, x-self.pattern_anchor_x);
+        self.pattern.prev_col_before_x(row, x-self.pattern_anchor_x)
     }
 
     pub fn x_for_pos(&self, row:i32, col:i32) -> f32
     {
-        return self.pattern.x_for_pos(row, col) + self.pattern_anchor_x;
+        self.pattern.x_for_pos(row, col) + self.pattern_anchor_x
     }
 
     pub fn pattern_cycle_size(&self) ->f32
     {
-        return self.pattern.length;
+        self.pattern.length
     }
 }
 
@@ -921,21 +927,21 @@ impl<'c> Narrator<'c>
 {
     pub fn new(path:&str) ->Narrator<'static>
     {
-        return Narrator {
+        Narrator {
             file_handle: File::create(path).map(|f|->Box<dyn Write> { Box::new(f)}),
         }
     }
 
     pub fn stdout() -> Narrator<'static>
     {
-        return Narrator {
+        Narrator {
             file_handle: Ok( Box::new(std::io::stdout()) ),
         }
     }
 
     pub fn chain<'a:'c, 'b:'c, 'z:'c>(prefix: &'b str, base:&'z mut Narrator<'a>) -> Narrator<'c>
     {
-        return Narrator::<'c> {
+        Narrator::<'c> {
             file_handle: Ok( Box::new(NarratorWithPrefix::wrapper(prefix, base))),
         }
     }
@@ -985,11 +991,11 @@ impl<'a,'b,'z> NarratorWithPrefix<'a,'b,'z>
 {
     fn wrapper(prefix:&'b str, base:&'z mut Narrator<'a>) -> NarratorWithPrefix<'a,'b,'z>
     {
-        return NarratorWithPrefix{
-        prefix: prefix,
-        base:base,
+        NarratorWithPrefix{
+            prefix,
+            base,
             need_prefix: true,
-        };
+        }
     }
 }
 

@@ -23,16 +23,16 @@ impl CanyonGeometry
 {
     pub fn from_root_region(plan: &FloodStitchPlan, row_increasing:bool) -> CanyonGeometry
     {
-        return CanyonGeometry {
+        CanyonGeometry {
             min_row: plan.region.min_row,
             row_count: plan.region.row_count,
             x_spans: plan.region.x_spans.clone(),
-            row_increasing: row_increasing,
+            row_increasing,
             row0_left_to_right: plan.row0_left_to_right,
-        };
-
+        }
     }
 
+    #[allow(clippy::collapsible_if)]
     pub fn concatenated(&self, next: &FloodStitchPlan) ->CanyonGeometry
     {
         if self.row_increasing {
@@ -50,13 +50,14 @@ impl CanyonGeometry
 
         CanyonGeometry {
             min_row: self.min_row,
-            row_count: row_count,
-            x_spans: x_spans,
+            row_count,
+            x_spans,
             row_increasing: self.row_increasing,
             row0_left_to_right: self.row0_left_to_right,
         }
     }
 
+    #[allow(clippy::collapsible_if)]
     pub fn preconcatenated(&self, next: &FloodStitchPlan) ->CanyonGeometry
     {
         if !self.row_increasing {
@@ -74,8 +75,8 @@ impl CanyonGeometry
 
         CanyonGeometry {
             min_row: self.min_row,
-            row_count: row_count,
-            x_spans: x_spans,
+            row_count,
+            x_spans,
             row_increasing: self.row_increasing,
             row0_left_to_right: self.row0_left_to_right,
         }
@@ -83,7 +84,7 @@ impl CanyonGeometry
 
     pub fn row_left_to_right(&self, row:usize) ->bool
     {
-        return self.row0_left_to_right == (row%2==0)
+        self.row0_left_to_right == (row%2==0)
     }
 
     pub fn first_stitch_point<F>(&self, y_mapping:F, x_scale:f32) -> (f32,f32)
@@ -93,7 +94,7 @@ impl CanyonGeometry
             if self.row_increasing {
                 0
             } else {
-                self.row_count-1
+                self.row_count - 1
             };
         let left_to_right = self.row_left_to_right(row) == self.row_increasing;
         let x = if left_to_right {
@@ -101,13 +102,13 @@ impl CanyonGeometry
         } else {
             self.x_spans[row].1
         };
-        let x = x as f32*x_scale;
+        let x = x as f32 * x_scale;
 
         let y = y_mapping(row as i32 + self.min_row);
 
-        println!("first_stitch_point = {},{}; row={}", x,y, row);
+        println!("first_stitch_point = {},{}; row={}", x, y, row);
 
-        return (x, y);
+        (x, y)
     }
 
 }
@@ -151,13 +152,14 @@ impl CanyonParams
                 },
             }
         }
-        return CanyonGeometry {
-            min_row: min_row,
-            row_count: row_count,
-            x_spans: x_spans,
+
+        CanyonGeometry {
+            min_row,
+            row_count,
+            x_spans,
             row_increasing: true,
             row0_left_to_right: row0_l2r,
-        };
+        }
 
     }
 
@@ -210,6 +212,7 @@ impl CanyonParams
         StitchTreeNode::Canyon(point_list)
     }
 
+    #[allow(clippy::needless_return)]
     pub fn one_pass_increasing(&self, start_xy:(f32, f32), plan: &CanyonGeometry,
                                narrator: &mut Narrator, diag:&mut SVGCanyonDiagram) -> CanyonResult
     {
@@ -257,6 +260,7 @@ impl CanyonParams
         }
     }
 
+    #[allow(clippy::needless_return)]
     pub fn one_pass_decreasing(&self, start_xy:(f32, f32), plan: &CanyonGeometry, narrator:&mut Narrator, diag:&mut SVGCanyonDiagram) -> CanyonResult
     {
         let (x0,y0) = start_xy;
@@ -305,6 +309,7 @@ impl CanyonParams
         }
     }
 
+    #[allow(clippy::needless_return)]
     fn handle_tail(&self, start_xy: (f32, f32), plan: &CanyonGeometry, min_dxdy:f32, max_dxdy:f32) -> CanyonResult
     {
         //println!("handle_tail({:?},,{},{}", start_xy, min_dxdy, max_dxdy);
@@ -351,7 +356,7 @@ impl CanyonParams
             }
         }
 
-        return None;
+        None
     }
 
 }
@@ -361,9 +366,9 @@ pub fn calculate_run(start_xy:(f32,f32), scale_x:f32, scale_y:f32, plan: &Canyon
     -> StitchTreeNode
 {
     let params = CanyonParams {
-        scale_x:scale_x,
-        scale_y:scale_y,
-        run_quantum:run_quantum,
+        scale_x,
+        scale_y,
+        run_quantum,
     };
 
     params.calculate_run(start_xy, plan, narrator, diag)
@@ -384,6 +389,7 @@ fn stitch_home_run_2(point_list: &mut Vec<(f32,f32)>, (x0,y0):(f32,f32), (x9,y9)
     }
 }
 
+#[allow(clippy::needless_return)]
 fn calc_dxdys(x0:f32, y0:f32, region:&CanyonGeometry, row:usize, scale_x:f32, scale_y:f32, diag:&mut SVGCanyonDiagram) ->(f32,f32)
 {
     let y1 = -(region.min_row+row as i32) as f32 * scale_y;
@@ -411,6 +417,7 @@ fn calc_dxdys(x0:f32, y0:f32, region:&CanyonGeometry, row:usize, scale_x:f32, sc
     }
 }
 
+#[allow(clippy::needless_return)]
 fn calc_clamped_dx_dy_for_length(length: f32, dxdy: f32, max_dy: f32) -> (f32, f32)
 {
     let (dx, dy) = calc_dx_dy_for_length(length, dxdy);
@@ -476,7 +483,7 @@ impl CanyonPrelude
             tree
         } else { StitchTreeNode::Empty };
 
-        return (None, stitches);
+        (None, stitches)
     }
 }
 

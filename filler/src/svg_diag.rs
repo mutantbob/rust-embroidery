@@ -21,7 +21,7 @@ impl SVGRegionDebug
         f.write_all(embroidery_stitcher::svg_header(400,400).as_bytes())?;
 
         Ok( SVGRegionDebug{
-            f:f,
+            f,
             finished:false,
             fname:String::from(fname),
         } )
@@ -43,7 +43,7 @@ impl SVGRegionDebug
         let d = format!("M {},{} H {}", strip.min_x, strip.row, strip.max_x+1);
         let svg = format!(r#"<path d="{}" style="fill:none; stroke:#000; stroke-width: 0.2px"/>\n"#, d);
 
-        return self.f.write_all(svg.as_bytes());
+        self.f.write_all(svg.as_bytes())
     }
 
     pub fn dump_regions(regions: &Vec<FloodStitchRegion>, fname: &str, scale_info: &Option<ScaleInfo>) ->Result<(), std::io::Error>
@@ -87,7 +87,7 @@ impl SVGRegionDebug
             svg.push_str(&svg2);
         }
 
-        return self.f.write_all(svg.as_bytes());
+        self.f.write_all(svg.as_bytes())
     }
 
     pub fn dump_flood_plan(&mut self, plan: &FloodStitchPlan, scale_info: &Option<ScaleInfo>) ->Result<(), std::io::Error>
@@ -96,7 +96,7 @@ impl SVGRegionDebug
 
         let path = format!(r#"<path style="fill:none; stroke:#00f; stroke-width:2px" d="{}"/>\n"#, d);
 
-        return self.f.write_all(path.as_bytes());
+        self.f.write_all(path.as_bytes())
     }
 
     pub fn flood_plan_recurse(&self, plan: &FloodStitchPlan, scale_info: &Option<ScaleInfo>) -> (String,String)
@@ -118,7 +118,7 @@ impl SVGRegionDebug
             retro = format!("{} {},{}",retro_,x_func(x),y+5.*i as f32);
             d.push_str(&outgoing)
         }
-        return (d,retro);
+        (d,retro)
     }
 
     pub fn finish(&mut self) -> Result<(), std::io::Error>
@@ -167,7 +167,7 @@ impl SVGCanyonDiagram
                 .expect(&format!("failed to write to {}", fname));
         }
         SVGCanyonDiagram {
-            file: file,
+            file,
             fname: String::from(fname),
         }
     }

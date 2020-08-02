@@ -22,11 +22,11 @@ impl SearchFront
 {
     pub fn new(direction:SearchDirection, src:PixelRun, min_x:i32, max_x:i32) -> SearchFront
     {
-        return SearchFront {
-            direction:direction,
-            src:src,
-            min_x:min_x,
-            max_x:max_x,
+        SearchFront {
+            direction,
+            src,
+            min_x,
+            max_x,
         }
     }
 }
@@ -52,10 +52,10 @@ impl VisitedMap
     {
         let count = width*height;
         let visited = vec![false; count as usize];
-        return VisitedMap {
-            width:width,
-            height:height,
-            visited:visited,
+        VisitedMap {
+            width,
+            height,
+            visited,
         }
     }
 
@@ -71,7 +71,7 @@ impl VisitedMap
     pub fn at(&self, x:i32, y:i32) -> bool
     {
         let idx = y * self.width + x;
-        return self.visited[idx as usize];
+        self.visited[idx as usize]
     }
 }
 
@@ -254,18 +254,19 @@ impl FloodStitchRegion
             (row2, row1-row2+1)
         };
 
-        return FloodStitchRegion {
-            min_row:min_row,
+        FloodStitchRegion {
+            min_row,
             row_count:row_count as usize,
-            x_spans:x_spans,
+            x_spans,
         }
     }
 
     pub fn debug_diagram_middle(&self) ->(f32,f32)
     {
         let q =  self.x_spans[self.row_count as usize/2];
-        return ((q.0+ q.1)as f32/2.0,
-                self.min_row as f32 + self.row_count as f32/2.0);
+
+        ((q.0+ q.1)as f32/2.0,
+         self.min_row as f32 + self.row_count as f32/2.0)
     }
 }
 
@@ -293,7 +294,7 @@ impl RegionAssembler
     pub fn new(hr: Vec<PixelRun>) -> RegionAssembler
     {
         //let consumed = vec![false; hr.len()];
-        return RegionAssembler {
+        RegionAssembler {
             horiz_runs: hr,
             //consumed: consumed,
         }
@@ -303,8 +304,8 @@ impl RegionAssembler
     {
         //println!("assemble_regions({:?})", &hr);
         let rval = RegionAssembler::new(hr).assemble_regions_(&None);
-        //println!("assemble_regions() = {:?}", &rval);
-        return rval;
+        if false {println!("assemble_regions() = {:?}", &rval);}
+        rval
     }
 
     pub fn assemble_regions_(mut self, scale_info:&Option<ScaleInfo>) -> Vec< FloodStitchRegion >
@@ -395,7 +396,7 @@ impl RegionAssembler
             let _ = SVGRegionDebug::dump_regions(&rval, "/tmp/regions.svg", scale_info);
         }
 
-        return rval;
+        rval
     }
 
     pub fn index_of_first_run(&self) ->Option<usize>
@@ -411,7 +412,8 @@ impl RegionAssembler
                 rval = i;
             }
         }
-        return Some(rval);
+
+        Some(rval)
     }
 
     pub fn connected_runs(&self, base: &PixelRun, dir: SearchDirection) -> Vec<usize>
@@ -429,7 +431,7 @@ impl RegionAssembler
             }
         }
 
-        return rval;
+        rval
     }
 }
 
@@ -449,24 +451,24 @@ impl FloodStitchPlan
 {
     pub fn new(region:FloodStitchRegion, row0_left_to_right: bool, tag: usize) -> FloodStitchPlan
     {
-        return FloodStitchPlan {
-            region: region,
-            row0_left_to_right: row0_left_to_right,
+        FloodStitchPlan {
+            region,
+            row0_left_to_right,
             successors: Vec::new(),
             predecessors: Vec::new(),
-            tag:tag,
+            tag,
         }
     }
 
     pub fn ends_left_to_right(&self) -> bool
     {
         let nrows = self.region.row_count;
-        return self.row_left_to_right(nrows-1);
+        self.row_left_to_right(nrows-1)
     }
 
     pub fn row_left_to_right(&self, row:usize) ->bool
     {
-        return self.row0_left_to_right == (row%2==0)
+        self.row0_left_to_right == (row%2==0)
     }
 
     pub fn crack_top<F>(&self, x_mapping: F, row_increasing:bool) -> (f32, CrackDirection)
@@ -489,7 +491,7 @@ impl FloodStitchPlan
         //println!(" crack: top row {} goes from {} to {}", row, span.0, span.1);
 
         println!(" crack = {} for plan tag={:?}; row{:?}; l2r={:?}, row_increasing={}", col, self.tag, row, l2r, row_increasing);
-        return (x_mapping(col), dir);
+        (x_mapping(col), dir)
     }
 
     pub fn stitch(&self, point_list: &mut Vec<(f32,f32)>, plan: &super::StitchFillPlan, row_increasing: bool, x_scale:f32,
@@ -508,10 +510,10 @@ impl FloodStitchPlan
         } else {
             self.stitch_forward(prev_stitch_point, plan, x_scale, canyon_pre, diag)
         };
-        let nodes = StitchTreeNode::SubRegion(self.tag, StitchTree {
-            nodes: nodes,
-        });
-        nodes
+
+        StitchTreeNode::SubRegion(self.tag, StitchTree {
+            nodes,
+        })
     }
 
     pub fn first_stitch_point<F>(&self, y_mapping:F, x_scale:f32, row_increasing: bool) -> (f32,f32)
@@ -535,7 +537,7 @@ impl FloodStitchPlan
 
         println!("first_stitch_point = {},{}; row={}", x,y, row);
 
-        return (x, y);
+        (x, y)
     }
 
     pub fn stitch_forward(&self, prev_stitch_point: Option<(f32,f32)>, plan: &super::StitchFillPlan, x_scale:f32,
@@ -603,9 +605,10 @@ impl FloodStitchPlan
         println!("cracked_runs_for_row({},...);  [{}+{}) in region {}", row, self.region.min_row, self.region.row_count as i32, self.tag);
         let cracks = self.cracks_for_row(row, x_scale, row_increasing, narrator);
 
-        return self.cracked_runs_for_row_2(row, x_scale, plan, &cracks, row_increasing);
+        self.cracked_runs_for_row_2(row, x_scale, plan, &cracks, row_increasing)
     }
 
+    #[allow(clippy::collapsible_if)]
     pub fn cracks_for_row(&self, subrow: usize, x_scale: f32, row_increasing: bool, narrator: &mut Narrator) -> Vec<(f32, CrackDirection)> {
         let at_final_row = subrow + 1;
         let at_first_row = subrow == 0;
@@ -632,7 +635,8 @@ impl FloodStitchPlan
                 narrator.maybe_log(&format!("row={}; other_row={}", subrow, other_row));
                 let rval = subplan.crack(|col| col as f32 * x_scale, row_increasing!=subplan_y_greater, other_row);
                 narrator.maybe_log(&format!("crack_top for #{} is {:?}", subplan.tag, rval));
-                return rval;
+
+                rval
             }
             )
             .collect();
@@ -678,7 +682,7 @@ impl FloodStitchPlan
             panic!("wrong cracks ; {} != {}+1", rval.len(), cracks.len())
         }
 
-        return rval;
+        rval
     }
 
     pub fn stitch_backward(&self, prev_stitch_point: Option<(f32, f32)>, plan: &super::StitchFillPlan, x_scale:f32,
@@ -891,7 +895,7 @@ impl FloodStitchPlan
         rval
     }
 
-    fn maybe_fudge_final_crack(&self, row_increasing: bool, x_scale: f32, cracked_runs: &mut Vec<Vec<(f32,f32)>>, narrator: &mut Narrator) -> () {
+    fn maybe_fudge_final_crack(&self, row_increasing: bool, x_scale: f32, cracked_runs: &mut Vec<Vec<(f32,f32)>>, narrator: &mut Narrator) {
         if let Some(omega) = self.successors.last() {
             let lci = cracked_runs.len() - 1;
             if cracked_runs[lci].len() > 1 {
@@ -983,12 +987,12 @@ impl FloodStitchPlan
 #[allow(non_snake_case)]
 pub fn L2(dx: f32, dy:f32) ->f32
 {
-    return (dx*dx+dy*dy).sqrt();
+    (dx*dx+dy*dy).sqrt()
 }
 
 pub fn lerp(x1:f32, t:f32, x2:f32) ->f32
 {
-    return (1.-t)*x1 + t*x2;
+    (1.-t)*x1 + t*x2
 }
 
 //
@@ -1016,11 +1020,10 @@ pub fn regionize(img: &RGBImage, color: (u8, u8, u8)) ->Vec<FloodStitchRegion>
         Err(e) => println!("disappointment {}", e)
     }
 
-    let regions = RegionAssembler::assemble_regions(runs);
-
-    regions
+    RegionAssembler::assemble_regions(runs)
 }
 
+#[allow(clippy::collapsible_if)]
 pub fn find_horiz_runs(img: &RGBImage, color: (u8, u8, u8))
     -> Vec<PixelRun>
 {
@@ -1037,7 +1040,7 @@ pub fn find_horiz_runs(img: &RGBImage, color: (u8, u8, u8))
                 if let Some(min_x) = run_start {
                     rval.push( PixelRun{
                         row,
-                        min_x: min_x,
+                        min_x,
                         max_x: col-1,
                     });
                     run_start = None;
@@ -1048,14 +1051,14 @@ pub fn find_horiz_runs(img: &RGBImage, color: (u8, u8, u8))
         if let Some(min_x) = run_start {
             rval.push( PixelRun{
                 row,
-                min_x: min_x,
+                min_x,
                 max_x: img.width-1,
             });
             run_start = None;
         }
     }
 
-    return rval;
+    rval
 }
 
 pub fn find_horiz_runs_old(img: &RGBImage, color: (u8, u8, u8))
@@ -1138,16 +1141,16 @@ pub fn find_first_run(row: i32, col: i32, img: &RGBImage, color: (u8, u8, u8), v
     let max_x = x - 1;
 
     let found = PixelRun {
-        row: row,
-        max_x: max_x,
-        min_x: min_x
+        row,
+        max_x,
+        min_x,
     };
 
     let searches = vec![
         SearchFront::new(SearchDirection::RowIncreasing, found, 0, w-1),
     ];
 
-    return (found, searches);
+    (found, searches)
 }
 
 pub fn search_for_more_runs(prev: &SearchFront, img: &RGBImage, color: (u8,u8,u8), visited: &mut VisitedMap)
@@ -1175,7 +1178,7 @@ pub fn search_for_more_runs(prev: &SearchFront, img: &RGBImage, color: (u8,u8,u8
                     if verbose { println!("scan_left(,{},{},,) = {}", x1, y, min_x); }
                     let max_x = scan_right(img, x1, y, color, visited);
                     if verbose { println!("scan_right(,{},{},,) = {}", x1, y, max_x); }
-                    let new_run = PixelRun { row: y, min_x: min_x, max_x: max_x };
+                    let new_run = PixelRun { row: y, min_x, max_x };
                     runs.push(new_run);
                     search_fronts.push(SearchFront::new(SearchDirection::RowDecreasing, new_run, 0, x1 - 1));
                     search_fronts.push(SearchFront::new(SearchDirection::RowIncreasing, new_run, 0, img.width - 1)); // XXX really?
@@ -1194,7 +1197,7 @@ pub fn search_for_more_runs(prev: &SearchFront, img: &RGBImage, color: (u8,u8,u8
                             let max_x = scan_right(img, x2, y, color, visited);
                             if verbose { println!("scan_right(,{},{},,) = {}", x2, y, max_x) }
 
-                            let new_run = PixelRun { row: y, min_x: x2, max_x: max_x };
+                            let new_run = PixelRun { row: y, min_x: x2, max_x };
                             runs.push(new_run);
                             println!("build new search fronts prev.src.max_x={}; img.width={} ", prev.src.max_x, img.width);
                             if max_x > prev.src.max_x {
@@ -1220,7 +1223,7 @@ pub fn search_for_more_runs(prev: &SearchFront, img: &RGBImage, color: (u8,u8,u8
                     let min_x = scan_left(img, x1, y, color, visited);
                     if verbose { println!("scan_left(,{},{},,) = {}", x1, y, min_x); }
                     let max_x = scan_right(img, x1, y, color, visited);
-                    let new_run = PixelRun { row: y, min_x: min_x, max_x: max_x };
+                    let new_run = PixelRun { row: y, min_x, max_x };
                     runs.push(new_run);
                     search_fronts.push(SearchFront::new(SearchDirection::RowIncreasing, new_run, 0, x1 - 1));
                     search_fronts.push(SearchFront::new(SearchDirection::RowDecreasing, new_run, 0, img.width - 1)); // XXX really?
@@ -1239,7 +1242,7 @@ pub fn search_for_more_runs(prev: &SearchFront, img: &RGBImage, color: (u8,u8,u8
                             let max_x = scan_right(img, x2, y, color, visited);
                             if verbose { println!("scan_right(,{},{},,) = {}", x2, y, max_x) }
 
-                            let new_run = PixelRun { row: y, min_x: x2, max_x: max_x };
+                            let new_run = PixelRun { row: y, min_x: x2, max_x };
                             runs.push(new_run);
                             if max_x > prev.max_x {
                                 search_fronts.push(SearchFront::new(SearchDirection::RowIncreasing, new_run, prev.max_x + 1, img.width)); // XXX really?
@@ -1253,7 +1256,7 @@ pub fn search_for_more_runs(prev: &SearchFront, img: &RGBImage, color: (u8,u8,u8
         }
     }
 
-    return (runs, search_fronts);
+    (runs, search_fronts)
 }
 
 pub fn scan_left(img: &RGBImage, mut x:i32, row:i32, color: (u8,u8,u8), visited: &mut VisitedMap) -> i32
@@ -1261,7 +1264,7 @@ pub fn scan_left(img: &RGBImage, mut x:i32, row:i32, color: (u8,u8,u8), visited:
     while x>=0 && img.match_at(x, row, color) && ! visited.at(x,row) {
         x -= 1;
     }
-    return x+1;
+    x+1
 }
 
 pub fn scan_right(img: &RGBImage, mut x: i32, row:i32, color: (u8,u8,u8), visited: &mut VisitedMap) -> i32
@@ -1269,9 +1272,10 @@ pub fn scan_right(img: &RGBImage, mut x: i32, row:i32, color: (u8,u8,u8), visite
     while x<img.width && img.match_at(x, row, color) && ! visited.at(x,row) {
         x += 1;
     }
-    return x-1;
+    x-1
 }
 
+#[allow(clippy::needless_return)]
 pub fn skip_gap_left(img: &RGBImage, mut x: i32, row:i32, color: (u8,u8,u8), visited: &mut VisitedMap, min_x:i32) -> Option<i32>
 {
     while x>=0 {
@@ -1293,6 +1297,7 @@ pub fn skip_gap_left(img: &RGBImage, mut x: i32, row:i32, color: (u8,u8,u8), vis
     }
 }
 
+#[allow(clippy::needless_return)]
 pub fn skip_gap_right(img: &RGBImage, mut x: i32, row:i32, color: (u8,u8,u8), visited: &mut VisitedMap, max_x:i32) -> Option<i32>
 {
     while x<img.width {
@@ -1355,7 +1360,7 @@ where
         }
     }
 
-    return Some(rval);
+    Some(rval)
 }
 
 pub fn sequence_regions(regions: Vec<FloodStitchRegion>, scale_info: &Option<ScaleInfo>) -> Option<(FloodStitchPlan, Vec<FloodStitchRegion>)>
@@ -1385,7 +1390,7 @@ pub fn sequence_regions(regions: Vec<FloodStitchRegion>, scale_info: &Option<Sca
         .filter(|(i, _r)| !handled[*i])
         .map(|(_i,r)| r).collect();
 
-    return Some((rval, orphans));
+    Some((rval, orphans))
 }
 
 pub fn region_comparator_startx_rev<'a>(regions: &'a Vec<FloodStitchRegion>, ends_left_to_right:bool) -> Box<dyn Fn(&usize, &usize) -> Ordering + 'a>
@@ -1394,13 +1399,13 @@ pub fn region_comparator_startx_rev<'a>(regions: &'a Vec<FloodStitchRegion>, end
         Box::new(move |a:&usize,b:&usize| {
             let ax = regions[*a].x_spans[0].0;
             let bx = regions[*b].x_spans[0].0;
-            return ax.cmp(&bx)
+            ax.cmp(&bx)
         })
     } else {
         Box::new(move |a:&usize,b:&usize| {
             let ax = regions[*a].x_spans[0].0;
             let bx = regions[*b].x_spans[0].0;
-            return bx.cmp(&ax)
+            bx.cmp(&ax)
         })
     }
 }
@@ -1513,7 +1518,7 @@ pub fn recurse_region_sequence(regions: &Vec<FloodStitchRegion>, handled:&mut Ve
         }
     }
 
-    return rval;
+    rval
 }
 
 fn touching(before: &FloodStitchRegion, after: &FloodStitchRegion) -> bool
@@ -1521,7 +1526,7 @@ fn touching(before: &FloodStitchRegion, after: &FloodStitchRegion) -> bool
     let first_after = after.x_spans[0];
     let last_before = before.x_spans[before.x_spans.len() - 1];
 
-    return max(first_after.0, last_before.0) < min(first_after.1, last_before.1);
+    max(first_after.0, last_before.0) < min(first_after.1, last_before.1)
 }
 
 //
@@ -1547,10 +1552,10 @@ mod baste_maze {
     impl Cell {
         pub fn new(_x0:usize, _y0:usize) ->Cell
         {
-            return Cell {
+            Cell {
                 //x0:x0, y0:y0,
                 north:false, south:false, east:false, west:false,
-            };
+            }
         }
 
         pub fn register_neighbor(&mut self, du:i32, dv:i32)
@@ -1594,13 +1599,13 @@ mod baste_maze {
             for _i in 0..ncols*nrows {
                 map.push(None);
             }
-            return MazeFiller {
-                ncols:ncols,
-                nrows:nrows,
-                x_res:x_res,
-                y_res:y_res,
+            MazeFiller {
+                ncols,
+                nrows,
+                x_res,
+                y_res,
                 scouted:vec![false; ncols*nrows],
-                map: map,
+                map,
                 perimeter: Vec::new(),
             }
         }
@@ -1657,17 +1662,17 @@ mod baste_maze {
                 }
             } );
 
-            return rval;
+            rval
         }
 
         pub fn map_at(&self, u:usize, v:usize) -> &Option<Cell>
         {
-            return &self.map[u+v*self.ncols];
+            &self.map[u+v*self.ncols]
         }
 
         pub fn map_at_mut(&mut self, u:usize, v:usize) -> &mut Option<Cell>
         {
-            return &mut self.map[u+v*self.ncols];
+            &mut self.map[u+v*self.ncols]
         }
 
         pub fn stitch_from(&self, point_list:&mut Vec<(f32,f32)>, u:usize, v:usize, phase: usize)
@@ -1725,7 +1730,8 @@ mod baste_maze {
                 }
             }
         }
-        return true;
+
+        true
     }
 
     pub fn find_first_solid_cell(img: &RGBImage, color: (u8, u8, u8), x_res:usize, y_res:usize) -> Option<(usize,usize)>
@@ -1742,7 +1748,8 @@ mod baste_maze {
             }
             y+= y_res;
         }
-        return None;
+
+        None
     }
 
     pub fn baste_maze(img: &RGBImage, color: (u8, u8, u8), x_res:usize, y_res:usize) -> Vec<(f32, f32)>
@@ -1793,7 +1800,7 @@ mod baste_maze {
             maze.stitch_from(&mut point_list, start.0, start.1, 0);
         }
 
-        return point_list;
+        point_list
     }
 }
 //
@@ -2053,11 +2060,11 @@ mod test
     fn rect(min_row:i32, row_count:usize, min_x:i32, max_x:i32) -> FloodStitchRegion
     {
         let x_spans = (0..row_count).map(|_row| (min_x, max_x)).collect();
-        return FloodStitchRegion {
-            min_row:min_row,
-            row_count:row_count,
-            x_spans:x_spans,
-        };
+        FloodStitchRegion {
+            min_row,
+            row_count,
+            x_spans,
+        }
     }
 
     #[test]
