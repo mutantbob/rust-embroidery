@@ -43,8 +43,8 @@ pub fn bean_stitch_point_list(es: &mut EmbroideryStitcher, point_list: &mut Vec<
     stitch_point_list_pattern(es, point_list, &prelude, &pattern, &epilogue)
 }
 
-pub fn stitch_point_list_pattern(es: &mut EmbroideryStitcher, point_list: &mut Vec<(f32,f32)>,
-                                 prelude: &Vec<usize>, pattern: &Vec<usize>, epilogue: &Vec<i32>) ->Result<(), std::io::Error>
+pub fn stitch_point_list_pattern(es: &mut EmbroideryStitcher, point_list: &mut [(f32,f32)],
+                                 prelude: &[usize], pattern: &[usize], epilogue: &[i32]) ->Result<(), std::io::Error>
 {
     use std::cmp::max;
 
@@ -107,16 +107,17 @@ pub fn tatami_split_rect(stitch_points:&mut Vec< (f32,f32) >, x1:f32, x2:f32, x3
     if !square_sides {
         x2b -= 0.5*run;
     }
-    let gap_fn :Box<dyn Fn(f32)->f32>;
-    if square_sides {
-        gap_fn = Box::new(|y:f32| ->f32 {
+
+    let gap_fn :Box<dyn Fn(f32)->f32> = if square_sides {
+        Box::new(|y:f32| ->f32 {
             let t = (y - y1) / (y2 - y1);
 
             pitch * (t*4.-3.)
-        });
+        })
     } else {
-        gap_fn = Box::new(|y:f32| ->f32 { pitch * (y - y1) / (y2 - y1)});
-    }
+        Box::new(|y:f32| ->f32 { pitch * (y - y1) / (y2 - y1)})
+    };
+
     while y>y1 {
         let gap = gap_fn(y);
         stitch_horiz_run(stitch_points, x3, x2a- fudge + gap, x1+0.5*run+gap, y, -run, true, square_sides);
@@ -225,12 +226,11 @@ pub fn tatami_jiggy_rect(stitch_points:&mut Vec< (f32,f32) >, x1:f32, x3:f32, y1
     while y< y2 {
         let mut x = x1;
 
-        let x2;
-        if jiggy(row) {
-            x2 = x2a;
+        let x2= if jiggy(row) {
+            x2a
         } else {
-            x2 = x2b;
-        }
+            x2b
+        };
 
         while x < x2 {
             stitch_points.push( (x,y) );
@@ -263,12 +263,11 @@ pub fn tatami_jiggy_rect(stitch_points:&mut Vec< (f32,f32) >, x1:f32, x3:f32, y1
 
     // going up
     while row >=0 {
-        let x2;
-        if jiggy(row) {
-            x2 = x2a;
+        let x2= if jiggy(row) {
+            x2a
         } else {
-            x2 = x2b;
-        }
+            x2b
+        };
 
         let mut x = x3;
         while x > x2-0.01 {
@@ -480,7 +479,7 @@ impl RGBImage
 impl std::ops::Index<(i32,i32)> for RGBImage
 {
     type Output = [u8];
-    fn index<'a>(&'a self, xy:(i32,i32)) -> &'a [u8]
+    fn index(&self, xy:(i32,i32)) -> &[u8]
     {
         let idx = ((xy.1*self.width + xy.0)*3) as usize;
         if idx > self.rgbs.len() {
@@ -518,7 +517,7 @@ pub fn image_to_stitches(stitch_points: &mut Vec<(f32,f32)>, img:RGBImage, color
 
             region_sequence.stitch(stitch_points, plan, true, x_scale, None, &mut SVGCanyonDiagram::none());
 
-            if orphans.len()>0 {
+            if !orphans.is_empty() {
                 regions = orphans;
             } else {
                 break
@@ -530,7 +529,7 @@ pub fn image_to_stitches(stitch_points: &mut Vec<(f32,f32)>, img:RGBImage, color
 }
 
 // add the tack stitch cycle to stitch_points, ending at the tack point closest to flood_stitch_start
-pub fn bridge_from_baste_maze_to_flood_start(plan: &StitchFillPlan, x_scale: f32, tack: &Vec<(f32, f32)>, region_sequence: &FloodStitchPlan, flood_stitch_start:(f32, f32))
+pub fn bridge_from_baste_maze_to_flood_start(plan: &StitchFillPlan, x_scale: f32, tack: &[(f32, f32)], region_sequence: &FloodStitchPlan, flood_stitch_start:(f32, f32))
     -> StitchTreeNode
 {
     if let Some(idx0) = index_of_closest_point(&tack, flood_stitch_start) {
@@ -575,9 +574,9 @@ pub fn stitch_fill(es: &mut EmbroideryStitcher, img:RGBImage, color:(u8,u8,u8), 
     stitch_point_list(es, &mut stitch_points)
 }
 
-pub fn index_of_closest_point(points: &Vec<(f32,f32)>, (x0,y0):(f32,f32)) -> Option<usize>
+pub fn index_of_closest_point(points: &[(f32,f32)], (x0,y0):(f32,f32)) -> Option<usize>
 {
-    if points.len()<1 {
+    if points.is_empty() {
         return None;
     }
 
@@ -587,8 +586,7 @@ pub fn index_of_closest_point(points: &Vec<(f32,f32)>, (x0,y0):(f32,f32)) -> Opt
         L2(x1-x0, y1-y0)
     } ;
 
-    for i in 1..points.len() {
-        let (x1,y1) = points[i];
+    for (i, (x1,y1)) in points.iter().enumerate() {
         let dist = L2(x1 - x0, y1 - y0);
         if dist < best_dist {
             rval =i;
@@ -675,7 +673,7 @@ impl StitchFillPattern
 {
     pub fn new(rows: Vec<Vec<f32>>, length:f32) ->StitchFillPattern
     {
-        if rows.len()<1 {
+        if rows.is_empty() {
             panic!("bad stitch fill pattern, no rows");
         }
         StitchFillPattern {
@@ -792,7 +790,7 @@ impl StitchFillPlan
 }
 
 #[allow(non_snake_case)]
-pub fn save_as_PPM(width: i32, height: i32, rgbs3: & Vec<u8>, file_name: &str)-> Result<(),std::io::Error>
+pub fn save_as_PPM(width: i32, height: i32, rgbs3: &[u8], file_name: &str)-> Result<(),std::io::Error>
 {
     use std::path::Path;
     let mut f = File::create(Path::new(file_name))?;

@@ -166,14 +166,13 @@ fn assert_monotonous(prefix:&str, seq:Vec<f32>)
 #[test]
 fn test_canyon_1()
 {
-    let region4 = FloodStitchRegion::new( &
-        (20..25)
-            .map(|row| PixelRun{
-                row,
-                min_x: 20,
-                max_x: 25
-            }).collect()
-    );
+    let pixel_runs:Vec<PixelRun> = (20..25)
+        .map(|row| PixelRun {
+            row,
+            min_x: 20,
+            max_x: 25
+        }).collect();
+    let region4 = FloodStitchRegion::new( &pixel_runs);
     let stitch_plan = fill_plan_a();
     let flood_plan = FloodStitchPlan::new(region4, true, 4);
     let start_xy = (22.0, -19.0);
@@ -206,14 +205,13 @@ fn concat1v1(first: (f32, f32), middle: &Vec<(f32, f32)>, last: (f32, f32)) -> V
 #[test]
 fn test_canyon_2()
 {
-    let region4 = FloodStitchRegion::new( &
-        (20..25)
-            .map(|row| PixelRun{
-                row,
-                min_x: 20,
-                max_x: 25
-            }).collect()
-    );
+    let pixel_runs:Vec<PixelRun> = (20..25)
+        .map(|row| PixelRun {
+            row,
+            min_x: 20,
+            max_x: 25
+        }).collect();
+    let region4 = FloodStitchRegion::new( &pixel_runs);
     let stitch_plan = fill_plan_a();
     let flood_plan = FloodStitchPlan::new(region4, true, 4);
     let start_xy = (22.0, -25.0);
@@ -252,18 +250,17 @@ fn dump_stitches(node : StitchTreeNode)
 #[test]
 fn test_canyon_3()
 {
-    let region1 = FloodStitchRegion::new(&
-        (30..70)
-            .map(|row| {
-                let dy = 50-row;
-                let x = ((22*22-dy*dy) as f32).sqrt();
-                PixelRun {
-                    row,
-                    min_x: x as i32,
-                    max_x: 25,
-                }
-            }).collect()
-    );
+    let pixel_runs:Vec<PixelRun> = (30..70)
+        .map(|row| {
+            let dy = 50 - row;
+            let x = ((22 * 22 - dy * dy) as f32).sqrt();
+            PixelRun {
+                row,
+                min_x: x as i32,
+                max_x: 25,
+            }
+        }).collect();
+    let region1 = FloodStitchRegion::new(&pixel_runs);
 
     let stitch_plan = fill_plan_a();
 

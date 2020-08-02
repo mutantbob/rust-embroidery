@@ -52,7 +52,7 @@ impl StitchTreeNode
     pub fn last_point(&self)
         ->Option<(f32,f32)>
     {
-        self.ref_last_point().map(|&xy| xy)
+        self.ref_last_point().copied()
     }
 
     pub fn transfer(self, dst: &mut Vec<(f32,f32)> )
@@ -167,7 +167,7 @@ impl<'a> Iterator for StitchTreeNodeIter<'a>
 
 //
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct StitchTree
 {
     pub nodes: Vec<StitchTreeNode>,
@@ -175,14 +175,6 @@ pub struct StitchTree
 
 impl StitchTree
 {
-    pub fn new()
-        ->StitchTree
-    {
-        StitchTree {
-            nodes: Vec::new(),
-        }
-    }
-
     pub fn push(&mut self, elt: StitchTreeNode)
     {
         self.nodes.push(elt);
@@ -199,14 +191,14 @@ impl StitchTree
         None
     }
 
-    pub fn last_from2(nodes: &Vec<StitchTreeNode>)
+    pub fn last_from2(nodes: &[StitchTreeNode])
         ->Option<(f32,f32)>
          // where
      // I:IntoIterator<Item=StitchTreeFlavor>,
      // <I as std::iter::IntoIterator>::IntoIter: std::iter::DoubleEndedIterator
 
     {
-        let iter = nodes.into_iter();
+        let iter = nodes.iter();
         for node in iter.rev() {
             if let Some(p) = node.last_point() {
                 return Some(p)
@@ -294,7 +286,7 @@ impl FloodStitchPlan
                   canyon_pre: Option<((f32,f32),CanyonGeometry)>,
                   diag:&mut SVGCanyonDiagram)
     {
-        let tree = self.stitch_(point_list.last().map(|&xy|xy), plan, row_increasing, x_scale, canyon_pre, diag);
+        let tree = self.stitch_(point_list.last().copied(), plan, row_increasing, x_scale, canyon_pre, diag);
         tree.transfer(point_list);
     }
 
@@ -445,8 +437,9 @@ impl FloodStitchPlan
         }
 
         println!("row_increasing={}; cracks={:?}", row_increasing, &cracks);
-        audit_directions(&cracks.iter()
-                             .map(|(x, _cd)| (*x,0.0)).collect(), &cracks);
+        let fake_points:Vec<(f32,f32)> = cracks.iter()
+            .map(|(x, _cd)| (*x, 0.0 as f32)).collect();
+        audit_directions(&fake_points, &cracks);
 
         cracks
     }
@@ -648,7 +641,7 @@ impl FloodStitchPlan
 
         let mut rval = Vec::new();
 
-        narrator.maybe_log(&format!("stitch_cracked_and_predecessors(... )", ));
+        narrator.maybe_log("stitch_cracked_and_predecessors(... )");
         narrator.maybe_log( &format!("predecessors.len()={}; cracked_runs.len()={}", predecessors.len(), cracked_runs.len()));
         for si in 0..predecessors.len() {
             let partial = cracked_runs.remove(0);
@@ -771,9 +764,7 @@ impl FloodStitchPlan
         let mut x2 = (xspan.1 + 1) as f32 * x_scale;
         let left_to_right = self.row_left_to_right(i) == row_increasing;
         if !left_to_right {
-            let tmp = x1;
-            x1 = x2;
-            x2 = tmp;
+            std::mem::swap(&mut x1, &mut x2);
         }
         let row = i as i32 + self.region.min_row;
         stitch_horiz_run2(&mut point_list, x1, x2, -row, plan, true, true);
@@ -782,11 +773,11 @@ impl FloodStitchPlan
 
 //
 
-pub fn find_index_of_least<T,F>(list: &Vec<T>, cmp: F ) ->Option<usize>
+pub fn find_index_of_least<T,F>(list: &[T], cmp: F ) ->Option<usize>
 where
     F: Fn(&T,&T)->Ordering,
 {
-    if list.len()<1 {
+    if list.is_empty() {
         return None;
     }
     let mut rval = 0;
@@ -808,7 +799,7 @@ fn touching(before: &FloodStitchRegion, after: &FloodStitchRegion) -> bool
     max(first_after.0, last_before.0) < min(first_after.1, last_before.1)
 }
 
-pub fn region_comparator_startx_rev<'a>(regions: &'a Vec<FloodStitchRegion>, ends_left_to_right:bool) -> Box<dyn Fn(&usize, &usize) -> Ordering + 'a>
+pub fn region_comparator_startx_rev<'a>(regions: &'a [FloodStitchRegion], ends_left_to_right:bool) -> Box<dyn Fn(&usize, &usize) -> Ordering + 'a>
 {
     if !ends_left_to_right {
         Box::new(move |a:&usize,b:&usize| {
@@ -825,7 +816,7 @@ pub fn region_comparator_startx_rev<'a>(regions: &'a Vec<FloodStitchRegion>, end
     }
 }
 
-pub fn recurse_region_sequence(regions: &Vec<FloodStitchRegion>, handled:&mut Vec<bool>, target_idx: usize, row0_left_to_right:bool)
+pub fn recurse_region_sequence(regions: &[FloodStitchRegion], handled:&mut Vec<bool>, target_idx: usize, row0_left_to_right:bool)
     ->FloodStitchPlan
 {
     let curr = & regions[target_idx];
@@ -843,7 +834,7 @@ pub fn recurse_region_sequence(regions: &Vec<FloodStitchRegion>, handled:&mut Ve
 
         println!("recurse_region_sequence( #{} )", target_idx);
         rval = FloodStitchPlan::new(curr.clone(), row0_left_to_right, target_idx );
-        if successor_indices.len()>0 {
+        if !successor_indices.is_empty() {
 
             let ends_left_to_right = rval.ends_left_to_right();
             println!("  successor planning for #{} [{}]; ends_left_to_right={}", target_idx, successor_indices.len(), ends_left_to_right);
@@ -858,7 +849,7 @@ pub fn recurse_region_sequence(regions: &Vec<FloodStitchRegion>, handled:&mut Ve
 
             let mut successors :Vec<FloodStitchPlan> = Vec::new();
             successors.push(recurse_region_sequence(regions, handled, successor_indices.remove(0), !ends_left_to_right));
-            while successor_indices.len() > 0 {
+            while !successor_indices.is_empty() {
                 let child_idx = successor_indices.remove(0);
                 if !handled[child_idx] {
                     successors.push(recurse_region_sequence(regions, handled, child_idx, !ends_left_to_right));
@@ -880,7 +871,7 @@ pub fn recurse_region_sequence(regions: &Vec<FloodStitchRegion>, handled:&mut Ve
             })
             .collect();
 
-        if 0 < predecessor_indices.len() {
+        if !predecessor_indices.is_empty() {
             let starts_left_to_right = rval.row0_left_to_right;
             println!("  predecessor planning for #{} [{}]; starts_left_to_right={}", target_idx, predecessor_indices.len(), starts_left_to_right);
 
@@ -895,7 +886,7 @@ pub fn recurse_region_sequence(regions: &Vec<FloodStitchRegion>, handled:&mut Ve
             }
 
             let mut predecessors: Vec<FloodStitchPlan> = Vec::new();
-            while predecessor_indices.len()>0 {
+            while !predecessor_indices.is_empty() {
                 let child_idx = predecessor_indices.remove(0);
                 if !handled[child_idx] {
                     predecessors.push(recurse_region_sequence(regions, handled, child_idx, !starts_left_to_right));
@@ -951,9 +942,9 @@ pub fn sequence_regions(regions: Vec<FloodStitchRegion>, scale_info: &Option<Sca
     }
 
     if let Ok(mut svg) = SVGRegionDebug::new("/tmp/sequence.svg") {
-        for i in 0..regions.len() {
-            let _ = svg.dump_region(&regions[i], Some(&format!("{}",i)),
-            scale_info);
+        for (i,region) in regions.iter().enumerate() {
+            let _ = svg.dump_region(region, Some(&format!("{}",i)),
+                                    scale_info);
         }
 
         let _ = svg.dump_flood_plan(&rval, scale_info);
@@ -968,7 +959,7 @@ pub fn sequence_regions(regions: Vec<FloodStitchRegion>, scale_info: &Option<Sca
 
 //
 
-fn audit_directions(stitch_points: &Vec<(f32, f32)>, cracks: &[(f32, CrackDirection)]) {
+fn audit_directions(stitch_points: &[(f32, f32)], cracks: &[(f32, CrackDirection)]) {
     println!("stitch/crack direction audit");
     if stitch_points.len() >= 2 {
         let increasing = stitch_points[0].0 < stitch_points[1].0;
@@ -1016,12 +1007,11 @@ pub enum CrackDirection
     OrGreater
 }
 
-pub fn index_to_crack(stitch_points: &Vec<(f32,f32)>, crack: (f32, CrackDirection) ) -> i32
+pub fn index_to_crack(stitch_points: &[(f32,f32)], crack: (f32, CrackDirection) ) -> i32
 {
     let increasing_x = stitch_points[0].0 < stitch_points[1].0;
     if increasing_x {
-        for i in 0..stitch_points.len() {
-            let x = stitch_points[i].0;
+        for (i, &(x,_y)) in stitch_points.iter().enumerate() {
             match crack.1 {
                 CrackDirection::OrGreater => {
                     if crack.0 <=x { return i as i32; }
@@ -1035,8 +1025,7 @@ pub fn index_to_crack(stitch_points: &Vec<(f32,f32)>, crack: (f32, CrackDirectio
         }
     } else {
         // ex: 100, 90 , 80, 65
-        for i in 0..stitch_points.len() {
-            let x = stitch_points[i].0;
+        for (i, &(x,_y)) in stitch_points.iter().enumerate() {
             //println!("checking {} to {} at {}",crack.0, x, i);
             match crack.1 {
                 CrackDirection::OrGreater => {
@@ -1052,7 +1041,7 @@ pub fn index_to_crack(stitch_points: &Vec<(f32,f32)>, crack: (f32, CrackDirectio
     stitch_points.len() as i32 - 1
 }
 
-pub fn crack_stitch_points(stitch_points: &Vec<(f32,f32)>, cracks:&[(f32, CrackDirection)]) -> Vec<Vec<(f32,f32)>>
+pub fn crack_stitch_points(stitch_points: &[(f32,f32)], cracks:&[(f32, CrackDirection)]) -> Vec<Vec<(f32,f32)>>
 {
     println!("crack_stitch_points([{}], [{}])", stitch_points.len(), cracks.len());
     if true { // make sure that stitch_points and cracks have x coordinates going in the same direction

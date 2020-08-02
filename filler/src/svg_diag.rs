@@ -29,7 +29,7 @@ impl SVGRegionDebug
         } )
     }
 
-    pub fn dump_strips(strips: &Vec<PixelRun>, fname:&str) ->Result<(), std::io::Error>
+    pub fn dump_strips(strips: &[PixelRun], fname:&str) ->Result<(), std::io::Error>
     {
         let mut svg = SVGRegionDebug::new(fname)?;
 
@@ -48,12 +48,11 @@ impl SVGRegionDebug
         self.f.write_all(svg.as_bytes())
     }
 
-    pub fn dump_regions(regions: &Vec<FloodStitchRegion>, fname: &str, scale_info: &Option<ScaleInfo>) ->Result<(), std::io::Error>
+    pub fn dump_regions(regions: &[FloodStitchRegion], fname: &str, scale_info: &Option<ScaleInfo>) ->Result<(), std::io::Error>
     {
         let mut svg = SVGRegionDebug::new(fname)?;
 
-        for i in 0..regions.len() {
-            let region = &regions[i];
+        for (i, region) in regions.iter().enumerate() {
             svg.dump_region(region, Some(&format!("{}", i)), scale_info)?;
         }
 
@@ -126,7 +125,7 @@ impl SVGRegionDebug
     pub fn finish(&mut self) -> Result<(), std::io::Error>
     {
         //self.f.write(b"<rect x=\"0\" y=\"0\" width=\"100\" height=\"100\"/>\n")?;
-        self.f.write(b"</svg>\n")?;
+        self.f.write_all(b"</svg>\n")?;
         self.finished = true;
 
         println!("wrote {}", self.fname);
@@ -166,7 +165,7 @@ impl SVGCanyonDiagram
         let mut file = File::create(fname).ok();
         if let Some(fh) = file.as_mut() {
             fh.write_all(embroidery_stitcher::svg_header(1000,1000).as_bytes())
-                .expect(&format!("failed to write to {}", fname));
+                .unwrap_or_else(|_|panic!("failed to write to {}", fname));
         }
         SVGCanyonDiagram {
             file,
@@ -179,7 +178,7 @@ impl SVGCanyonDiagram
     {
         if let Some(fh) = self.file.as_mut() {
             SVGCanyonDiagram::draw_canyon_(fh, geom, xy, map)
-                .expect(&format!("failed to write to {}", self.fname));
+                .unwrap_or_else(|_|panic!("failed to write to {}", self.fname));
         }
     }
 
@@ -241,7 +240,7 @@ impl SVGCanyonDiagram
     pub fn another_circle_raw(&mut self, xy:(f32,f32), stroke_color:&str)
     {
         if let Some(fh) = self.file.as_mut() {
-            SVGCanyonDiagram:: another_circle_raw_(fh, xy, stroke_color).expect(&format!("failed to write to {}", self.fname));
+            SVGCanyonDiagram:: another_circle_raw_(fh, xy, stroke_color).unwrap_or_else(|_|panic!("failed to write to {}", self.fname));
         }
     }
 

@@ -83,7 +83,7 @@ pub fn find_horiz_runs(img: &RGBImage, color: (u8, u8, u8))
 
         for col in 0..img.width {
             if img.match_at(col,row, color) {
-                if let None = run_start {
+                if run_start.is_none() {
                     run_start = Some(col);
                 }
             } else {
@@ -139,7 +139,7 @@ fn find_contiguous_horiz_runs(img: &&RGBImage, color: &(u8, u8, u8), mut visited
     visited.mark_visited(&found);
     let mut all_found = Vec::new();
     all_found.push(found);
-    while searches.len() > 0 {
+    while !searches.is_empty() {
         let next = searches.pop().unwrap();
         let (found, mut more) = search_for_more_runs(&next, &img, *color, &mut visited);
         for run in found.iter() {

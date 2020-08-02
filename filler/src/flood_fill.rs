@@ -4,7 +4,6 @@ use svg_diag::{SVGRegionDebug};
 use std::fmt::{Formatter, Debug};
 use pixel_run::{PixelRun, SearchDirection, find_horiz_runs};
 pub use flood_stitch_plan::sequence_regions;
-use flood_stitch_plan::{StitchTreeNode, StitchTree};
 
 //
 
@@ -20,7 +19,7 @@ impl FloodStitchRegion
 {
     /// the row coordinates in the runs argument are assumed to be monotonically increasing by 1.
     /// To provide otherwise is garbage.
-    pub fn new(runs: &Vec<PixelRun>) -> FloodStitchRegion
+    pub fn new(runs: &[PixelRun]) -> FloodStitchRegion
     {
         let row1 = runs[0].row;
         let row2 = runs[runs.len()-1].row;
@@ -95,15 +94,16 @@ impl RegionAssembler
         };
 
         let mut curr = self.horiz_runs.remove(idx0);
+        println!("first run : {:?}", curr);
 
         let mut accum = Vec::new();
         let mut rval = Vec::new();
 
-        while self.horiz_runs.len()>0 {
+        while !self.horiz_runs.is_empty() {
             let connected_above: Vec<usize> = self.connected_runs(&curr, SearchDirection::RowDecreasing);
             let connected: Vec<usize> = self.connected_runs(&curr, SearchDirection::RowIncreasing);
-            if connected_above.len()==0 {
-                if connected.len()==0 {
+            if connected_above.is_empty() {
+                if connected.is_empty() {
                     // end of a run.  add curr and start over
                     accum.push(curr);
                     rval.push(accum);
@@ -134,7 +134,7 @@ impl RegionAssembler
                 accum = Vec::new();
                 // let's check what will happen below
 
-                if connected.len() ==0 {
+                if connected.is_empty() {
                     accum.push(curr);
                     // nothing below.  This run is alone and we should push it onto rval and start over
                     rval.push(accum);
@@ -163,11 +163,11 @@ impl RegionAssembler
         }
 
         accum.push(curr);
-        if accum.len()>0 {
+        if !accum.is_empty() {
             rval.push(accum);
         }
 
-        let rval = rval.iter()
+        let rval:Vec<FloodStitchRegion> = rval.iter()
             .map(|r| FloodStitchRegion::new(r))
             .collect();
 
@@ -180,7 +180,7 @@ impl RegionAssembler
 
     pub fn index_of_first_run(&self) ->Option<usize>
     {
-        if self.horiz_runs.len()<1 {
+        if self.horiz_runs.is_empty() {
             return None;
         }
 
@@ -250,7 +250,7 @@ pub fn regionize(img: &RGBImage, color: (u8, u8, u8)) ->Vec<FloodStitchRegion>
         //}
     }
 
-    match SVGRegionDebug::dump_strips(&runs, &format!("/tmp/runs.svg")) {
+    match SVGRegionDebug::dump_strips(&runs, "/tmp/runs.svg") {
         Ok(_) => {},
         Err(e) => println!("disappointment {}", e)
     }
@@ -501,7 +501,7 @@ pub mod baste_maze {
             maze.set_first_cell(u,v);
             maze.scout_adjacent_cells(u,v, img, color);
 
-            while maze.perimeter.len()>0 {
+            while !maze.perimeter.is_empty() {
                 let choice = rng.gen_range(0, maze.perimeter.len());
                 let (u,v) = maze.perimeter.remove(choice);
 
@@ -510,7 +510,7 @@ pub mod baste_maze {
                 *maze.map_at_mut(u, v) = Some(Cell::new(u*x_res,v*y_res));
 
                 let options:Vec<(i32,i32)> = maze.connectivity_options(u,v);
-                if options.len()>0 {
+                if !options.is_empty() {
                     let choice = rng.gen_range(0, options.len());
                     let (du, dv) = options[choice];
                     let src_ref = maze.map_at_mut((u as i32 + du) as usize,  (v as i32 + dv) as usize );
@@ -558,6 +558,8 @@ impl ScaleInfo
 
 //
 
+#[cfg(test)]
+use flood_stitch_plan::{StitchTreeNode, StitchTree};
 
 #[cfg(test)]
 pub fn guess_first_non_canyon_stitch(node: &StitchTreeNode)
