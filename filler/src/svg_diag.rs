@@ -1,7 +1,9 @@
 use std::fs::File;
-use flood_fill::{PixelRun, FloodStitchRegion, ScaleInfo, FloodStitchPlan};
+use flood_fill::{FloodStitchRegion, ScaleInfo};
 use std::io::{Write, Error};
 use canyon_navigator::CanyonGeometry;
+use pixel_run::PixelRun;
+use flood_stitch_plan::FloodStitchPlan;
 
 
 pub struct SVGRegionDebug

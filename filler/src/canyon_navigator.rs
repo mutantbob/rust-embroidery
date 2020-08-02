@@ -1,4 +1,4 @@
-use flood_fill::{FloodStitchPlan, StitchTreeNode};
+use flood_stitch_plan::{FloodStitchPlan, StitchTreeNode};
 use std::cmp::{max,min};
 use Narrator;
 use svg_diag::SVGCanyonDiagram;
@@ -492,7 +492,8 @@ impl CanyonPrelude
 #[cfg(test)]
 mod test
 {
-    use flood_fill::{FloodStitchPlan, FloodStitchRegion};
+    use flood_fill::FloodStitchRegion;
+    use flood_stitch_plan::FloodStitchPlan;
     use canyon_navigator::{calculate_run, CanyonGeometry, CanyonParams};
     use svg_diag::SVGCanyonDiagram;
 
