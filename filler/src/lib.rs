@@ -519,7 +519,9 @@ pub fn image_to_stitches(stitch_points: &mut Vec<(f32,f32)>, img:RGBImage, color
                 run.transfer(stitch_points);
             }
 
-            mission.stitch(stitch_points, plan, x_scale, None, &mut SVGCanyonDiagram::none());
+            let node = mission.stitch_(None, plan, x_scale, None, &mut SVGCanyonDiagram::none());
+            node.transfer(stitch_points);
+            //mission.stitch(stitch_points, plan, x_scale, None, &mut SVGCanyonDiagram::none());
 
             if !orphans.is_empty() {
                 regions = orphans;
