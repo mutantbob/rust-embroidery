@@ -612,7 +612,7 @@ impl FloodStitchPlan
                 let other_row = if subplan_y_greater { 0 } else { subplan.region.row_count - 1 };
                 narrator.maybe_log(&format!("row={}; other_row={}", subrow, other_row));
                 let rval = subplan.crack(|col| col as f32 * x_scale, other_row);
-                narrator.maybe_log(&format!("crack_top for #{} is {:?}", subplan.tag, rval));
+                narrator.maybe_log(&format!("crack for #{} is {:?}", subplan.tag, rval));
 
                 (rval, subplan)
             }
@@ -629,6 +629,7 @@ impl FloodStitchPlan
                                  canyon_pre : Option<((f32,f32),CanyonGeometry)>, diag: &mut SVGCanyonDiagram)
         ->Vec<StitchTreeNode>
     {
+        narrator.maybe_log(&format!("stitch_cracked_and_others(plan{},,,{:?}, )", self.tag, canyon_pre));
         let others = &cracked_runs.subregions;
         if cracked_runs.runs.len() != others.len()+1 {
             panic!("cracked_runs.len() != others.len()+1 ; {} != {}+1", cracked_runs.runs.len(), others.len());
@@ -638,11 +639,10 @@ impl FloodStitchPlan
 
         let mut rval = Vec::new();
 
-        narrator.maybe_log("stitch_cracked_and_predecessors(... )");
-        narrator.maybe_log( &format!("predecessors.len()={}; cracked_runs.len()={}", others.len(), cracked_runs.runs.len()));
+        narrator.maybe_log( &format!("others.len()={}; cracked_runs.len()={}", others.len(), cracked_runs.runs.len()));
         for (si, succ) in others.iter().enumerate() {
             let partial = cracked_runs.runs.remove(0);
-            narrator.maybe_log(&format!("predecessor#{} : cracked run {:?}", si, partial));
+            narrator.maybe_log(&format!("others[{}] = p{} : cracked run {:?}", si, succ.tag, partial ));
             if si > 0 || partial.len() > 1 {
                 let tree = canyon_prelude.maybe_consume_canyon_pre(narrator, diag, partial.first());
                 rval.push(tree);
@@ -662,7 +662,7 @@ impl FloodStitchPlan
             let succ = succ.into_plan(other_left_to_right, child_row_increasing);
 */
 
-            narrator.maybe_log(&format!("predecessor.tag = {}", succ.tag));
+            narrator.maybe_log(&format!("other.tag = {}", succ.tag));
 
             narrator.maybe_log(&format!("child region {} stitch; {}", succ.tag, if succ.row_increasing {"increasing"} else {"decreasing"}));
 
