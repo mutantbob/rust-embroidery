@@ -13,7 +13,7 @@ pub mod flood_stitch_plan;
 pub mod cracked_row;
 
 use flood_fill::{L2, ScaleInfo};
-use canyon_navigator::CanyonParams;
+use canyon_navigator::CanyonGeometry;
 use svg_diag::SVGCanyonDiagram;
 use flood_stitch_plan::{StitchTreeNode, FloodStitchPlan};
 pub use flood_fill::baste_maze::baste_maze;
@@ -553,7 +553,7 @@ pub fn bridge_from_baste_maze_to_flood_start(plan: &StitchFillPlan, x_scale: f32
             };
             println!("calculate regions_from_point_to_plan_start(); starting at {}", region_sequence.tag);
             if let Some(route) = params.regions_from_point_to_plan_start(tack[idx0], &region_sequence) {
-                let geom = CanyonParams::concat(&route);
+                let geom = CanyonGeometry::concat(&route);
                 let mut diag = SVGCanyonDiagram::new("/tmp/canyons.svg");
                 diag.draw_canyon(&geom, tack[idx0], |xy| (xy.0 * x_scale, xy.1 * plan.pitch));
                 let run = params.calculate_run(tack[idx0], &geom, &mut Narrator::stdout(), &mut diag);

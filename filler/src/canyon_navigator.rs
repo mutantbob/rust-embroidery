@@ -33,21 +33,55 @@ impl CanyonGeometry
         }
     }
 
+    ///
+    pub fn concat(plan: &FloodStitchPlan) -> CanyonGeometry
+    {
+        let min_row = plan.region.min_row;
+        let mut x_spans:Vec<(i32,i32)> = Vec::new();
+
+        let row0_l2r = plan.row0_left_to_right;
+
+        x_spans.append(&mut plan.region.x_spans.clone());
+        if let Some(succ) = plan.successors.first() {
+            Self::append_x_spans_recurse(succ, &mut x_spans);
+        }
+        let row_count = x_spans.len();
+
+        CanyonGeometry {
+            min_row,
+            row_count,
+            x_spans,
+            row_increasing: plan.row_increasing,
+            row0_left_to_right: row0_l2r,
+        }
+
+    }
+
+    fn append_x_spans_recurse(idea: &FloodStitchIdea, x_spans: &mut Vec<(i32, i32)>)
+    {
+        let mut spans_copy = idea.region.x_spans.clone();
+        x_spans.append(&mut spans_copy);
+        if let Some(succ) = idea.successors.first() {
+            Self::append_x_spans_recurse(succ, x_spans)
+        }
+    }
+
     #[allow(clippy::collapsible_if)]
     pub fn concatenated(&self, next: &FloodStitchPlan) ->CanyonGeometry
     {
+        let next_region = &next.region;
         if self.row_increasing {
-            if next.region.min_row != self.min_row + self.row_count as i32 {
-                panic!("concatenation incorrect; {} != {}+{}", next.region.min_row, self.min_row, self.row_count)
+            if next_region.min_row != self.min_row + self.row_count as i32 {
+                panic!("concatenation incorrect; {} != {}+{}", next_region.min_row, self.min_row, self.row_count)
             }
         } else {
-            if next.region.min_row + next.region.row_count as i32 != self.min_row {
-                panic!("concatenation incorrect; {}+{} != {}", next.region.min_row, next.region.row_count, self.min_row)
+            if next_region.min_row + next_region.row_count as i32 != self.min_row {
+                panic!("concatenation incorrect; {}+{} != {}", next_region.min_row, next_region.row_count, self.min_row)
             }
         }
-        let row_count = self.row_count + next.region.row_count;
+        let row_count = self.row_count + next_region.row_count;
         let mut x_spans = self.x_spans.clone();
-        x_spans.extend_from_slice( & next.region.x_spans);
+        x_spans.extend_from_slice( & next_region.x_spans);
 
         CanyonGeometry {
             min_row: self.min_row,
@@ -132,39 +166,6 @@ pub enum CanyonResult {
 
 impl CanyonParams
 {
-    ///
-    pub fn concat(plan: &FloodStitchPlan) -> CanyonGeometry
-    {
-        let min_row = plan.region.min_row;
-        let mut x_spans:Vec<(i32,i32)> = Vec::new();
-
-        let row0_l2r = plan.row0_left_to_right;
-
-        x_spans.append(&mut plan.region.x_spans.clone());
-        if let Some(succ) = plan.successors.first() {
-            Self::append_x_spans_recurse(succ, &mut x_spans);
-        }
-        let row_count = x_spans.len();
-
-        CanyonGeometry {
-            min_row,
-            row_count,
-            x_spans,
-            row_increasing: plan.row_increasing,
-            row0_left_to_right: row0_l2r,
-        }
-
-    }
-
-    fn append_x_spans_recurse(idea: &FloodStitchIdea, x_spans: &mut Vec<(i32, i32)>)
-    {
-        let mut spans_copy = idea.region.x_spans.clone();
-        x_spans.append(&mut spans_copy);
-        if let Some(succ) = idea.successors.first() {
-            Self::append_x_spans_recurse(succ, x_spans)
-        }
-    }
-
     /// stitches from `start_xy` to the begining of `plan` .  The stitches are appended to `point_list`
     pub fn calculate_run(&self, mut start_xy:(f32,f32), meta: &CanyonGeometry,
                          narrator: &mut Narrator, diag:&mut SVGCanyonDiagram)
@@ -539,7 +540,7 @@ mod test
 {
     use flood_fill::FloodStitchRegion;
     use flood_stitch_plan::FloodStitchIdea;
-    use canyon_navigator::{calculate_run, CanyonGeometry, CanyonParams};
+    use canyon_navigator::{calculate_run, CanyonGeometry};
     use svg_diag::SVGCanyonDiagram;
     use Narrator;
     use tests::rectangular_pixel_run;
@@ -565,8 +566,9 @@ mod test
         let mut point_list:Vec<(f32,f32)> = Vec::new();
         let pitch = 1.;
         let xy1 = (42. * pitch, -10. * pitch);
-        let canyon:CanyonGeometry = CanyonParams::concat(&plan);
-        let node = calculate_run(xy1, pitch, pitch, &canyon, 4., &mut super::Narrator::stdout(), &mut SVGCanyonDiagram::none());
+        let canyon:CanyonGeometry = CanyonGeometry::concat(&plan);
+        let node = calculate_run(xy1, pitch, pitch, &canyon, 4.,
+                                 &mut super::Narrator::stdout(), &mut SVGCanyonDiagram::new("/tmp/canyon_test1.svg"));
         node.transfer(&mut point_list);
 
         //panic!("debug {:?}", point_list);
@@ -584,7 +586,7 @@ mod test
         );
         let plan = FloodStitchIdea::new(r1, vec![], vec![], 0)
             .into_plan(true, true);
-        let canyon = CanyonParams::concat(&plan);
+        let canyon = CanyonGeometry::concat(&plan);
         let node = calculate_run((-20.0, 0.0), 1.0, 1.0, &canyon, 4., &mut Narrator::stdout(), &mut SVGCanyonDiagram::none());
         println!("{:?}", node);
     }
