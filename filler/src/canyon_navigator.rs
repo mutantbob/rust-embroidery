@@ -3,6 +3,7 @@ use std::cmp::{max,min};
 use Narrator;
 use svg_diag::SVGCanyonDiagram;
 use flood_fill::FloodStitchRegion;
+use std::fmt::{Debug, Formatter};
 
 /*
 this module contains logic to stitch down the "middle" of flood filled regions in preparation for
@@ -10,7 +11,6 @@ this module contains logic to stitch down the "middle" of flood filled regions i
 The goal is that this run stitch will be buried by the subsequent flood stitching.
 */
 
-#[derive(Debug)]
 pub struct CanyonGeometry
 {
     pub min_row: i32,
@@ -150,6 +150,19 @@ impl CanyonGeometry
         (x, y)
     }
 
+}
+
+impl Debug for CanyonGeometry
+{
+    fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
+        f.debug_struct("CanyonGeometry")
+            .field("min_row", &self.min_row)
+            .field("row_count", &self.row_count)
+            .field("x_spans", &format!("{:?}", self.x_spans))
+            .field("row_increasing", &self.row_increasing)
+            .field("row0_left_to_right", &self.row0_left_to_right)
+            .finish()
+    }
 }
 
 //

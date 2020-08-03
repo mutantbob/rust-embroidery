@@ -1,10 +1,9 @@
 use std::fmt::{Debug, Formatter};
 use std::cmp::{max,min,Ordering};
 use flood_fill::{L2, ScaleInfo, FloodStitchRegion};
-use ::{Narrator, StitchFillPlan};
+use ::{StitchFillPlan,ImageToWorld, Narrator};
 use canyon_navigator::{CanyonGeometry, CanyonPrelude};
 use svg_diag::{SVGCanyonDiagram, SVGRegionDebug};
-use ImageToWorld;
 use cracked_row::{CrackDirection, crack_stitch_points, CrackedRowBuilder, CrackedRow, Crack};
 
 pub enum StitchTreeNode
@@ -367,7 +366,7 @@ impl FloodStitchPlan
                     None
                 },
                 Some(xy) => {
-                    narrator.maybe_log(&format!("canyon_pre := ({:?}, from_root_region({:?})", xy, self));
+                    narrator.maybe_log(&format!("canyon_pre := ({:?}, from_root_region({:#?})", xy, self));
                     let region = &self.region;
                     let y2 = scale.y_for(-region.min_row);
                     narrator.maybe_log(&format!(" compare {} to {}", xy.1, y2));
@@ -376,13 +375,14 @@ impl FloodStitchPlan
                 },
             },
             Some((start_xy, canyon_pre)) => {
-                narrator.maybe_log(&format!("canyon_pre := ({:?}, canyon_pre.concatenated(from_root_region({:?})) )", start_xy, self.region));
+                narrator.maybe_log(&format!("canyon_pre := ({:?}, canyon_pre.concatenated(from_root_region({:#?})) )", start_xy, self.region));
 
                 Some((start_xy, canyon_pre.concatenated(self)))
             },
         }
     }
 
+    // when stitching backwards, sometimes you need to canyon run with decreasing y
     fn combine_canyon_prelude_backward(&self, prev_stitch_point: Option<(f32, f32)>, canyon_pre: Option<((f32, f32), CanyonGeometry)>, narrator: &mut Narrator, scale:&ImageToWorld) -> Option<((f32, f32), CanyonGeometry)> {
         match canyon_pre {
             None => match prev_stitch_point {
@@ -391,13 +391,13 @@ impl FloodStitchPlan
                     None
                 },
                 Some(xy) => {
-                    narrator.maybe_log(&format!("canyon_pre := ({:?}, from_root_region({:?})", xy, self));
+                    narrator.maybe_log(&format!("canyon_pre := ({:?}, from_root_region({:#?})", xy, self));
                     let increasing = xy.0 >= scale.y_for(self.region.min_row);
                     Some((xy, CanyonGeometry::from_root_region(&self, increasing)))
                 },
             },
             Some((start_xy, canyon_pre)) => {
-                narrator.maybe_log(&format!("canyon_pre := ({:?}, canyon_pre.preconcatenated(from_root_region({:?})) )", start_xy, self.region));
+                narrator.maybe_log(&format!("canyon_pre := ({:?}, canyon_pre.preconcatenated(from_root_region({:#?})) )", start_xy, self.region));
 
                 Some((start_xy, canyon_pre.preconcatenated(self)))
             },
@@ -496,7 +496,7 @@ impl FloodStitchPlan
         narrator.maybe_log(&format!("backward_{} {{", self.tag));
         narrator.maybe_log(&format!("  row0_left_to_right = {}", self.row0_left_to_right));
         narrator.maybe_log(&format!("  prev_stitch_point = {:?}", prev_stitch_point));
-        narrator.maybe_log(&format!("  self = {:?}", self));
+        narrator.maybe_log(&format!("  self = {:#?}", self));
 
         let cracked_runs = self.cracked_runs_for_row(self.region.row_count - 1, x_scale, plan, &mut narrator);
 
