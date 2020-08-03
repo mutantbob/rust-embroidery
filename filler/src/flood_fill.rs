@@ -758,49 +758,61 @@ mod test
 
     }
 
+    fn crack_region_1() -> FloodStitchRegion {
+        FloodStitchRegion::new(&vec![
+            PixelRun {
+                row: 6,
+                min_x: 24,
+                max_x: 50,
+            }, PixelRun {
+                row: 7,
+                min_x: 20,
+                max_x: 52,
+            },
+        ])
+    }
+
     #[test]
     fn test_crack_direction_1()
     {
-        let r1 = FloodStitchRegion::new(&vec![
-        PixelRun{
-            row:6,
-            min_x:24,
-            max_x:50,
-        }, PixelRun{
-            row:7,
-            min_x:20,
-            max_x:52,
-        },
-        ]);
+        let r1 = crack_region_1();
         let fsp = FloodStitchIdea ::new(r1, vec![], vec![], 0)
             .into_plan(true, false);
 
         let crack = fsp.crack_top(|x| x as f32);
 
-        assert_eq!(crack.0, 51.);
-        assert_eq!(crack.1, CrackDirection::OrLesser);
+        assert_eq!(crack.0, 24.);
+        assert_eq!(crack.1, CrackDirection::OrGreater);
     }
 
     #[test]
     fn test_crack_direction_2()
     {
-        let r1 = FloodStitchRegion::new(&vec![
-        PixelRun{
-            row:6,
-            min_x:24,
-            max_x:50,
-        }, PixelRun{
-            row:7,
-            min_x:20,
-            max_x:52,
-        },
-        ]);
+        let r1 = crack_region_1();
         let fsp = FloodStitchIdea ::new(r1, vec![], vec![], 0)
             .into_plan(true, true);
 
         let crack = fsp.crack_top(|x| x as f32);
 
-        assert_eq!(crack.0, 24.);
+        let crack = fsp.crack(|x|x, fsp.region.row_count-1);
+        assert_eq!(crack.0, 20);
+        assert_eq!(crack.1, CrackDirection::OrGreater);
+    }
+
+    #[test]
+    fn test_crack_direction_3()
+    {
+        let r1 = crack_region_1();
+        let fsp = FloodStitchIdea ::new(r1, vec![], vec![], 0)
+            .into_plan(true, false);
+
+        let mut points:Vec<(f32,f32)> = Vec::new();
+        fsp.stitch_a_row(0, &tatami4(1.0), 1.0, &mut points);
+        println!("{:?}", points);
+        assert_eq!(points.last().unwrap().0, 24.0);
+
+        let crack = fsp.crack(|x|x, 0);
+        assert_eq!(crack.0, 24);
         assert_eq!(crack.1, CrackDirection::OrGreater);
     }
 

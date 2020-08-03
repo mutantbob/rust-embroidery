@@ -348,7 +348,7 @@ impl FloodStitchPlan
         let l2r = self.row_left_to_right(row);
         let span = self.region.x_spans[row];
 
-        let (col,dir) = if self.row_increasing != l2r {
+        let (col,dir) = if self.row_increasing == l2r {
             (span.1+1, CrackDirection::OrLesser)
         } else {
             (span.0, CrackDirection::OrGreater)
@@ -738,7 +738,7 @@ impl FloodStitchPlan
         StitchTreeNode::Plain(point_list)
     }
 
-    fn stitch_a_row(&self, subrow: usize, plan: &StitchFillPlan, x_scale: f32, mut point_list: &mut Vec<(f32, f32)>) {
+    pub fn stitch_a_row(&self, subrow: usize, plan: &StitchFillPlan, x_scale: f32, mut point_list: &mut Vec<(f32, f32)>) {
         use super::stitch_horiz_run2;
 
         let xspan = self.region.x_spans[subrow];
