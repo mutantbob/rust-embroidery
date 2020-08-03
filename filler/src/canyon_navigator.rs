@@ -16,6 +16,7 @@ pub struct CanyonGeometry
     pub min_row: i32,
     pub row_count: usize,
     pub x_spans: Vec<(i32,i32)>,
+    /// will the x_spans be stitched from row 0..row_count ?
     pub row_increasing: bool,
     pub row0_left_to_right: bool,
 }
@@ -24,6 +25,9 @@ impl CanyonGeometry
 {
     pub fn from_root_region(plan: &FloodStitchPlan, row_increasing:bool) -> CanyonGeometry
     {
+        if row_increasing != plan.row_increasing {
+            panic!("I think this might be wrong for region {}", plan.tag);
+        }
         CanyonGeometry {
             min_row: plan.region.min_row,
             row_count: plan.region.row_count,
@@ -263,6 +267,7 @@ impl CanyonParams
         }
     }
 
+    /// Find a route from start_x to the top of the region
     #[allow(clippy::needless_return)]
     pub fn one_pass_decreasing(&self, start_xy:(f32, f32), plan: &CanyonGeometry, narrator:&mut Narrator, diag:&mut SVGCanyonDiagram) -> CanyonResult
     {
