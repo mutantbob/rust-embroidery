@@ -1,7 +1,8 @@
-use flood_stitch_plan::{FloodStitchPlan, StitchTreeNode};
+use flood_stitch_plan::{FloodStitchPlan, StitchTreeNode, FloodStitchIdea};
 use std::cmp::{max,min};
 use Narrator;
 use svg_diag::SVGCanyonDiagram;
+use flood_fill::FloodStitchRegion;
 
 /*
 this module contains logic to stitch down the "middle" of flood filled regions in preparation for
@@ -132,35 +133,36 @@ pub enum CanyonResult {
 impl CanyonParams
 {
     ///
-    pub fn concat(mut plan: &FloodStitchPlan) -> CanyonGeometry
+    pub fn concat(plan: &FloodStitchPlan) -> CanyonGeometry
     {
         let min_row = plan.region.min_row;
-        let mut row_count=0;
         let mut x_spans:Vec<(i32,i32)> = Vec::new();
 
         let row0_l2r = plan.row0_left_to_right;
 
-        loop {
-            row_count += plan.region.row_count;
-            let mut spans_copy = plan.region.x_spans.clone();
-            //println!("did it eat ? {}", plan.region.x_spans.len());
-            x_spans.append( &mut spans_copy);
-            match plan.successors.first() {
-                None => break,
-                Some(succ) => {
-                    plan = succ;
-                },
-            }
+        x_spans.append(&mut plan.region.x_spans.clone());
+        if let Some(succ) = plan.successors.first() {
+            Self::append_x_spans_recurse(succ, &mut x_spans);
         }
+        let row_count = x_spans.len();
 
         CanyonGeometry {
             min_row,
             row_count,
             x_spans,
-            row_increasing: true,
+            row_increasing: plan.row_increasing,
             row0_left_to_right: row0_l2r,
         }
 
+    }
+
+    fn append_x_spans_recurse(idea: &FloodStitchIdea, x_spans: &mut Vec<(i32, i32)>)
+    {
+        let mut spans_copy = idea.region.x_spans.clone();
+        x_spans.append(&mut spans_copy);
+        if let Some(succ) = idea.successors.first() {
+            Self::append_x_spans_recurse(succ, x_spans)
+        }
     }
 
     /// stitches from `start_xy` to the begining of `plan` .  The stitches are appended to `point_list`
@@ -329,27 +331,72 @@ impl CanyonParams
     }
 
 
-    /// builds a FloodStitchPlan that includes a concatenated version of successors[0] recursively, but only if the last stage includes more than one successor
+    pub fn point_in_region(&self, region: &FloodStitchRegion, (start_x,start_y): (f32,f32)) ->bool
+    {
+        let row:i32 = (-start_y/self.scale_y).round() as i32 - region.min_row;
+        if 0<= row && row < region.row_count as i32 {
+            let x_span = region.x_spans[row as usize];
+            if x_span.0 as f32 *self.scale_x <= start_x && start_x <= x_span.1 as f32*self.scale_x {
+                //the start_x,start_y happens inside the region
+                return true
+            }
+        }
+
+        false
+    }
+
+
     pub fn regions_from_point_to_plan_start(&self, (start_x,start_y): (f32,f32), orig: &FloodStitchPlan) -> Option<FloodStitchPlan>
     {
         //println!("regions_from_point_to_plan_start({:?}, orig", (start_x, start_y));
 
         fn hollow_copy(src: &FloodStitchPlan) -> FloodStitchPlan {
-            FloodStitchPlan::new(src.region.clone(), src.row0_left_to_right, src.tag)
-        }
-
-        let row:i32 = (-start_y/self.scale_y).round() as i32 - orig.region.min_row;
-        //println!("rfp2ps: row={}  in? [{},{})", row, 0, orig.region.row_count);
-        if 0<= row && row < orig.region.row_count as i32 {
-            // XXX this is oversimplified.  Theoretically it could be a different region beside this one
-            let x_span = orig.region.x_spans[row as usize];
-            if x_span.0 as f32 *self.scale_x <= start_x && start_x <= x_span.1 as f32*self.scale_x {
-                return Some(hollow_copy(orig));
+            //FloodStitchPlan::new(src.region.clone(), src.row0_left_to_right, src.tag)
+            FloodStitchPlan {
+                region: src.region.clone(),
+                successors: vec![],
+                predecessors: vec![],
+                tag: src.tag,
+                row0_left_to_right: src.row0_left_to_right,
+                row_increasing: src.row_increasing,
             }
         }
 
+        if self.point_in_region(&orig.region, (start_x,start_y)) {
+            return Some(hollow_copy(orig));
+        }
+
         for successor in orig.successors.iter() {
-            if let Some(rval) = self.regions_from_point_to_plan_start((start_x, start_y), &successor) {
+            if let Some(rval) = self.regions_from_point_to_idea_start((start_x, start_y), &successor) {
+                let mut r2 = hollow_copy(orig);
+                r2.successors.push(rval);
+                return Some(r2);
+            }
+        }
+
+        None
+    }
+
+    pub fn regions_from_point_to_idea_start(&self, (start_x,start_y): (f32,f32), orig: &FloodStitchIdea) -> Option<FloodStitchIdea>
+    {
+        //println!("regions_from_point_to_plan_start({:?}, orig", (start_x, start_y));
+
+        fn hollow_copy(src: &FloodStitchIdea) -> FloodStitchIdea {
+            //FloodStitchPlan::new(src.region.clone(), src.row0_left_to_right, src.tag)
+            FloodStitchIdea {
+                region: src.region.clone(),
+                successors: vec![],
+                predecessors: vec![],
+                tag: src.tag,
+            }
+        }
+
+        if self.point_in_region(&orig.region, (start_x,start_y)) {
+            return Some(hollow_copy(orig));
+        }
+
+        for successor in orig.successors.iter() {
+            if let Some(rval) = self.regions_from_point_to_idea_start((start_x, start_y), &successor) {
                 let mut r2 = hollow_copy(orig);
                 r2.successors.push(rval);
                 return Some(r2);
@@ -462,9 +509,7 @@ impl CanyonPrelude
     pub fn maybe_consume_canyon_pre(&mut self,
                                     narrator:&mut Narrator,
                                     diag:&mut SVGCanyonDiagram, debug_next_point: Option<&(f32, f32)>)
-        ->( Option<((f32,f32),CanyonGeometry)>,
-            StitchTreeNode)
-    {
+        ->StitchTreeNode    {
         let stitches: StitchTreeNode = if let Some((cursor_xy, canyon_geometry) ) = &self.canyon_pre {
             let tree =
             {
@@ -483,7 +528,7 @@ impl CanyonPrelude
             tree
         } else { StitchTreeNode::Empty };
 
-        (None, stitches)
+        stitches
     }
 }
 
@@ -493,9 +538,11 @@ impl CanyonPrelude
 mod test
 {
     use flood_fill::FloodStitchRegion;
-    use flood_stitch_plan::FloodStitchPlan;
+    use flood_stitch_plan::FloodStitchIdea;
     use canyon_navigator::{calculate_run, CanyonGeometry, CanyonParams};
     use svg_diag::SVGCanyonDiagram;
+    use Narrator;
+    use tests::rectangular_pixel_run;
 
     #[test]
     fn test1()
@@ -512,7 +559,8 @@ mod test
                 (40, 50),
             ],
         };
-        let plan:FloodStitchPlan = FloodStitchPlan::new(r1, true, 0);
+        let plan = FloodStitchIdea::new(r1, vec![], vec![], 0)
+            .into_plan(true, true);
 
         let mut point_list:Vec<(f32,f32)> = Vec::new();
         let pitch = 1.;
@@ -526,5 +574,18 @@ mod test
         assert_eq!(point_list.len(), 1);
         assert!(point_list[0].0 > 40.*pitch);
         assert!(point_list[0].0 < 50.*pitch);
+    }
+
+    #[test]
+    fn test2()
+    {
+        let r1 = FloodStitchRegion::new(
+            &rectangular_pixel_run(-30, -20, -10, 0)
+        );
+        let plan = FloodStitchIdea::new(r1, vec![], vec![], 0)
+            .into_plan(true, true);
+        let canyon = CanyonParams::concat(&plan);
+        let node = calculate_run((-20.0, 0.0), 1.0, 1.0, &canyon, 4., &mut Narrator::stdout(), &mut SVGCanyonDiagram::none());
+        println!("{:?}", node);
     }
 }

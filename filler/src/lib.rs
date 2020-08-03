@@ -10,6 +10,7 @@ pub mod canyon_navigator;
 pub mod svg_diag;
 pub mod pixel_run;
 pub mod flood_stitch_plan;
+pub mod cracked_row;
 
 use flood_fill::{L2, ScaleInfo};
 use canyon_navigator::CanyonParams;
@@ -312,6 +313,7 @@ pub fn quantize_down(x: f32, x0: f32, quant:f32, phase:f32, fence:f32) -> f32
     (n+phase)*quant + x0
 }
 
+#[allow(clippy::useless_let_if_seq)]
 pub fn stitch_horiz_run(stitch_points: &mut Vec< (f32,f32)>, start_x:f32, end_x: f32, anchor_x:f32, y:f32, stride:f32, stitch_first: bool, stitch_last: bool)
 {
     let cmp :fn(f32,f32)->bool;
@@ -505,17 +507,19 @@ pub fn image_to_stitches(stitch_points: &mut Vec<(f32,f32)>, img:RGBImage, color
             None
         };
 
-        if let Some((region_sequence, orphans)) = flood_stitch_plan::sequence_regions(regions, &Some(ScaleInfo { x: x_scale, y: plan.pitch })) {
-            println!("region sequence {:?}", region_sequence);
+        if let Some((idea, orphans)) = flood_stitch_plan::sequence_regions(regions, &Some(ScaleInfo { x: x_scale, y: plan.pitch })) {
+            println!("region sequence {:?}", idea);
 
-            let (x0, y0) = region_sequence.first_stitch_point(|row| -plan.y_for_row(row as i32), x_scale, true);
+            let mission = idea.into_plan(true, true);
+
+            let (x0, y0) = mission.first_stitch_point(|row| -plan.y_for_row(row as i32), x_scale);
 
             if let Some(tack) = tack {
-                let run = bridge_from_baste_maze_to_flood_start(plan, x_scale, &tack, &region_sequence, (x0, y0));
+                let run = bridge_from_baste_maze_to_flood_start(plan, x_scale, &tack, &mission, (x0, y0));
                 run.transfer(stitch_points);
             }
 
-            region_sequence.stitch(stitch_points, plan, true, x_scale, None, &mut SVGCanyonDiagram::none());
+            mission.stitch(stitch_points, plan, x_scale, None, &mut SVGCanyonDiagram::none());
 
             if !orphans.is_empty() {
                 regions = orphans;

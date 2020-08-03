@@ -3,7 +3,7 @@ use flood_fill::{FloodStitchRegion, ScaleInfo};
 use std::io::{Write, Error};
 use canyon_navigator::CanyonGeometry;
 use pixel_run::PixelRun;
-use flood_stitch_plan::FloodStitchPlan;
+use flood_stitch_plan::FloodStitchIdea;
 
 
 pub struct SVGRegionDebug
@@ -91,7 +91,7 @@ impl SVGRegionDebug
         self.f.write_all(svg.as_bytes())
     }
 
-    pub fn dump_flood_plan(&mut self, plan: &FloodStitchPlan, scale_info: &Option<ScaleInfo>) ->Result<(), std::io::Error>
+    pub fn dump_flood_plan(&mut self, plan: &FloodStitchIdea, scale_info: &Option<ScaleInfo>) ->Result<(), std::io::Error>
     {
         let d = format!("M{}", self.flood_plan_recurse(plan, scale_info).0);
 
@@ -100,7 +100,7 @@ impl SVGRegionDebug
         self.f.write_all(path.as_bytes())
     }
 
-    pub fn flood_plan_recurse(&self, plan: &FloodStitchPlan, scale_info: &Option<ScaleInfo>) -> (String,String)
+    pub fn flood_plan_recurse(&self, plan: &FloodStitchIdea, scale_info: &Option<ScaleInfo>) -> (String,String)
     {
         let x_func = ScaleInfo::x_func_for(scale_info);
         let(x,y) = plan.region.debug_diagram_middle();
@@ -115,7 +115,7 @@ impl SVGRegionDebug
         for i in 0..plan.successors.len() {
             let subplan = &plan.successors[i];
             d.push_str(&retro);
-            let (outgoing,retro_) = self.flood_plan_recurse(subplan, scale_info);
+            let (outgoing, retro_) = self.flood_plan_recurse(subplan, scale_info);
             retro = format!("{} {},{}",retro_,x_func(x),y+5.*i as f32);
             d.push_str(&outgoing)
         }

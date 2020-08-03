@@ -46,6 +46,13 @@ impl FloodStitchRegion
         ((q.0+ q.1)as f32/2.0,
          self.min_row as f32 + self.row_count as f32/2.0)
     }
+
+    pub fn left_to_right_for_other(&self, my_row0_l2r:bool, other: &FloodStitchRegion) ->bool
+    {
+        let preserve = (self.min_row - other.min_row) % 2 == 0;
+
+        my_row0_l2r == preserve
+    }
 }
 
 impl Debug for FloodStitchRegion
@@ -601,9 +608,10 @@ mod test
     use ::StitchFillPattern;
     use embroidery_stitcher::EmbroideryStitcher;
     use pixel_run::PixelRun;
-    use flood_stitch_plan::{CrackDirection, FloodStitchPlan, recurse_region_sequence};
+    use flood_stitch_plan::{FloodStitchPlan, recurse_region_sequence, FloodStitchIdea};
     use ::{StitchFillPlan, Narrator};
     use svg_diag::SVGCanyonDiagram;
+    use cracked_row::CrackDirection;
 
     pub fn rectangular_pixel_run(x1:i32, x2:i32, y1:i32, y2:i32)
         ->Vec<PixelRun>
@@ -661,17 +669,22 @@ mod test
 
                 assert_eq!(orphans.len(), 0);
 
+                assert_eq!(plan.tag, 0);
                 assert_eq!(plan.successors.len(), 2);
 
-                let plan2:&FloodStitchPlan = &plan.successors[0];
+                let plan2:&FloodStitchPlan = &plan.successors[1].clone()
+                    .into_plan(true, true);
                 println!("{:?}", plan2);
+                assert_eq!(plan2.tag, 2);
                 assert_eq!(plan2.region.min_row, 2);
                 assert_eq!(plan2.region.x_spans[0].0, 70);
                 //assert_eq!(!plan2.row_increasing, true);
                 assert_eq!(plan2.row0_left_to_right, true);
 
-                let plan3:&FloodStitchPlan = &plan.successors[1];
+                let plan3:&FloodStitchPlan = &plan.successors[0].clone()
+                    .into_plan(true, true);
                 println!("{:?}", plan3);
+                assert_eq!(plan3.tag, 1);
                 assert_eq!(plan3.region.min_row, 2);
                 assert_eq!(plan3.region.x_spans[0].0, 10);
                 //assert_eq!(!plan3.row_increasing, false);
@@ -717,7 +730,8 @@ mod test
                 assert_eq!(plan.tag, 0);
 
                 {
-                    let plan2:&FloodStitchPlan = &plan.successors[0];
+                    let plan2:&FloodStitchPlan = &plan.successors[1].clone()
+                        .into_plan(true, true);
                     println!("{:?}", plan2);
                     assert_eq!(plan2.region.min_row, 2);
                     assert_eq!(plan2.tag, 3);
@@ -730,10 +744,10 @@ mod test
                     assert_eq!(plan3.region.min_row, 4);
                     assert_eq!(plan3.tag, 2);
                     //assert_eq!(plan3.row_increasing, false);
-                    assert_eq!(plan3.row0_left_to_right, true);
                 }
 
-                let plan4:&FloodStitchPlan = &plan.successors[1];
+                let plan4:&FloodStitchPlan = &plan.successors[0].clone()
+                    .into_plan(true, true);
                 println!("{:?}", plan4);
                 assert_eq!(plan4.region.min_row, 2);
                 assert_eq!(plan4.region.x_spans[0].0, 10);
@@ -758,9 +772,10 @@ mod test
             max_x:52,
         },
         ]);
-        let fsp = FloodStitchPlan ::new(r1, true, 0);
+        let fsp = FloodStitchIdea ::new(r1, vec![], vec![], 0)
+            .into_plan(true, false);
 
-        let crack = fsp.crack_top(|x| x as f32, false);
+        let crack = fsp.crack_top(|x| x as f32);
 
         assert_eq!(crack.0, 51.);
         assert_eq!(crack.1, CrackDirection::OrLesser);
@@ -780,9 +795,10 @@ mod test
             max_x:52,
         },
         ]);
-        let fsp = FloodStitchPlan ::new(r1, true, 0);
+        let fsp = FloodStitchIdea ::new(r1, vec![], vec![], 0)
+            .into_plan(true, true);
 
-        let crack = fsp.crack_top(|x| x as f32, true);
+        let crack = fsp.crack_top(|x| x as f32);
 
         assert_eq!(crack.0, 24.);
         assert_eq!(crack.1, CrackDirection::OrGreater);
@@ -803,15 +819,17 @@ mod test
     {
         use embroidery_stitcher::ThreadColor;
 
-        let (plan, _orphans) = sequence_regions(vec![
+        let (idea, _orphans) = sequence_regions(vec![
             rect(10,10, 20,30),
             rect(20,5, -10, 30)
         ],&None).unwrap();
 
+        let plan = idea.into_plan(true, true);
+
         let pitch = 1.;
         let stitch_plan = tatami4(pitch);
         let mut point_list = Vec::new();
-        plan.stitch(&mut point_list, &stitch_plan, true, pitch, None, &mut SVGCanyonDiagram::none());
+        plan.stitch(&mut point_list, &stitch_plan, pitch, None, &mut SVGCanyonDiagram::none());
         let mut es = EmbroideryStitcher::new(vec![ ThreadColor::new(1, 0,0,0, "lack")],
                                              "/tmp/huge_transition1.csv")?;
         es.set_svg("/tmp/huge_transition1.svg");
@@ -830,7 +848,7 @@ mod test
     {
         use embroidery_stitcher::ThreadColor;
 
-        let (plan, _orphans) = sequence_regions(vec![
+        let (idea, _orphans) = sequence_regions(vec![
             rect(10,9, 20,30),
             rect(19,5, 20, 60)
         ],&None).unwrap();
@@ -838,7 +856,8 @@ mod test
         let pitch = 1.;
         let stitch_plan = StitchFillPlan::new(0., pitch, StitchFillPattern::tatami(4.), 0.);
         let mut point_list = Vec::new();
-        plan.stitch(&mut point_list, &stitch_plan, true, pitch, None, &mut SVGCanyonDiagram::none());
+        let plan = idea.into_plan(true, true);
+        plan.stitch(&mut point_list, &stitch_plan, pitch, None, &mut SVGCanyonDiagram::none());
         let mut es = EmbroideryStitcher::new(vec![ ThreadColor::new(1, 0,0,0, "lack")],
                                              "/tmp/huge_transition2.csv")?;
         es.set_svg("/tmp/huge_transition2.svg");
@@ -848,7 +867,7 @@ mod test
         Ok(())
     }
 
-    fn plan_1(row0_left_to_right: bool) -> FloodStitchPlan {
+    fn plan_1() -> FloodStitchIdea {
         let region0 = FloodStitchRegion::new(&vec![
             PixelRun {
                 row: 0,
@@ -862,12 +881,12 @@ mod test
 
         let regions = vec![region0, region1, region2, region3];
         let mut handled = vec![false; regions.len()];
-        let plan = recurse_region_sequence(&regions, &mut handled, 0, row0_left_to_right);
+        let idea = recurse_region_sequence(&regions, &mut handled, 0);
 
-        println!("plan = {:#?}", &plan);
+        println!("idea = {:#?}", &idea);
 
         assert!(!handled.iter().any(|h| !h));
-        plan
+        idea
     }
 
     #[test]
@@ -875,15 +894,15 @@ mod test
     {
         let mut narrator = Narrator::stdout();
 
-        let plan = plan_1(true);
+        let plan = plan_1().into_plan(true, true);
 
         assert_eq!(plan.successors.len(), 3);
 
         let fill_plan = tatami4(0.1);
 
-        let cracks = plan.cracks_for_row(0, 1.1, true, &mut narrator);
+        let cracks = plan.cracks_for_row(0, 1.1, &mut narrator);
         println!("cracks = {:?}", cracks);
-        let runs = plan.cracked_runs_for_row(0, 1.1, &fill_plan, true, &mut narrator);
+        let runs = plan.cracked_runs_for_row(0, 1.1, &fill_plan, &mut narrator);
         println!("runs = {:?}", runs);
     }
 
@@ -892,7 +911,8 @@ mod test
     {
         let mut narrator = Narrator::stdout();
 
-        let plan = plan_1(true);
+        let row_increasing = false;
+        let plan = plan_1().into_plan(true, row_increasing);
 
         assert_eq!(plan.successors.len(), 3);
 
@@ -900,13 +920,12 @@ mod test
 
         let fill_plan = tatami4(pitch);
 
-        let row_increasing = false;
-        let cracks = plan.cracks_for_row(0, pitch, row_increasing, &mut narrator);
+        let cracks = plan.cracks_for_row(0, pitch, &mut narrator);
         println!("cracks = {:?}", cracks);
-        let runs = plan.cracked_runs_for_row(0, pitch, &fill_plan, true, &mut narrator);
+        let runs = plan.cracked_runs_for_row(0, pitch, &fill_plan, &mut narrator);
         println!("runs = {:?}", runs);
 
-        let node = plan.stitch_(None, &fill_plan, row_increasing, pitch, None, &mut SVGCanyonDiagram::none());
+        let node = plan.stitch_(None, &fill_plan, pitch, None, &mut SVGCanyonDiagram::none());
 
         println!("{:#?}", node);
 

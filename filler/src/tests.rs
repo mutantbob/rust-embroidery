@@ -1,12 +1,13 @@
 use ::{StitchFillPattern, StitchFillPlan};
-use flood_stitch_plan::{index_to_crack, crack_stitch_points, FloodStitchPlan, sequence_regions, StitchTreeNode};
-use flood_stitch_plan::CrackDirection::*;
+use flood_stitch_plan::{FloodStitchPlan, sequence_regions, StitchTreeNode, FloodStitchIdea};
 use ::{Narrator, RGBImage};
 use pixel_run::{PixelRun, find_horiz_runs};
 use flood_stitch_plan::StitchTreeNode::*;
 use svg_diag::SVGCanyonDiagram;
 use embroidery_stitcher::{EmbroideryStitcher, ThreadColor};
 use flood_fill::{debug_harvest_subregion_first_stitches, FloodStitchRegion};
+use cracked_row::CrackDirection::*;
+use cracked_row::{crack_stitch_points, index_to_crack};
 
 #[test]
 fn test1()
@@ -125,19 +126,20 @@ fn test_crackings_1()
     let region0 = FloodStitchRegion::new(&region0_);
 
     {
-        let plan: FloodStitchPlan = FloodStitchPlan::new(region0.clone(), true, 0);
+        let plan: FloodStitchPlan = FloodStitchIdea::new(region0.clone(), vec![], vec![], 0).into_plan(true, true);
 
-        let x = plan.cracks_for_row(0, 0.1, true, &mut Narrator::stdout());
-        assert_eq!(0, x.len());
+        let x = plan.cracks_for_row(0, 0.1, &mut Narrator::stdout());
+        assert_eq!(0, x.cracks.len());
     }
 
     let region1 = rectangular_pixel_run(15, 30, 10, 20);
 
     {
-        let (plan, _orphans) = sequence_regions(vec![region0, FloodStitchRegion::new(&region1)], &None).unwrap();
+        let (idea, _orphans) = sequence_regions(vec![region0, FloodStitchRegion::new(&region1)], &None).unwrap();
 
-        let x = plan.cracks_for_row(plan.region.row_count-1, 0.1, true, &mut Narrator::stdout());
-        assert_eq!(1, x.len());
+        let plan = idea.into_plan(true, true);
+        let x = plan.cracks_for_row(plan.region.row_count-1, 0.1, &mut Narrator::stdout());
+        assert_eq!(1, x.cracks.len());
     }
 }
 
@@ -174,9 +176,9 @@ fn test_canyon_1()
         }).collect();
     let region4 = FloodStitchRegion::new( &pixel_runs);
     let stitch_plan = fill_plan_a();
-    let flood_plan = FloodStitchPlan::new(region4, true, 4);
+    let flood_plan = FloodStitchIdea::new(region4, vec![], vec![], 4).into_plan(true, false);
     let start_xy = (22.0, -19.0);
-    let node = flood_plan.stitch_(Some(start_xy), &stitch_plan, false, 1.0, None, &mut SVGCanyonDiagram::new("/tmp/test_canyon_1.txt"));
+    let node = flood_plan.stitch_(Some(start_xy), &stitch_plan, 1.0, None, &mut SVGCanyonDiagram::new("/tmp/test_canyon_1.txt"));
 
     println!("{:#?}", node);
 
@@ -213,9 +215,9 @@ fn test_canyon_2()
         }).collect();
     let region4 = FloodStitchRegion::new( &pixel_runs);
     let stitch_plan = fill_plan_a();
-    let flood_plan = FloodStitchPlan::new(region4, true, 4);
+    let flood_plan = FloodStitchIdea::new(region4, vec![], vec![], 4).into_plan(true, true);
     let start_xy = (22.0, -25.0);
-    let node = flood_plan.stitch_(Some(start_xy), &stitch_plan, true, 1.0, None, &mut SVGCanyonDiagram::new("/tmp/test_canyon_2.txt"));
+    let node = flood_plan.stitch_(Some(start_xy), &stitch_plan, 1.0, None, &mut SVGCanyonDiagram::new("/tmp/test_canyon_2.txt"));
 
     println!("{:#?}", node);
 
@@ -264,9 +266,9 @@ fn test_canyon_3()
 
     let stitch_plan = fill_plan_a();
 
-    let flood_plan = FloodStitchPlan::new(region1, true, 4);
+    let flood_plan = FloodStitchIdea::new(region1, vec![], vec![], 4).into_plan(true, true);
     let start_xy = (15.0, -29.0);
-    let node = flood_plan.stitch_(Some(start_xy), &stitch_plan, false, 1.0, None, &mut SVGCanyonDiagram::new("/tmp/test_canyon_2.txt"));
+    let node = flood_plan.stitch_(Some(start_xy), &stitch_plan, 1.0, None, &mut SVGCanyonDiagram::new("/tmp/test_canyon_2.txt"));
 
     if true {
         dump_stitches(node);
@@ -371,16 +373,16 @@ pub fn test_single_line_surrounded_cracks()
     ];
 
 
-    let (region_sequence, _orphans) = sequence_regions(regions, &None).unwrap();
+    let (idea, _orphans) = sequence_regions(regions, &None).unwrap();
 
-    println!("{:#?}", &region_sequence);
+    println!("{:#?}", &idea);
 
     let pitch = 1.;
 
     let plan = StitchFillPlan::new(0.0, pitch, StitchFillPattern::tatami(4.), 0.);
 
 
-    let tree = region_sequence.stitch_(None, &plan, true, pitch, None, &mut SVGCanyonDiagram::none());
+    let tree = idea.into_plan(true, true).stitch_(None, &plan, pitch, None, &mut SVGCanyonDiagram::none());
     println!("{:#?}", tree);
 
     dump_stitches(tree);
@@ -398,26 +400,43 @@ pub fn test_single_line_surrounded_cracks2()
         FloodStitchRegion::new(&rectangular_pixel_run(10,17, y0,y1)),
         FloodStitchRegion::new(&rectangular_pixel_run(20,47, y0,y1)),
         FloodStitchRegion::new(&rectangular_pixel_run(0,40, y1,y2)),
-        FloodStitchRegion::new(&rectangular_pixel_run(0,60, y2,y3)),
+        FloodStitchRegion::new(&rectangular_pixel_run(1,60, y2,y3)),
     ];
 
 
-    let (region_sequence, _orphans) = sequence_regions(regions, &None).unwrap();
+    let (stitch_idea, _orphans) = sequence_regions(regions, &None).unwrap();
 
-    println!("{:?}", &region_sequence);
+    println!("{:?}", &stitch_idea);
+
+    assert_eq!(stitch_idea.tag, 0);
+    {
+        assert_eq!(stitch_idea.successors.len(), 1);
+        let s2 = &stitch_idea.successors[0];
+        assert_eq!(s2.tag, 2);
+        assert_eq!(s2.predecessors.len(), 0);
+        assert_eq!(s2.successors.len(), 2);
+        assert_eq!(s2.successors[0].tag, 1);
+        assert_eq!(s2.successors[1].tag, 3);
+
+        let plan2 = s2.clone()
+            .into_plan(stitch_idea.region.left_to_right_for_other(true, &s2.region), true);
+        assert_eq!( plan2.row_left_to_right(0), false);
+    }
 
     let pitch = 1.;
 
-    let plan = StitchFillPlan::new(0.0, pitch, StitchFillPattern::tatami(4.), 0.);
+    let fill_plan = StitchFillPlan::new(0.0, pitch, StitchFillPattern::tatami(4.), 0.);
 
-
-    let tree = region_sequence.stitch_(None, &plan, true, pitch, None, &mut SVGCanyonDiagram::none());
+    let flood_plan = stitch_idea.into_plan(true, true);
+    assert_eq!(flood_plan.row_left_to_right(0), true);
+    assert_eq!(flood_plan.row_left_to_right(y1 as usize), false);
+    let tree = flood_plan.stitch_(None, &fill_plan, pitch, None, &mut SVGCanyonDiagram::none());
 
     println!("{:#?}", &tree);
 
     {
         let x1 = tree.as_subregion().and_then(|(_tag, tree0)| {
-            tree0.nodes[3].as_subregion()
+            tree0.nodes[5].as_subregion()
         });
         let (tag, subnodes) = x1.unwrap();
 
