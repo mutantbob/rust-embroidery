@@ -367,11 +367,7 @@ impl FloodStitchPlan
                 },
                 Some(xy) => {
                     narrator.maybe_log(&format!("canyon_pre := ({:?}, from_root_region({:#?})", xy, self));
-                    let region = &self.region;
-                    let y2 = scale.y_for(-region.min_row);
-                    narrator.maybe_log(&format!(" compare {} to {}", xy.1, y2));
-                    let increasing = xy.1 > y2 as f32;
-                    Some((xy, CanyonGeometry::from_root_region(&self, increasing)))
+                    Some((xy, CanyonGeometry::from_root_region(&self)))
                 },
             },
             Some((start_xy, canyon_pre)) => {
@@ -392,8 +388,7 @@ impl FloodStitchPlan
                 },
                 Some(xy) => {
                     narrator.maybe_log(&format!("canyon_pre := ({:?}, from_root_region({:#?})", xy, self));
-                    let increasing = xy.0 >= scale.y_for(self.region.min_row);
-                    Some((xy, CanyonGeometry::from_root_region(&self, increasing)))
+                    Some((xy, CanyonGeometry::from_root_region(&self)))
                 },
             },
             Some((start_xy, canyon_pre)) => {

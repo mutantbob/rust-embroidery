@@ -23,16 +23,13 @@ pub struct CanyonGeometry
 
 impl CanyonGeometry
 {
-    pub fn from_root_region(plan: &FloodStitchPlan, row_increasing:bool) -> CanyonGeometry
+    pub fn from_root_region(plan: &FloodStitchPlan) -> CanyonGeometry
     {
-        if row_increasing != plan.row_increasing {
-            panic!("I think this might be wrong for region {}", plan.tag);
-        }
         CanyonGeometry {
             min_row: plan.region.min_row,
             row_count: plan.region.row_count,
             x_spans: plan.region.x_spans.clone(),
-            row_increasing,
+            row_increasing: plan.row_increasing,
             row0_left_to_right: plan.row0_left_to_right,
         }
     }
