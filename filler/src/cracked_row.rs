@@ -5,19 +5,18 @@ pub type Crack = (f32,CrackDirection);
 #[derive(Debug)]
 pub struct CrackedRowBuilder
 {
-    pub cracks: Vec<(f32, CrackDirection)>,
-    pub subregions: Vec<Option<FloodStitchPlan>>,
+    pub cracks: Vec<(Crack, FloodStitchPlan)>,
 }
 
 impl CrackedRowBuilder
 {
     pub fn finish(mut self, stitch_points: &[(f32,f32)], increasing:bool) -> CrackedRow
     {
-        let (cracks, subregions) = sorted_by_cracks(&self.cracks, &mut self.subregions, increasing);
+        let cracks = sorted_by_cracks(self.cracks, increasing);
+
+        let (cracks, subregions):(Vec<_>,Vec<_>) = cracks.into_iter().unzip();
 
         let runs = crack_stitch_points(stitch_points, &cracks);
-
-        //audit_directions(stitch_points, &cracks);
 
         CrackedRow {
             cracks,
@@ -57,12 +56,10 @@ pub struct CrackedRow
     pub runs: Vec<Vec<(f32,f32)>>,
 }
 
-fn sorted_by_cracks(cracks: &[Crack], subregions: &mut [Option<FloodStitchPlan>], increasing_x: bool) -> (Vec<(f32, CrackDirection)>, Vec<FloodStitchPlan>) {
-    let mut indices: Vec<usize> = (0..cracks.len()).collect();
-
-    indices.sort_by(|&a, &b| {
-        let x1 = cracks[a].0;
-        let x2 = cracks[b].0;
+fn sorted_by_cracks(mut cracks: Vec<(Crack, FloodStitchPlan)>, increasing_x: bool) -> Vec<(Crack, FloodStitchPlan)> {
+    cracks.sort_by(|a, b| {
+        let x1 = (a.0).0;
+        let x2 = (b.0).0;
         let rval = x1.partial_cmp(&x2).unwrap();
         if increasing_x {
             rval
@@ -71,18 +68,15 @@ fn sorted_by_cracks(cracks: &[Crack], subregions: &mut [Option<FloodStitchPlan>]
         }
     });
 
-    let cracks = reordered(&cracks, &indices);
-    let subregions = take_reordered(subregions, &indices);
-    (cracks, subregions)
+    cracks
 }
 
 impl CrackedRow
 {
-    pub fn builder(cracks: Vec<Crack>, subregions: Vec<Option<FloodStitchPlan>>) -> CrackedRowBuilder
+    pub fn builder(cracks: Vec<(Crack,FloodStitchPlan)>) -> CrackedRowBuilder
     {
         CrackedRowBuilder {
             cracks,
-            subregions,
         }
     }
 

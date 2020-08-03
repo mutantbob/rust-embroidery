@@ -593,12 +593,11 @@ impl FloodStitchPlan
         } else {
             panic!("cracking in the middle makes no sense")
         };
-        let others:Vec<Option<FloodStitchPlan>> = others.iter().map(|idea| {
+        let others:Vec<FloodStitchPlan> = others.iter().map(|idea| {
             let child_y_greater = idea.region.min_row > self.region.min_row + subrow as i32;
             // XXX too simple; plenty of room to improve
             idea.clone().into_plan(true, !child_y_greater)
         })
-            .map(Some)
             .collect();
 
         // if self.row_increasing == self.row_left_to_right(subrow) {
@@ -607,8 +606,7 @@ impl FloodStitchPlan
         println!("row_left_to_right({}) = {}; row_increasing={}; others = {:?}", subrow, self.row_left_to_right(subrow), self.row_increasing, &others);
 
         let row_a = subrow as i32+self.region.min_row;
-        let cracks: Vec<Crack> = others.iter()
-            .map(|opt|opt.as_ref().unwrap())
+        let cracks: Vec<(Crack, FloodStitchPlan)> = others.into_iter()
             .map(|subplan| {
                 let subplan_y_greater = row_a < subplan.region.min_row;
                 let other_row = if subplan_y_greater { 0 } else { subplan.region.row_count - 1 };
@@ -616,14 +614,14 @@ impl FloodStitchPlan
                 let rval = subplan.crack(|col| col as f32 * x_scale, other_row);
                 narrator.maybe_log(&format!("crack_top for #{} is {:?}", subplan.tag, rval));
 
-                rval
+                (rval, subplan)
             }
             )
             .collect();
 
         println!("cracks={:?}", &cracks);
 
-        CrackedRow::builder(cracks, others)
+        CrackedRow::builder(cracks)
     }
 
     fn stitch_cracked_and_others(&self, plan: &StitchFillPlan, x_scale: f32, mut cracked_runs: CrackedRow,
