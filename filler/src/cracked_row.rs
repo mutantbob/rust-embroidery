@@ -14,9 +14,18 @@ impl CrackedRowBuilder
     {
         let cracks = sorted_by_cracks(self.cracks, increasing);
 
-        let (cracks, subregions):(Vec<_>,Vec<_>) = cracks.into_iter().unzip();
+        let (cracks, mut subregions):(Vec<_>,Vec<FloodStitchPlan>) = cracks.into_iter().unzip();
 
         let runs = crack_stitch_points(stitch_points, &cracks);
+
+        if let Some(last_child) = subregions.last_mut() {
+            if let Some(points) = runs.last() {
+                if points.is_empty() {
+                    println!("flipping region {}'s last child {} because no stitches after crack", "??", last_child.tag);
+                    last_child.row_increasing = !last_child.row_increasing;
+                }
+            }
+        }
 
         CrackedRow {
             cracks,
