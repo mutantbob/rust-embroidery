@@ -247,7 +247,7 @@ pub fn lerp(x1:f32, t:f32, x2:f32) ->f32
 pub fn regionize(img: &RGBImage, color: (u8, u8, u8)) ->Vec<FloodStitchRegion>
 {
     let runs = find_horiz_runs(&img, color);
-    if true {
+    if false {
         //for runs in &multi {
             println!("horiz_runs {{");
             for run in &runs {

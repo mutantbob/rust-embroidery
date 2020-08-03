@@ -147,7 +147,7 @@ pub fn crack_stitch_points(stitch_points: &[(f32,f32)], cracks:&[Crack]) -> Vec<
     while i<cracks.len() {
 
         let cursor = index_to_crack(stitch_points, cracks[i]);
-        println!(" crack[{}] stitch_points at {} for ({},{:?})", i, cursor, cracks[i].0, cracks[i].1);
+        //println!(" crack[{}] stitch_points at {} for ({},{:?})", i, cursor, cracks[i].0, cracks[i].1);
 
         if mark > (cursor+1) as usize {
             println!("brace for impact {}>{}+1 \ncracks = {:?}\nstitch_points={:?}", mark, cursor, cracks, stitch_points);
@@ -169,10 +169,10 @@ pub fn crack_stitch_points(stitch_points: &[(f32,f32)], cracks:&[Crack]) -> Vec<
 //
 
 pub fn audit_directions(stitch_points: &[(f32, f32)], cracks: &[Crack]) {
-    println!("stitch/crack direction audit");
+    //println!("stitch/crack direction audit");
     if stitch_points.len() >= 2 {
         let increasing = stitch_points[0].0 < stitch_points[1].0;
-        println!("increasing? {}", increasing);
+        //println!("increasing? {}", increasing);
         if increasing {
             let x = (1..stitch_points.len())
                 .any(|i| stitch_points[i - 1].0 > stitch_points[i].0);
@@ -187,7 +187,7 @@ pub fn audit_directions(stitch_points: &[(f32, f32)], cracks: &[Crack]) {
                 println!("stitches = {:?}", stitch_points);
                 panic!("cracks are not all increasing");
             } else {
-                println!("{:?}", cracks);
+                //println!("{:?}", cracks);
             }
         } else {
             let x = (1..stitch_points.len())
@@ -203,7 +203,7 @@ pub fn audit_directions(stitch_points: &[(f32, f32)], cracks: &[Crack]) {
                 println!("stitches = {:?}", stitch_points);
                 panic!("cracks are not all decreasing");
             } else {
-                println!("{:?}", cracks);
+                //println!("{:?}", cracks);
             }
         }
     }

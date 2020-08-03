@@ -837,16 +837,18 @@ pub fn recurse_region_sequence(regions: &[FloodStitchRegion], handled:&mut Vec<b
             })
             .collect();
 
-        println!("recurse_region_sequence( #{} )", target_idx);
+        //println!("recurse_region_sequence( #{} )", target_idx);
         if !successor_indices.is_empty() {
-            println!("  successor planning for #{} [{}]", target_idx, successor_indices.len());
+            //println!("  successor planning for #{} [{}]", target_idx, successor_indices.len());
 
             //successor_indices.sort_by(&cmp);
 
+            /*
             println!("  successors:\t{:?})", successor_indices);
             for idx2 in successor_indices.iter() {
                 println!("    successor #{} xspan[0].x={}", idx2, regions[*idx2].x_spans[0].0);
             }
+            */
 
             successors.push(recurse_region_sequence(regions, handled, successor_indices.remove(0)));
             while !successor_indices.is_empty() {
