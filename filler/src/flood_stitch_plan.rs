@@ -5,7 +5,7 @@ use ::{Narrator, StitchFillPlan};
 use canyon_navigator::{CanyonGeometry, CanyonPrelude};
 use svg_diag::{SVGCanyonDiagram, SVGRegionDebug};
 use ImageToWorld;
-use cracked_row::{CrackDirection, crack_stitch_points, CrackedRowBuilder, CrackedRow, audit_directions, Crack};
+use cracked_row::{CrackDirection, crack_stitch_points, CrackedRowBuilder, CrackedRow, Crack};
 
 pub enum StitchTreeNode
 {
@@ -621,10 +621,7 @@ impl FloodStitchPlan
             )
             .collect();
 
-        println!("row_increasing={}; cracks={:?}", self.row_increasing, &cracks);
-        let fake_points:Vec<(f32,f32)> = cracks.iter()
-            .map(|(x, _cd)| (*x, 0.0 as f32)).collect();
-        audit_directions(&fake_points, &cracks);
+        println!("cracks={:?}", &cracks);
 
         CrackedRow::builder(cracks, others)
     }

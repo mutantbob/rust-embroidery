@@ -560,7 +560,7 @@ mod test
             ],
         };
         let plan = FloodStitchIdea::new(r1, vec![], vec![], 0)
-            .into_plan(true, true);
+            .into_plan(true, false);
 
         let mut point_list:Vec<(f32,f32)> = Vec::new();
         let pitch = 1.;
@@ -571,7 +571,7 @@ mod test
 
         //panic!("debug {:?}", point_list);
 
-        assert_eq!(point_list.len(), 1);
+        assert_eq!(point_list.len(), 2);
         assert!(point_list[0].0 > 40.*pitch);
         assert!(point_list[0].0 < 50.*pitch);
     }
