@@ -415,8 +415,8 @@ pub fn test_single_line_surrounded_cracks2()
         assert_eq!(s2.tag, 2);
         assert_eq!(s2.predecessors.len(), 0);
         assert_eq!(s2.successors.len(), 2);
-        assert_eq!(s2.successors[0].tag, 1);
-        assert_eq!(s2.successors[1].tag, 3);
+        assert_eq!(s2.successors[0].tag, 3);
+        assert_eq!(s2.successors[1].tag, 1);
 
         let plan2 = s2.clone()
             .into_plan(stitch_idea.region.left_to_right_for_other(true, &s2.region), true);

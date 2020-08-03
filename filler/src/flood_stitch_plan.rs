@@ -827,7 +827,7 @@ pub fn recurse_region_sequence(regions: &[FloodStitchRegion], handled:&mut Vec<b
     let curr = & regions[target_idx];
     handled[target_idx] = true;
 
-    let cmp :Box<dyn Fn(&usize,&usize)->Ordering> = region_comparator_startx_rev(regions, true);
+    //let cmp :Box<dyn Fn(&usize,&usize)->Ordering> = region_comparator_startx_rev(regions, true);
 
     let mut successors :Vec<FloodStitchIdea> = Vec::new();
     {
@@ -843,7 +843,7 @@ pub fn recurse_region_sequence(regions: &[FloodStitchRegion], handled:&mut Vec<b
         if !successor_indices.is_empty() {
             println!("  successor planning for #{} [{}]", target_idx, successor_indices.len());
 
-            successor_indices.sort_by(&cmp);
+            //successor_indices.sort_by(&cmp);
 
             println!("  successors:\t{:?})", successor_indices);
             for idx2 in successor_indices.iter() {
@@ -857,7 +857,7 @@ pub fn recurse_region_sequence(regions: &[FloodStitchRegion], handled:&mut Vec<b
                     successors.push(recurse_region_sequence(regions, handled, child_idx));
                 }
             }
-            successors.reverse();
+            //successors.reverse();
         }
     }
 
@@ -875,7 +875,7 @@ pub fn recurse_region_sequence(regions: &[FloodStitchRegion], handled:&mut Vec<b
         if !predecessor_indices.is_empty() {
             println!("  predecessor planning for #{} [{}]", target_idx, predecessor_indices.len());
 
-            predecessor_indices.sort_by(&cmp);
+            //predecessor_indices.sort_by(&cmp);
 
             println!("  predecessors:\t{:?}", predecessor_indices);
 
@@ -889,25 +889,27 @@ pub fn recurse_region_sequence(regions: &[FloodStitchRegion], handled:&mut Vec<b
                     predecessors.push(recurse_region_sequence(regions, handled, child_idx));
                 }
             }
-            predecessors.reverse();
+            //predecessors.reverse();
 
             if curr.row_count<2 {
                 // XXX ugh
                 let row0 = curr.min_row;
-                let crack_for = |a:&FloodStitchIdea| {
-                    let subplan_y_greater = a.region.min_row >= row0;
-                    let row9 = if subplan_y_greater {
-                        0
-                    } else {
-                        a.region.row_count - 1
-                    };
-                    a.crack(|x|x, row9, true)
-                };
                 successors.append(&mut predecessors);
-                successors.sort_by(region_comparator_startx_rev0(true));
+                //successors.sort_by(region_comparator_startx_rev0(true));
 
-                for x in &successors {
-                    println!("crack is {:?} for {:?}", crack_for(x), x)
+                if false {
+                    let crack_for = |a: &FloodStitchIdea| {
+                        let subplan_y_greater = a.region.min_row >= row0;
+                        let row9 = if subplan_y_greater {
+                            0
+                        } else {
+                            a.region.row_count - 1
+                        };
+                        a.crack(|x| x, row9, true)
+                    };
+                    for x in &successors {
+                        println!("crack is {:?} for {:?}", crack_for(x), x)
+                    }
                 }
 
                 if !predecessors.is_empty() {
