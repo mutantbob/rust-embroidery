@@ -12,6 +12,7 @@ pub struct FloodStitchRegion
 {
     pub min_row: i32,
     pub row_count: usize,
+    /// these spans are inclusive, so max_x = x_spans[i].1 is included in the region
     pub x_spans: Vec<(i32,i32)>,
 }
 
@@ -602,7 +603,7 @@ pub fn debug_harvest_subregion_first_stitches(subnodes: &StitchTree) -> Vec<(usi
 }
 
 #[cfg(test)]
-mod test
+pub mod test
 {
     use super::*;
     use ::StitchFillPattern;
@@ -851,7 +852,7 @@ mod test
         Ok(())
     }
 
-    fn tatami4(pitch: f32) -> StitchFillPlan {
+    pub fn tatami4(pitch: f32) -> StitchFillPlan {
         StitchFillPlan::new(0., pitch, StitchFillPattern::tatami(4.), 0.)
     }
 

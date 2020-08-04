@@ -773,7 +773,7 @@ fn touching(before: &FloodStitchRegion, after: &FloodStitchRegion) -> bool
     let first_after = after.x_spans[0];
     let last_before = before.x_spans[before.x_spans.len() - 1];
 
-    max(first_after.0, last_before.0) < min(first_after.1, last_before.1)
+    max(first_after.0, last_before.0) <= min(first_after.1, last_before.1)
 }
 
 pub fn region_comparator_startx_rev0(left_to_right:bool)
@@ -949,4 +949,52 @@ pub fn sequence_regions(regions: Vec<FloodStitchRegion>, scale_info: &Option<Sca
         .map(|(_i,r)| r).collect();
 
     Some((rval, orphans))
+}
+
+
+#[cfg(test)]
+mod test
+{
+    use flood_stitch_plan::{touching, recurse_region_sequence};
+    use flood_fill::FloodStitchRegion;
+    use pixel_run::PixelRun;
+    use tests::{rectangular_pixel_run, dump_stitches};
+    use svg_diag::SVGCanyonDiagram;
+    use crate::flood_fill::test::tatami4;
+
+    #[test]
+    fn test_touching_1()
+    {
+        let pr1 = PixelRun {
+            row: 0,
+            min_x: 10,
+            max_x: 20,
+        };
+        let pr2 = PixelRun {
+            row: 1,
+            min_x: 9,
+            max_x: 9,
+        };
+        let pr3 = PixelRun {
+            row: 1,
+            min_x: 10,
+            max_x: 10,
+        };
+        let pr4 = PixelRun {
+            row: 1,
+            min_x: 20,
+            max_x: 20,
+        };
+        let pr5 = PixelRun {
+            row: 1,
+            min_x: 21,
+            max_x: 21,
+        };
+
+        assert_eq!(touching(&FloodStitchRegion::new(&[pr1]), &FloodStitchRegion::new(&[pr2]) ), false);
+        assert_eq!(touching(&FloodStitchRegion::new(&[pr1]), &FloodStitchRegion::new(&[pr3]) ), true);
+        assert_eq!(touching(&FloodStitchRegion::new(&[pr1]), &FloodStitchRegion::new(&[pr4]) ), true);
+        assert_eq!(touching(&FloodStitchRegion::new(&[pr1]), &FloodStitchRegion::new(&[pr5]) ), false);
+    }
+
 }

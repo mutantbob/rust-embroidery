@@ -233,7 +233,7 @@ fn test_canyon_2()
     }
 }
 
-fn dump_stitches(node : StitchTreeNode)
+pub fn dump_stitches(node : StitchTreeNode)
     ->Result<(), std::io::Error>
 {
 
