@@ -637,24 +637,17 @@ impl FloodStitchPlan
         for (si, succ) in others.iter().enumerate() {
             let partial = cracked_runs.runs.remove(0);
             narrator.maybe_log(&format!("others[{}] = p{} : cracked run {:?}", si, succ.tag, partial ));
-            if si > 0 || partial.len() > 1 {
-                let tree = canyon_prelude.maybe_consume_canyon_pre(narrator, diag, partial.first());
-                rval.push(tree);
+            if canyon_prelude.incompatible(&succ) {
+                if canyon_prelude.canyon_pre.is_some() && si > 0 {
+                    panic!("i need to understand how this is possible");
+                }
+                if let Some(tree) = canyon_prelude.maybe_consume_canyon_pre(narrator, diag, partial.first()) {
+                    rval.push(tree);
+                }
+            }
+            if si > 0 || partial.len()>1 {
                 rval.push(StitchTreeNode::Plain(partial))
             }
-
-/*
-            let child_y_lesser = succ.region.min_row+succ.region.row_count as i32 <= self.region.min_row;
-            let last_crack = si + 1 >= others.len();
-            let no_stitches_after_crack = last_crack && match cracked_runs.runs.len() {
-                0 => true,
-                1 => cracked_runs.runs[0].is_empty(),
-                _ => false
-            };
-            let child_row_increasing = if child_y_lesser { !no_stitches_after_crack } else { no_stitches_after_crack };
-            let other_left_to_right = self.region.left_to_right_for_other(self.row0_left_to_right, &succ.region);
-            let succ = succ.into_plan(other_left_to_right, child_row_increasing);
-*/
 
             narrator.maybe_log(&format!("other.tag = {}", succ.tag));
 
@@ -670,8 +663,9 @@ impl FloodStitchPlan
             if partial.len() > 1 {
                 narrator.maybe_log(&format!("after cracks : cracked run {:?}", partial));
 
-                let tree = canyon_prelude.maybe_consume_canyon_pre(narrator, diag, partial.first());
-                rval.push(tree);
+                if let Some(tree) = canyon_prelude.maybe_consume_canyon_pre(narrator, diag, partial.first()) {
+                    rval.push(tree);
+                }
 
                 rval.push(StitchTreeNode::Plain(partial));
             }

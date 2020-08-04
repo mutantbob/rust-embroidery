@@ -529,26 +529,46 @@ impl CanyonPrelude
     pub fn maybe_consume_canyon_pre(&mut self,
                                     narrator:&mut Narrator,
                                     diag:&mut SVGCanyonDiagram, debug_next_point: Option<&(f32, f32)>)
-        ->StitchTreeNode    {
-        let stitches: StitchTreeNode = if let Some((cursor_xy, canyon_geometry) ) = &self.canyon_pre {
+        ->Option<StitchTreeNode>
+    {
+        if let Some((cursor_xy, canyon_geometry) ) = self.canyon_pre.take() {
             let tree =
-            {
-                //let mut narrator2 = Narrator::chain("CYN:\t", narrator);
-                calculate_run(*cursor_xy, self.x_scale, self.y_scale, canyon_geometry, 3.,
-                              &mut Narrator::chain("CYN:\t", narrator), diag)
-            };
+                {
+                    //let mut narrator2 = Narrator::chain("CYN:\t", narrator);
+                    calculate_run(cursor_xy, self.x_scale, self.y_scale, &canyon_geometry, 3.,
+                                  &mut Narrator::chain("CYN:\t", narrator), diag)
+                };
             let count = tree.count_points();
             narrator.maybe_log(&format!("canyon run; starts {:?}, ends {:?}, added {} stitches, resume stitching at {:?}",
-                                        *cursor_xy,
+                                        cursor_xy,
                                         tree.last_point(), // XXX fix this
                                         count,
                                         debug_next_point));
-            self.canyon_pre = None;
+            Some(tree)
+        } else {
+            None
+        }
+    }
 
-            tree
-        } else { StitchTreeNode::Empty };
-
-        stitches
+    pub fn incompatible(&self, plan: &FloodStitchPlan)
+        ->bool
+    {
+        if let Some( (_, geom)) = &self.canyon_pre {
+            if geom.row_increasing != plan.row_increasing {
+                return true;
+            }
+            // println!("geom.row_increasing = {}; geom.rows {}+{}; plan.rows {}+{}", geom.row_increasing, geom.min_row, geom.row_count, plan.region.min_row, plan.region.row_count);
+            if geom.row_increasing {
+                let y1 = geom.min_row + geom.row_count as i32;
+                // println!("{} == {}", plan.region.min_row, y1);
+                plan.region.min_row != y1
+            } else {
+                let y1 = plan.region.min_row + plan.region.row_count as i32;
+                geom.min_row != y1
+            }
+        } else {
+            false
+        }
     }
 }
 
@@ -559,7 +579,7 @@ mod test
 {
     use flood_fill::FloodStitchRegion;
     use flood_stitch_plan::FloodStitchIdea;
-    use canyon_navigator::{calculate_run, CanyonGeometry};
+    use canyon_navigator::{calculate_run, CanyonGeometry, CanyonPrelude};
     use svg_diag::SVGCanyonDiagram;
     use Narrator;
     use tests::rectangular_pixel_run;
@@ -608,5 +628,48 @@ mod test
         let canyon = CanyonGeometry::concat(&plan);
         let node = calculate_run((-20.0, 0.0), 1.0, 1.0, &canyon, 4., &mut Narrator::stdout(), &mut SVGCanyonDiagram::none());
         println!("{:?}", node);
+    }
+
+    #[test]
+    fn test_incompatible_1()
+    {
+        let r1 = FloodStitchRegion::new(&rectangular_pixel_run(10,20, 0,10));
+        let r2 = FloodStitchRegion::new(&rectangular_pixel_run(30,40, 0,10));
+        let r3 = FloodStitchRegion::new(&rectangular_pixel_run(10,40, 10,20));
+        let idea1 = FloodStitchIdea::new(r1.clone(), vec![], vec![], 1);
+        let idea3 = FloodStitchIdea::new(r3.clone(), vec![], vec![], 3);
+
+        let xy0 = (0.0, 0.0);
+
+        {
+            let cp = CanyonPrelude::new(1.0, 1.0, None);
+            let p3 = idea3.clone().into_plan(true, true);
+            assert_eq!(cp.incompatible(&p3), false)
+        }
+        {
+            let p1 = idea1.clone().into_plan(true, true);
+            let p3 = idea3.clone().into_plan(true, true);
+            let cp = CanyonPrelude::new(1.0, 1.0, Some((xy0, CanyonGeometry::from_root_region(&p1))));
+            assert_eq!(cp.incompatible(&p3), false)
+        }
+        {
+            let p1 = idea1.clone().into_plan(true, true);
+            let p3 = idea3.clone().into_plan(true, false);
+            let cp = CanyonPrelude::new(1.0, 1.0, Some((xy0, CanyonGeometry::from_root_region(&p1))));
+            assert_eq!(cp.incompatible(&p3), true)
+        }
+        {
+            let p1 = idea1.clone().into_plan(true, true);
+            let p3 = idea3.clone().into_plan(true, true);
+            let cp = CanyonPrelude::new(1.0, 1.0, Some((xy0, CanyonGeometry::from_root_region(&p3))));
+            assert_eq!(cp.incompatible(&p1), true)
+        }
+
+        {
+            let p1 = idea1.clone().into_plan(true, false);
+            let p3 = idea3.clone().into_plan(true, false);
+            let cp = CanyonPrelude::new(1.0, 1.0, Some((xy0, CanyonGeometry::from_root_region(&p3))));
+            assert_eq!(cp.incompatible(&p1), false)
+        }
     }
 }

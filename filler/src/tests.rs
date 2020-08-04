@@ -436,7 +436,7 @@ pub fn test_single_line_surrounded_cracks2()
 
     {
         let x1 = tree.as_subregion().and_then(|(_tag, tree0)| {
-            tree0.nodes[3].as_subregion()
+            tree0.nodes[2].as_subregion()
         });
         let (tag, subnodes) = x1.unwrap();
 
