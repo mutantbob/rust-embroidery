@@ -235,8 +235,15 @@ impl CanyonParams
         //println!("calculate_run(,{:?},", start_xy);
         let y_for_subrow = |row:i32| -(plan.min_row + row)as f32 * self.scale_y;
 
+        {
+            let end_y = y_for_subrow(plan.row_count as i32);
+            if y0 < end_y { // because y coordinates flip when going from row space to embroidery space
+                panic!("y0={} < end_y={}", y0, end_y);
+            }
+        }
+
         let y1 = y_for_subrow(0);
-        let row0 = max(0, 1+ ((y1-y0) / self.scale_y +0.00001).floor() as i32) as usize;
+        let row0 = max(0, 1+ ((y1-y0) / self.scale_y +0.00001).ceil() as i32) as usize;
         narrator.maybe_log(&format!("row for {} = {} *{} +{} ", y0, row0, self.scale_y, y1));
         if row0 < plan.row_count {
             let (mut min_dxdy, mut max_dxdy) = calc_dxdys(x0, y0, &plan, row0, self.scale_x, self.scale_y, diag);
