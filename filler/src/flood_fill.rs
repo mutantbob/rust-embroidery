@@ -58,7 +58,7 @@ impl FloodStitchRegion
 impl Debug for FloodStitchRegion
 {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
-        f.debug_struct("FloodStitchPlan")
+        f.debug_struct("FloodStitchRegion")
             .field("min_row", &self.min_row)
             .field("row_count", &self.row_count)
             .field("x_spans", &format!("{:?}", self.x_spans))

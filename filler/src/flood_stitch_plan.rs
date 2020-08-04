@@ -252,10 +252,10 @@ pub fn assert_increasing_minx(ideas: &[FloodStitchIdea], anchor_row: i32)
 #[derive(Debug, Clone)]
 pub struct FloodStitchIdea
 {
+    pub tag: usize, // just used in debugging
     pub region: FloodStitchRegion,
     pub successors: Vec<FloodStitchIdea>, // the stuff to stitch after we stitch our core, or maybe before if we're reversed.
     pub predecessors: Vec<FloodStitchIdea>, // the stuff to stitch before we stitch our core
-    pub tag: usize, // just used in debugging
 }
 
 impl FloodStitchIdea
@@ -301,13 +301,12 @@ impl FloodStitchIdea
 #[derive(Debug)]
 pub struct FloodStitchPlan
 {
-    pub region: FloodStitchRegion,
-    pub successors: Vec<FloodStitchIdea>, // the stuff to stitch after we stitch our core, or maybe before if we're reversed.
-    pub predecessors: Vec<FloodStitchIdea>, // the stuff to stitch before we stitch our core
     pub tag: usize, // just used in debugging
-
+    pub region: FloodStitchRegion,
     pub row0_left_to_right: bool, // what direction would a forward stitch of region.min_row go?
     pub row_increasing: bool,
+    pub successors: Vec<FloodStitchIdea>, // the stuff to stitch after we stitch our core, or maybe before if we're reversed.
+    pub predecessors: Vec<FloodStitchIdea>, // the stuff to stitch before we stitch our core
 }
 
 impl FloodStitchPlan
