@@ -915,8 +915,10 @@ pub mod test
 
         let cracks = plan.cracks_for_row(0, 1.1, &mut narrator);
         println!("cracks = {:?}", cracks);
-        let runs = plan.cracked_runs_for_row(0, 1.1, &fill_plan, &mut narrator);
+        let runs = plan.cracked_runs_for_row(0, 1.1, true, &fill_plan, &mut narrator);
         println!("runs = {:?}", runs);
+
+        // XXx were you going to test anything else?
     }
 
     #[test]
@@ -935,7 +937,7 @@ pub mod test
 
         let cracks = plan.cracks_for_row(0, pitch, &mut narrator);
         println!("cracks = {:?}", cracks);
-        let runs = plan.cracked_runs_for_row(0, pitch, &fill_plan, &mut narrator);
+        let runs = plan.cracked_runs_for_row(0, pitch, true, &fill_plan, &mut narrator);
         println!("runs = {:?}", runs);
 
         let node = plan.stitch_(None, &fill_plan, pitch, None, &mut SVGCanyonDiagram::none());

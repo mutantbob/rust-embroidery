@@ -1,4 +1,5 @@
 use flood_stitch_plan::FloodStitchPlan;
+use std::fmt::{Debug, Formatter};
 
 pub type Crack = (f32,CrackDirection);
 
@@ -10,19 +11,21 @@ pub struct CrackedRowBuilder
 
 impl CrackedRowBuilder
 {
-    pub fn finish(mut self, stitch_points: &[(f32,f32)], increasing:bool) -> CrackedRow
+    pub fn finish(mut self, stitch_points: &[(f32,f32)], increasing_x:bool, can_be_final: bool) -> CrackedRow
     {
-        let cracks = sorted_by_cracks(self.cracks, increasing);
+        let cracks = sorted_by_cracks(self.cracks, increasing_x);
 
         let (cracks, mut subregions):(Vec<_>,Vec<FloodStitchPlan>) = cracks.into_iter().unzip();
 
         let runs = crack_stitch_points(stitch_points, &cracks);
 
-        if let Some(last_child) = subregions.last_mut() {
-            if let Some(points) = runs.last() {
-                if points.is_empty() {
-                    println!("flipping region {}'s last child {} because no stitches after crack", "??", last_child.tag);
-                    last_child.row_increasing = !last_child.row_increasing;
+        if can_be_final {
+            if let Some(last_child) = subregions.last_mut() {
+                if let Some(points) = runs.last() {
+                    if points.len() <= 1 {
+                        println!("flipping region {}'s last child {} because no stitches after crack", "??", last_child.tag);
+                        last_child.row_increasing = !last_child.row_increasing;
+                    }
                 }
             }
         }
@@ -37,27 +40,6 @@ impl CrackedRowBuilder
 
 //
 
-pub fn reordered<T:Clone>(orig: &[T], indices: &[usize]) -> Vec<T>
-{
-    let mut rval = Vec::new();
-    for index in indices {
-        rval.push(orig[*index].clone())
-    }
-    rval
-}
-
-pub fn take_reordered<T>(orig: &mut [Option<T>], indices: &[usize]) -> Vec<T>
-{
-    let mut rval:Vec<T> = Vec::new();
-    for index in indices {
-        rval.push(orig[*index].take().unwrap())
-    }
-    rval
-}
-
-//
-
-#[derive(Debug)]
 pub struct CrackedRow
 {
     pub cracks: Vec<Crack>,
@@ -89,6 +71,17 @@ impl CrackedRow
         }
     }
 
+}
+
+impl Debug for CrackedRow
+{
+    fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
+        f.debug_struct("CrackedRow")
+            .field("cracks", &self.cracks)
+            .field("subregions", &self.subregions)
+            .field("runs", &format!("{:?}", self.runs))
+            .finish()
+    }
 }
 
 

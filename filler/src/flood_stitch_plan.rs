@@ -448,7 +448,7 @@ impl FloodStitchPlan
 
         if self.region.row_count>1 {
             {
-                let cracked_runs = self.cracked_runs_for_row(0, x_scale, plan, &mut narrator);
+                let cracked_runs = self.cracked_runs_for_row(0, x_scale, false, plan, &mut narrator);
 
                 narrator.maybe_log(&format!("cracked_runs_for_row(0,...) = {:?}", cracked_runs));
                 let mut points = self.stitch_cracked_and_others(plan, x_scale, cracked_runs, &mut narrator, canyon_pre, diag);
@@ -463,13 +463,13 @@ impl FloodStitchPlan
             narrator.maybe_log(&format!("ends_left_to_right={};\t row[{}].left_to_right={}",
                                         self.ends_left_to_right(), self.region.row_count - 1, self.row_left_to_right(self.region.row_count - 1)));
             {
-                let cracked_runs = self.cracked_runs_for_row(self.region.row_count - 1, x_scale, plan, &mut narrator);
+                let cracked_runs = self.cracked_runs_for_row(self.region.row_count - 1, x_scale, true, plan, &mut narrator);
 
                 rval.append(&mut self.stitch_cracked_and_others(plan, x_scale, cracked_runs, &mut narrator, canyon_pre, diag));
             }
         } else {
 
-            let cracked_runs = self.cracked_runs_for_row(0, x_scale, plan, &mut narrator);
+            let cracked_runs = self.cracked_runs_for_row(0, x_scale, true, plan, &mut narrator);
 
             rval.append(&mut self.stitch_cracked_and_others(plan, x_scale, cracked_runs, &mut narrator, canyon_pre, diag));
         }
@@ -492,7 +492,7 @@ impl FloodStitchPlan
         narrator.maybe_log(&format!("  prev_stitch_point = {:?}", prev_stitch_point));
         narrator.maybe_log(&format!("  self = {:#?}", self));
 
-        let cracked_runs = self.cracked_runs_for_row(self.region.row_count - 1, x_scale, plan, &mut narrator);
+        let cracked_runs = self.cracked_runs_for_row(self.region.row_count - 1, x_scale, false, plan, &mut narrator);
 
         let canyon_pre: Option<((f32, f32), CanyonGeometry)> = self.combine_canyon_prelude_backward(prev_stitch_point, canyon_pre, &mut narrator, &ImageToWorld::new(x_scale, plan.pitch));
 
@@ -511,13 +511,13 @@ impl FloodStitchPlan
             {
                 narrator.maybe_log(&format!("ends_left_to_right={};\t row[{}].left_to_right={}",
                                             self.ends_left_to_right(), 0, self.row_left_to_right(0)));
-                let cracked_runs = self.cracked_runs_for_row(0, x_scale, plan, &mut narrator);
+                let cracked_runs = self.cracked_runs_for_row(0, x_scale, true, plan, &mut narrator);
 
                 rval.append(&mut self.stitch_cracked_and_others(plan, x_scale, cracked_runs, &mut narrator, None, diag));
             }
         } else {
             //panic!("some reason");
-            let cracked_runs = self.cracked_runs_for_row(0, x_scale, plan, &mut narrator);
+            let cracked_runs = self.cracked_runs_for_row(0, x_scale, true, plan, &mut narrator);
 
             rval.append(&mut self.stitch_cracked_and_others(plan, x_scale, cracked_runs, &mut narrator, canyon_pre, diag));
         }
@@ -551,7 +551,7 @@ impl FloodStitchPlan
         (x, y)
     }
 
-    pub fn cracked_runs_for_row(&self, subrow: usize, x_scale:f32, plan: &super::StitchFillPlan, narrator: &mut Narrator) -> CrackedRow
+    pub fn cracked_runs_for_row(&self, subrow: usize, x_scale:f32, can_be_final: bool, plan: &super::StitchFillPlan, narrator: &mut Narrator) -> CrackedRow
     {
         println!("cracked_runs_for_row({},...);  [{}+{}) in region {}", subrow, self.region.min_row, self.region.row_count as i32, self.tag);
         let cracks = self.cracks_for_row(subrow, x_scale, narrator);
@@ -566,9 +566,9 @@ impl FloodStitchPlan
 
         let l2r = self.row_left_to_right(subrow) == self.row_increasing;
 
-        let rval = cracks.finish(&first_row_points, l2r);
+        let rval = cracks.finish(&first_row_points, l2r, can_be_final);
 
-        println!("result = {:?}", rval);
+        println!("result = {:#?}", rval);
 
         rval
     }
@@ -961,6 +961,8 @@ mod test
     use tests::{rectangular_pixel_run, dump_stitches};
     use svg_diag::SVGCanyonDiagram;
     use crate::flood_fill::test::tatami4;
+    use cracked_row::CrackedRow;
+    use Narrator;
 
     #[test]
     fn test_touching_1()
@@ -997,4 +999,57 @@ mod test
         assert_eq!(touching(&FloodStitchRegion::new(&[pr1]), &FloodStitchRegion::new(&[pr5]) ), false);
     }
 
+    #[test]
+    fn test_successor_tail_1()
+    {
+        let r0 = FloodStitchRegion::new(&rectangular_pixel_run(10, 20, 0, 10));
+        let r1 = FloodStitchRegion::new(&rectangular_pixel_run(10, 15, 10, 20));
+
+        let regions = [r0, r1];
+        let mut handled = vec![false; regions.len()];
+        let idea = recurse_region_sequence(&regions, &mut handled, 0);
+
+        assert_eq!(idea.tag, 0);
+        assert_eq!(idea.successors.len(), 1);
+
+        let plan = idea.into_plan(true, true);
+
+        let pitch = 1.0;
+        let cracks = plan.cracked_runs_for_row(plan.region.row_count-1, pitch, true, &tatami4(pitch), &mut Narrator::new("/tmp/narrator_test_successor_tail.txt"));
+
+        assert_eq!(cracks.subregions.len(), 1);
+        assert_eq!(cracks.subregions[0].row_increasing, true);
+
+        let node = plan.stitch_(None, &tatami4(pitch), pitch, None, &mut SVGCanyonDiagram::none());
+
+        dump_stitches(node);
+    }
+
+    /* not yet smart enough to tail this case
+    #[test]
+    fn test_successor_tail_2()
+    {
+        let r0 = FloodStitchRegion::new(&rectangular_pixel_run(10, 20, 0, 10));
+        let r1 = FloodStitchRegion::new(&rectangular_pixel_run(10, 15, 10, 20));
+
+        let regions = [r0, r1];
+        let mut handled = vec![false; regions.len()];
+        let idea = recurse_region_sequence(&regions, &mut handled, 0);
+
+        assert_eq!(idea.tag, 0);
+        assert_eq!(idea.successors.len(), 1);
+
+        let plan = idea.into_plan(false, true);
+
+        let pitch = 1.0;
+        let cracks = plan.cracked_runs_for_row(plan.region.row_count-1, pitch, true, &tatami4(pitch), &mut Narrator::new("/tmp/narrator_test_successor_tail.txt"));
+
+        assert_eq!(cracks.subregions.len(), 1);
+        assert_eq!(cracks.subregions[0].row_increasing, true);
+
+        let node = plan.stitch_(None, &tatami4(pitch), pitch, None, &mut SVGCanyonDiagram::none());
+
+        dump_stitches(node);
+    }
+    */
 }
