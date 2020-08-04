@@ -71,15 +71,13 @@ impl CanyonGeometry
     pub fn concatenated(&self, next: &FloodStitchPlan) ->CanyonGeometry
     {
         let next_region = &next.region;
+        if next_region.min_row != self.min_row + self.row_count as i32 {
+            println!("self = {:#?}", self);
+            println!("next = {:#?}", &next);
+            panic!("concatenation incorrect; {} != {}+{}", next_region.min_row, self.min_row, self.row_count)
+        }
         if self.row_increasing {
-            if next_region.min_row != self.min_row + self.row_count as i32 {
-                panic!("concatenation incorrect; {} != {}+{}", next_region.min_row, self.min_row, self.row_count)
-            }
-        } else {
             panic!("is the world backwards?");
-            if next_region.min_row + next_region.row_count as i32 != self.min_row {
-                panic!("concatenation incorrect; {}+{} != {}", next_region.min_row, next_region.row_count, self.min_row)
-            }
         }
         let row_count = self.row_count + next_region.row_count;
         let mut x_spans = self.x_spans.clone();
@@ -96,21 +94,17 @@ impl CanyonGeometry
 
     ///
     #[allow(clippy::collapsible_if)]
-    pub fn preconcatenated(&self, next: &FloodStitchPlan) ->CanyonGeometry
+    pub fn preconcatenated(&self, prev: &FloodStitchPlan) ->CanyonGeometry
     {
-        if !self.row_increasing {
-            if next.region.min_row != self.min_row + self.row_count as i32 {
-                panic!("concatenation incorrect; {} != {}+{}", next.region.min_row, self.min_row, self.row_count)
-            }
-        } else {
-            panic!("is the world backwards?");
-            if next.region.min_row + next.region.row_count as i32 != self.min_row {
-                panic!("concatenation incorrect; {}+{} != {}", next.region.min_row, next.region.row_count, self.min_row)
-            }
+        if prev.region.min_row + prev.region.row_count as i32 != self.min_row {
+            panic!("preconcatenation incorrect; {}+{} != {}", prev.region.min_row, prev.region.row_count, self.min_row)
         }
-        let row_count = self.row_count + next.region.row_count;
-        let mut x_spans = self.x_spans.clone();
-        x_spans.extend_from_slice(&next.region.x_spans);
+        if !self.row_increasing {
+            panic!("is the world backwards? self.increasing={}; prev.row_increasing={}; self.min_row={}, self.row_count={}, prev.min_row={}", self.row_increasing, prev.row_increasing, self.min_row, self.row_count, prev.region.min_row);
+        }
+        let row_count = self.row_count + prev.region.row_count;
+        let mut x_spans = prev.region.x_spans.clone();
+        x_spans.extend_from_slice(&self.x_spans);
 
         CanyonGeometry {
             min_row: self.min_row,

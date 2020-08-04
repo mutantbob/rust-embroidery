@@ -373,12 +373,12 @@ impl FloodStitchPlan
             Some((start_xy, canyon_pre)) => {
                 narrator.maybe_log(&format!("canyon_pre := ({:?}, canyon_pre.concatenated(from_root_region({:#?})) )", start_xy, self.region));
 
-                Some((start_xy, canyon_pre.concatenated(self)))
+                Some((start_xy, canyon_pre.preconcatenated(self)))
             },
         }
     }
 
-    // when stitching backwards, sometimes you need to canyon run with decreasing y
+
     fn combine_canyon_prelude_backward(&self, prev_stitch_point: Option<(f32, f32)>, canyon_pre: Option<((f32, f32), CanyonGeometry)>, narrator: &mut Narrator, scale:&ImageToWorld) -> Option<((f32, f32), CanyonGeometry)> {
         match canyon_pre {
             None => match prev_stitch_point {
@@ -394,7 +394,7 @@ impl FloodStitchPlan
             Some((start_xy, canyon_pre)) => {
                 narrator.maybe_log(&format!("canyon_pre := ({:?}, canyon_pre.preconcatenated(from_root_region({:#?})) )", start_xy, self.region));
 
-                Some((start_xy, canyon_pre.preconcatenated(self)))
+                Some((start_xy, canyon_pre.concatenated(self)))
             },
         }
     }
