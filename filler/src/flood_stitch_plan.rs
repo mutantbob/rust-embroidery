@@ -1,10 +1,10 @@
 use std::fmt::{Debug, Formatter};
 use std::cmp::{max,min,Ordering};
-use flood_fill::{L2, ScaleInfo, FloodStitchRegion};
-use ::{StitchFillPlan,ImageToWorld, Narrator};
+use flood_fill::{ScaleInfo, FloodStitchRegion};
+use ::{StitchFillPlan, Narrator};
 use canyon_navigator::{CanyonGeometry, CanyonPrelude};
 use svg_diag::{SVGCanyonDiagram, SVGRegionDebug};
-use cracked_row::{CrackDirection, crack_stitch_points, CrackedRowBuilder, CrackedRow, Crack};
+use cracked_row::{CrackDirection, CrackedRowBuilder, CrackedRow, Crack};
 
 pub enum StitchTreeNode
 {
@@ -357,7 +357,7 @@ impl FloodStitchPlan
         (x_mapping(col), dir)
     }
 
-    fn combine_canyon_prelude_forward(&self, prev_stitch_point: Option<(f32, f32)>, canyon_pre: Option<((f32, f32), CanyonGeometry)>, narrator: &mut Narrator, scale:&ImageToWorld) -> Option<((f32, f32), CanyonGeometry)> {
+    fn combine_canyon_prelude_forward(&self, prev_stitch_point: Option<(f32, f32)>, canyon_pre: Option<((f32, f32), CanyonGeometry)>, narrator: &mut Narrator) -> Option<((f32, f32), CanyonGeometry)> {
         match canyon_pre {
             None => match prev_stitch_point {
                 None => {
@@ -378,7 +378,9 @@ impl FloodStitchPlan
     }
 
 
-    fn combine_canyon_prelude_backward(&self, prev_stitch_point: Option<(f32, f32)>, canyon_pre: Option<((f32, f32), CanyonGeometry)>, narrator: &mut Narrator, scale:&ImageToWorld) -> Option<((f32, f32), CanyonGeometry)> {
+    fn combine_canyon_prelude_backward(&self, prev_stitch_point: Option<(f32, f32)>, canyon_pre: Option<((f32, f32), CanyonGeometry)>, narrator: &mut Narrator) -> Option<((f32, f32), CanyonGeometry)> {
+
+
         match canyon_pre {
             None => match prev_stitch_point {
                 None => {
@@ -431,14 +433,16 @@ impl FloodStitchPlan
         let mut narrator:Narrator = Narrator::new(&format!("/tmp/narrator_region{}.txt", self.tag));
 
         narrator.maybe_log(&format!("forward_{} {{", self.tag));
+        narrator.maybe_log(&format!("  row0_left_to_right = {}", self.row0_left_to_right));
         narrator.maybe_log(&format!("  prev_stitch_point = {:?}", prev_stitch_point));
+        narrator.maybe_log(&format!("  self = {:#?}", self));
 
         {
             let (x,y) = self.region.debug_diagram_middle();
             narrator.maybe_log(&format!("region {},{}", x, y));
         }
 
-        let mut canyon_pre = self.combine_canyon_prelude_forward(prev_stitch_point, canyon_pre, &mut narrator, &ImageToWorld::new(x_scale, plan.pitch));
+        let mut canyon_pre = self.combine_canyon_prelude_forward(prev_stitch_point, canyon_pre, &mut narrator);
 
 
         let mut rval = Vec::<StitchTreeNode>::new();
@@ -494,7 +498,7 @@ impl FloodStitchPlan
 
         let cracked_runs = self.cracked_runs_for_row(self.region.row_count - 1, x_scale, false, plan, &mut narrator);
 
-        let canyon_pre: Option<((f32, f32), CanyonGeometry)> = self.combine_canyon_prelude_backward(prev_stitch_point, canyon_pre, &mut narrator, &ImageToWorld::new(x_scale, plan.pitch));
+        let canyon_pre: Option<((f32, f32), CanyonGeometry)> = self.combine_canyon_prelude_backward(prev_stitch_point, canyon_pre, &mut narrator);
 
         let mut rval: Vec<StitchTreeNode> = Vec::new();
         if self.region.row_count>1 {
@@ -673,39 +677,6 @@ impl FloodStitchPlan
 
         rval
     }
-
-    // sometimes the previous region ends in the middle of the first scanline of the current region,
-    // and we have to insert some stitches to bridge the exit of the previous and the start of the current
-    fn stitch_cracked_pre_run(&self, plan: &StitchFillPlan, x_scale: f32, prev_x: f32, prev_y: f32)
-                              -> StitchTreeNode
-    {
-        let row = 0;
-        let (x1, y1) = self.first_stitch_point(|row| plan.y_for_row(self.region.min_row + row as i32), x_scale);
-        if L2(x1 - prev_x, y1 - prev_y) > 4. {
-            // that jump from previous to this row is long enough that we should do something about it.
-            let dir = if self.row_left_to_right(row) {
-                CrackDirection::OrLesser
-            } else {
-                CrackDirection::OrGreater
-            };
-            let cracks: Vec<(f32, CrackDirection)> = vec![(prev_x, dir)];
-            let mut runs = {
-                let mut row_stitches = Vec::new();
-                self.stitch_a_row(row, plan, x_scale, &mut row_stitches);
-                crack_stitch_points(&row_stitches, &cracks)
-            };
-            //println!("previous stitched point {},{}", prev_x, prev_y);
-            //println!("stitch_cracked_pre_run;\t{:?};\t{:?}", &cracks, runs);
-            let mut run: Vec<(f32, f32)> = runs.remove(0);
-            run.reverse();
-            run.pop();
-
-            StitchTreeNode::Plain(run)
-        } else {
-            StitchTreeNode::Empty
-        }
-    }
-
 
     pub fn stitch_core<I>(&self, plan: &super::StitchFillPlan, x_scale:f32, range:I)
         -> StitchTreeNode

@@ -11,7 +11,7 @@ pub struct CrackedRowBuilder
 
 impl CrackedRowBuilder
 {
-    pub fn finish(mut self, stitch_points: &[(f32,f32)], increasing_x:bool, can_be_final: bool) -> CrackedRow
+    pub fn finish(self, stitch_points: &[(f32,f32)], increasing_x:bool, can_be_final: bool) -> CrackedRow
     {
         let cracks = sorted_by_cracks(self.cracks, increasing_x);
 
