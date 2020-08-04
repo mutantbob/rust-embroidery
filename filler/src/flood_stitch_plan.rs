@@ -370,7 +370,8 @@ impl FloodStitchPlan
                 },
             },
             Some((start_xy, canyon_pre)) => {
-                narrator.maybe_log(&format!("canyon_pre := ({:?}, canyon_pre.concatenated(from_root_region({:#?})) )", start_xy, self.region));
+                narrator.maybe_log(&format!("canyon_pre is {:#?}", canyon_pre));
+                narrator.maybe_log(&format!("canyon_pre := ({:?}, canyon_pre.preconcatenated({:#?}) )", start_xy, self.region));
 
                 Some((start_xy, canyon_pre.preconcatenated(self)))
             },
@@ -393,7 +394,8 @@ impl FloodStitchPlan
                 },
             },
             Some((start_xy, canyon_pre)) => {
-                narrator.maybe_log(&format!("canyon_pre := ({:?}, canyon_pre.preconcatenated(from_root_region({:#?})) )", start_xy, self.region));
+                narrator.maybe_log(&format!("canyon_pre is {:#?}", canyon_pre));
+                narrator.maybe_log(&format!("canyon_pre := ({:?}, canyon_pre.concatenated({:#?}) )", start_xy, self.region));
 
                 Some((start_xy, canyon_pre.concatenated(self)))
             },
