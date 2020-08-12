@@ -17,7 +17,7 @@ pub mod baste_maze;
 use flood_fill::{L2, ScaleInfo};
 use canyon_navigator::CanyonGeometry;
 use svg_diag::{SVGCanyonDiagram, SVGRegionDebug};
-use flood_stitch_plan::{StitchTreeNode, FloodStitchPlan, FloodStitchIdea};
+use flood_stitch_plan::{StitchTreeNode, FloodStitchPlan, assemble_contiguous_regions};
 pub use baste_maze::baste_maze;
 
 pub fn stitch_point_list(es: &mut EmbroideryStitcher, point_list: &mut Vec<(f32,f32)>) -> Result<(), std::io::Error>
@@ -222,53 +222,34 @@ pub fn image_to_stitches(stitch_points: &mut Vec<(f32,f32)>, img:RGBImage, color
     println!("{:?}", regions);
 
     let mut region_debug = SVGRegionDebug::new("/tmp/sequence.svg").ok();
-    loop {
-        let tack = if do_baste_maze {
-            let tack: Vec<(f32, f32)> = baste_maze(&img, (0, 0, 255), (plan.pitch / x_scale * 8.) as usize, 8);
-            let tack: Vec<(f32, f32)> = tack.iter().map(|xy| (xy.0 * x_scale, -xy.1 * plan.pitch)).collect();
-            Some(tack)
-        } else {
-            None
-        };
 
-        if let Some((idea, orphans)) = flood_stitch_plan::sequence_regions(regions, &Some(ScaleInfo { x: x_scale, y: plan.pitch }), &mut region_debug) {
-            println!("region sequence {:?}", idea);
+    let mut tack = if do_baste_maze {
+        let tack: Vec<(f32, f32)> = baste_maze(&img, (0, 0, 255), (plan.pitch / x_scale * 8.) as usize, 8);
+        let tack: Vec<(f32, f32)> = tack.iter().map(|xy| (xy.0 * x_scale, -xy.1 * plan.pitch)).collect();
+        Some(tack)
+    } else {
+        None
+    };
 
-            if degenerate(&idea) {
-                println!("skipping degenerate region {:?}", idea);
-            } else {
-                let mission = idea.into_plan(true, true);
+    let ideas = assemble_contiguous_regions(&mut regions, &mut region_debug, &Some(ScaleInfo{
+        x:x_scale,
+        y:plan.pitch,
+    }));
 
-                let (x0, y0) = mission.first_stitch_point(|row| -plan.y_for_row(row as i32), x_scale);
+    for idea in ideas {
+        let mission = idea.into_plan(true, true);
 
-                if let Some(tack) = tack {
-                    let run = bridge_from_baste_maze_to_flood_start(x_scale, plan.pitch, &tack, &mission, (x0, y0));
-                    run.transfer(stitch_points);
-                }
+        let (x0, y0) = mission.first_stitch_point(|row| -plan.y_for_row(row as i32), x_scale);
 
-                let node = mission.stitch_(None, plan, x_scale, None, &mut SVGCanyonDiagram::none());
-                node.transfer(stitch_points);
-                //mission.stitch(stitch_points, plan, x_scale, None, &mut SVGCanyonDiagram::none());
-            }
-
-            if !orphans.is_empty() {
-                regions = orphans;
-            } else {
-                break
-            }
-        } else {
-            break
+        if let Some(tack) = tack.take() {
+            let run = bridge_from_baste_maze_to_flood_start(x_scale, plan.pitch, &tack, &mission, (x0, y0));
+            run.transfer(stitch_points);
         }
+
+        let node = mission.stitch_(None, plan, x_scale, None, &mut SVGCanyonDiagram::none());
+        node.transfer(stitch_points);
+        //mission.stitch(stitch_points, plan, x_scale, None, &mut SVGCanyonDiagram::none());
     }
-}
-
-pub fn degenerate(idea: &FloodStitchIdea) ->bool {
-    if idea.region.row_count !=1 { return false }
-
-    let x0 = idea.region.x_spans[0];
-    if x0.0 < x0.1 { return false}
-
-    idea.successors.is_empty() && idea.predecessors.is_empty()
 }
 
 pub fn stitch_baste_ending_near(tack: &[(f32,f32)], flood_stitch_start:(f32, f32), stitch_points: &mut Vec<(f32,f32)>)

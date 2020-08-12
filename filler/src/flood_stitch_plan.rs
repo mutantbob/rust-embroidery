@@ -717,22 +717,31 @@ impl FloodStitchPlan
 
 //
 
-pub fn find_index_of_least<T,F>(list: &[T], cmp: F ) ->Option<usize>
+pub fn find_index_of_least<T,F>(list: &[T], excluded: &[bool], cmp: F ) ->Option<usize>
 where
     F: Fn(&T,&T)->Ordering,
 {
     if list.is_empty() {
         return None;
     }
-    let mut rval = 0;
+    let mut rval = None;
 
-    for i in 1..list.len() {
-        if let Ordering::Less = cmp(&list[i], &list[rval]) {
-            rval = i;
+    for i in 0..list.len() {
+        if excluded[i] {
+            continue
+        }
+
+        match rval {
+            Some(other) => {
+                if Ordering::Less == cmp(&list[i], &list[other]) {
+                    rval = Some(i)
+                }
+            }
+            None => { rval = Some(i) }
         }
     }
 
-    Some(rval)
+    rval
 }
 
 fn touching(before: &FloodStitchRegion, after: &FloodStitchRegion) -> bool
@@ -741,6 +750,15 @@ fn touching(before: &FloodStitchRegion, after: &FloodStitchRegion) -> bool
     let last_before = before.x_spans[before.x_spans.len() - 1];
 
     max(first_after.0, last_before.0) <= min(first_after.1, last_before.1)
+}
+
+pub fn degenerate(idea: &FloodStitchIdea) ->bool {
+    if idea.region.row_count !=1 { return false }
+
+    let x0 = idea.region.x_spans[0];
+    if x0.0 < x0.1 { return false}
+
+    idea.successors.is_empty() && idea.predecessors.is_empty()
 }
 
 pub fn region_comparator_startx_rev0(left_to_right:bool)
@@ -778,6 +796,36 @@ pub fn region_comparator_startx_rev<'a>(regions: &'a [FloodStitchRegion], left_t
             bx.cmp(&ax)
         })
     }
+}
+
+pub fn assemble_contiguous_regions(regions: &mut Vec<FloodStitchRegion>, region_debug: &mut Option<SVGRegionDebug>, scale_info: &Option<ScaleInfo>) -> Vec<FloodStitchIdea> {
+    let mut handled = vec![false; regions.len()];
+    let mut ideas: Vec<FloodStitchIdea> = Vec::new();
+    loop {
+        let first_idx = find_index_of_least(&regions, &handled, |a, b| a.min_row.cmp(&b.min_row));
+        if let Some(first_idx) = first_idx {
+            let idea = recurse_region_sequence(&regions, &mut handled, first_idx);
+            if !degenerate(&idea) {
+                ideas.push(idea)
+            } else {
+                println!("skipping degenerate region {:?}", idea);
+            }
+        } else {
+            break;
+        }
+    }
+
+    if let Some(svg) = region_debug.as_mut() {
+        for (i, region) in regions.iter().enumerate() {
+            let _ = svg.dump_region(region, Some(&format!("{}", i)),
+                                    scale_info);
+        }
+
+        for idea in &ideas {
+            let _ = svg.dump_flood_plan(&idea, scale_info);
+        }
+    }
+    ideas
 }
 
 pub fn recurse_region_sequence(regions: &[FloodStitchRegion], handled:&mut Vec<bool>, target_idx: usize)
@@ -888,11 +936,12 @@ pub fn recurse_region_sequence(regions: &[FloodStitchRegion], handled:&mut Vec<b
     }
 }
 
+/// @deprecated
 pub fn sequence_regions(regions: Vec<FloodStitchRegion>, scale_info: &Option<ScaleInfo>, region_debug: &mut Option<SVGRegionDebug>) -> Option<(FloodStitchIdea, Vec<FloodStitchRegion>)>
 {
-    let first_idx = find_index_of_least(&regions, |a,b| a.min_row.cmp(&b.min_row))?;
-
     let mut handled = vec![false; regions.len()];
+
+    let first_idx = find_index_of_least(&regions, &handled, |a,b| a.min_row.cmp(&b.min_row))?;
 
     let rval = recurse_region_sequence(&regions, &mut handled, first_idx);
 
@@ -928,7 +977,6 @@ mod test
     use tests::{rectangular_pixel_run, dump_stitches};
     use svg_diag::SVGCanyonDiagram;
     use crate::flood_fill::test::tatami4;
-    use cracked_row::CrackedRow;
     use Narrator;
 
     #[test]
