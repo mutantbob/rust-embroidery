@@ -504,7 +504,7 @@ pub mod baste_maze {
             //println!("first solid cell at {},{}", x0,y0);
             let u = x0 / x_res;
             let v = y0 / y_res;
-            let start = (u,v);
+            let blockiness = (u, v);
 
             maze.set_first_cell(u,v);
             maze.scout_adjacent_cells(u,v, img, color);
@@ -534,7 +534,7 @@ pub mod baste_maze {
 
             // build stitch list
 
-            maze.stitch_from(&mut point_list, start.0, start.1, 0);
+            maze.stitch_from(&mut point_list, blockiness.0, blockiness.1, 0);
         }
 
         point_list
