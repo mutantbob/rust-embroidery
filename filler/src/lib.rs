@@ -1,4 +1,5 @@
 extern crate embroidery_stitcher;
+extern crate rand;
 
 use std::fs::File;
 use std::io::Write;
@@ -11,12 +12,13 @@ pub mod svg_diag;
 pub mod pixel_run;
 pub mod flood_stitch_plan;
 pub mod cracked_row;
+pub mod baste_maze;
 
 use flood_fill::{L2, ScaleInfo};
 use canyon_navigator::CanyonGeometry;
 use svg_diag::{SVGCanyonDiagram, SVGRegionDebug};
 use flood_stitch_plan::{StitchTreeNode, FloodStitchPlan, FloodStitchIdea};
-pub use flood_fill::baste_maze::baste_maze;
+pub use baste_maze::baste_maze;
 
 pub fn stitch_point_list(es: &mut EmbroideryStitcher, point_list: &mut Vec<(f32,f32)>) -> Result<(), std::io::Error>
 {
