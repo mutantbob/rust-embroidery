@@ -663,7 +663,7 @@ pub mod test
         }, PixelRun {
             row:3,min_x:70, max_x:80,
         }]);
-        match sequence_regions(vec![r1,r2, r3], &None) {
+        match sequence_regions(vec![r1,r2, r3], &None, &mut None) {
             None => assert!(false),
             Some((plan, orphans)) => {
                 //assert_eq!(!plan.row_increasing, false);
@@ -720,7 +720,7 @@ pub mod test
         }, PixelRun {
             row:3,min_x:70, max_x:80,
         }]);
-        match sequence_regions(vec![r1,r2, r3, r4],&None) {
+        match sequence_regions(vec![r1,r2, r3, r4],&None, &mut None) {
             None => assert!(false),
             Some((plan,orphans)) => {
                 //assert_eq!(!plan.row_increasing, false);
@@ -835,7 +835,7 @@ pub mod test
         let (idea, _orphans) = sequence_regions(vec![
             rect(10,10, 20,30),
             rect(20,5, -10, 30)
-        ],&None).unwrap();
+        ],&None, &mut None).unwrap();
 
         let plan = idea.into_plan(true, true);
 
@@ -864,7 +864,7 @@ pub mod test
         let (idea, _orphans) = sequence_regions(vec![
             rect(10,9, 20,30),
             rect(19,5, 20, 60)
-        ],&None).unwrap();
+        ],&None, &mut None).unwrap();
 
         let pitch = 1.;
         let stitch_plan = StitchFillPlan::new(0., pitch, StitchFillPattern::tatami(4.), 0.);

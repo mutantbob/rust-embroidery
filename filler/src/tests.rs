@@ -135,7 +135,7 @@ fn test_crackings_1()
     let region1 = rectangular_pixel_run(15, 30, 10, 20);
 
     {
-        let (idea, _orphans) = sequence_regions(vec![region0, FloodStitchRegion::new(&region1)], &None).unwrap();
+        let (idea, _orphans) = sequence_regions(vec![region0, FloodStitchRegion::new(&region1)], &None, &mut None).unwrap();
 
         let plan = idea.into_plan(true, true);
         let x = plan.cracks_for_row(plan.region.row_count-1, 0.1, &mut Narrator::stdout());
@@ -373,7 +373,7 @@ pub fn test_single_line_surrounded_cracks()
     ];
 
 
-    let (idea, _orphans) = sequence_regions(regions, &None).unwrap();
+    let (idea, _orphans) = sequence_regions(regions, &None, &mut None).unwrap();
 
     println!("{:#?}", &idea);
 
@@ -404,7 +404,7 @@ pub fn test_single_line_surrounded_cracks2()
     ];
 
 
-    let (stitch_idea, _orphans) = sequence_regions(regions, &None).unwrap();
+    let (stitch_idea, _orphans) = sequence_regions(regions, &None, &mut None).unwrap();
 
     println!("{:?}", &stitch_idea);
 

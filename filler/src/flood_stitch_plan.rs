@@ -888,7 +888,7 @@ pub fn recurse_region_sequence(regions: &[FloodStitchRegion], handled:&mut Vec<b
     }
 }
 
-pub fn sequence_regions(regions: Vec<FloodStitchRegion>, scale_info: &Option<ScaleInfo>) -> Option<(FloodStitchIdea, Vec<FloodStitchRegion>)>
+pub fn sequence_regions(regions: Vec<FloodStitchRegion>, scale_info: &Option<ScaleInfo>, region_debug: &mut Option<SVGRegionDebug>) -> Option<(FloodStitchIdea, Vec<FloodStitchRegion>)>
 {
     let first_idx = find_index_of_least(&regions, |a,b| a.min_row.cmp(&b.min_row))?;
 
@@ -902,7 +902,7 @@ pub fn sequence_regions(regions: Vec<FloodStitchRegion>, scale_info: &Option<Sca
         println!("handled = {:?}", handled);
     }
 
-    if let Ok(mut svg) = SVGRegionDebug::new("/tmp/sequence.svg") {
+    if let Some(svg) = region_debug.as_mut() {
         for (i,region) in regions.iter().enumerate() {
             let _ = svg.dump_region(region, Some(&format!("{}",i)),
                                     scale_info);

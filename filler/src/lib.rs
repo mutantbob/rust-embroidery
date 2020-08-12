@@ -14,8 +14,8 @@ pub mod cracked_row;
 
 use flood_fill::{L2, ScaleInfo};
 use canyon_navigator::CanyonGeometry;
-use svg_diag::SVGCanyonDiagram;
-use flood_stitch_plan::{StitchTreeNode, FloodStitchPlan};
+use svg_diag::{SVGCanyonDiagram, SVGRegionDebug};
+use flood_stitch_plan::{StitchTreeNode, FloodStitchPlan, FloodStitchIdea};
 pub use flood_fill::baste_maze::baste_maze;
 
 pub fn stitch_point_list(es: &mut EmbroideryStitcher, point_list: &mut Vec<(f32,f32)>) -> Result<(), std::io::Error>
@@ -219,6 +219,7 @@ pub fn image_to_stitches(stitch_points: &mut Vec<(f32,f32)>, img:RGBImage, color
     let mut regions = flood_fill::regionize(&img, color);
     println!("{:?}", regions);
 
+    let mut region_debug = SVGRegionDebug::new("/tmp/sequence.svg").ok();
     loop {
         let tack = if do_baste_maze {
             let tack: Vec<(f32, f32)> = baste_maze(&img, (0, 0, 255), (plan.pitch / x_scale * 8.) as usize, 8);
@@ -228,7 +229,7 @@ pub fn image_to_stitches(stitch_points: &mut Vec<(f32,f32)>, img:RGBImage, color
             None
         };
 
-        if let Some((idea, orphans)) = flood_stitch_plan::sequence_regions(regions, &Some(ScaleInfo { x: x_scale, y: plan.pitch })) {
+        if let Some((idea, orphans)) = flood_stitch_plan::sequence_regions(regions, &Some(ScaleInfo { x: x_scale, y: plan.pitch }), &mut region_debug) {
             println!("region sequence {:?}", idea);
 
             let mission = idea.into_plan(true, true);
