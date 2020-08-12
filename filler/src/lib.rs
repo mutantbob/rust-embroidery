@@ -232,18 +232,22 @@ pub fn image_to_stitches(stitch_points: &mut Vec<(f32,f32)>, img:RGBImage, color
         if let Some((idea, orphans)) = flood_stitch_plan::sequence_regions(regions, &Some(ScaleInfo { x: x_scale, y: plan.pitch }), &mut region_debug) {
             println!("region sequence {:?}", idea);
 
-            let mission = idea.into_plan(true, true);
+            if degenerate(&idea) {
+                println!("skipping degenerate region {:?}", idea);
+            } else {
+                let mission = idea.into_plan(true, true);
 
-            let (x0, y0) = mission.first_stitch_point(|row| -plan.y_for_row(row as i32), x_scale);
+                let (x0, y0) = mission.first_stitch_point(|row| -plan.y_for_row(row as i32), x_scale);
 
-            if let Some(tack) = tack {
-                let run = bridge_from_baste_maze_to_flood_start(plan, x_scale, &tack, &mission, (x0, y0));
-                run.transfer(stitch_points);
+                if let Some(tack) = tack {
+                    let run = bridge_from_baste_maze_to_flood_start(x_scale, plan.pitch, &tack, &mission, (x0, y0));
+                    run.transfer(stitch_points);
+                }
+
+                let node = mission.stitch_(None, plan, x_scale, None, &mut SVGCanyonDiagram::none());
+                node.transfer(stitch_points);
+                //mission.stitch(stitch_points, plan, x_scale, None, &mut SVGCanyonDiagram::none());
             }
-
-            let node = mission.stitch_(None, plan, x_scale, None, &mut SVGCanyonDiagram::none());
-            node.transfer(stitch_points);
-            //mission.stitch(stitch_points, plan, x_scale, None, &mut SVGCanyonDiagram::none());
 
             if !orphans.is_empty() {
                 regions = orphans;
@@ -256,37 +260,53 @@ pub fn image_to_stitches(stitch_points: &mut Vec<(f32,f32)>, img:RGBImage, color
     }
 }
 
-// add the tack stitch cycle to stitch_points, ending at the tack point closest to flood_stitch_start
-pub fn bridge_from_baste_maze_to_flood_start(plan: &StitchFillPlan, x_scale: f32, tack: &[(f32, f32)], region_sequence: &FloodStitchPlan, flood_stitch_start:(f32, f32))
-    -> StitchTreeNode
+pub fn degenerate(idea: &FloodStitchIdea) ->bool {
+    if idea.region.row_count !=1 { return false }
+
+    let x0 = idea.region.x_spans[0];
+    if x0.0 < x0.1 { return false}
+
+    idea.successors.is_empty() && idea.predecessors.is_empty()
+}
+
+pub fn stitch_baste_ending_near(tack: &[(f32,f32)], flood_stitch_start:(f32, f32), stitch_points: &mut Vec<(f32,f32)>)
+    -> Option<usize>
 {
     if let Some(idx0) = index_of_closest_point(&tack, flood_stitch_start) {
         println!("{:?} closest to {:?}", tack[idx0], flood_stitch_start);
         let count = tack.len();
 
-        let mut stitch_points = Vec::new();
         for i in 0..count {
             stitch_points.push(tack[(i + 1 + idx0) % count]);
         }
+        Some(idx0)
+    } else {
+        None
+    }
+}
 
-        {
-            let params: canyon_navigator::CanyonParams = canyon_navigator::CanyonParams {
-                scale_x: x_scale,
-                scale_y: plan.pitch,
-                run_quantum: 1.,// XXX
-            };
-            println!("calculate regions_from_point_to_plan_start(); starting at {}", region_sequence.tag);
-            if let Some(route) = params.regions_from_point_to_plan_start(tack[idx0], &region_sequence) {
-                let geom = CanyonGeometry::concat(&route);
-                let mut diag = SVGCanyonDiagram::new("/tmp/canyons.svg");
-                diag.draw_canyon(&geom, tack[idx0], |xy| (xy.0 * x_scale, xy.1 * plan.pitch));
-                let run = params.calculate_run(tack[idx0], &geom, &mut Narrator::stdout(), &mut diag);
-                println!("baste to stitch [{}]", run.count_points());
-                run.transfer(&mut stitch_points);
-            }
-
-            StitchTreeNode::Plain(stitch_points)
+// add the tack stitch cycle to stitch_points, ending at the tack point closest to flood_stitch_start
+pub fn bridge_from_baste_maze_to_flood_start(x_scale: f32, y_scale: f32, tack: &[(f32, f32)], region_sequence: &FloodStitchPlan, flood_stitch_start:(f32, f32))
+    -> StitchTreeNode
+{
+    let mut stitch_points = Vec::new();
+    if let Some(idx0) = stitch_baste_ending_near(tack, flood_stitch_start, &mut stitch_points) {
+        let params: canyon_navigator::CanyonParams = canyon_navigator::CanyonParams {
+            scale_x: x_scale,
+            scale_y: y_scale,
+            run_quantum: 1.,// XXX
+        };
+        println!("calculate regions_from_point_to_plan_start(); starting at {}", region_sequence.tag);
+        if let Some(route) = params.regions_from_point_to_plan_start(tack[idx0], &region_sequence) {
+            let geom = CanyonGeometry::concat(&route);
+            let mut diag = SVGCanyonDiagram::new("/tmp/canyons.svg");
+            diag.draw_canyon(&geom, tack[idx0], |xy| (xy.0 * x_scale, xy.1 * y_scale));
+            let run = params.calculate_run(tack[idx0], &geom, &mut Narrator::stdout(), &mut diag);
+            println!("baste to stitch [{}]", run.count_points());
+            run.transfer(&mut stitch_points);
         }
+
+        StitchTreeNode::Plain(stitch_points)
     } else {
         StitchTreeNode::Empty
     }
