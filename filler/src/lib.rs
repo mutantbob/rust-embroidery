@@ -159,6 +159,9 @@ pub fn rotator1(ncols: i32, nrows: i32, theta_cw: f32) -> impl Fn(&(f32, f32)) -
     move |xy: &(f32, f32)| rotated(*xy, ncols as f32 / 2., -nrows as f32 / 2., theta_cw)
 }
 
+///
+/// cy should probably negative,
+/// because SVG's coordinate system does not match embroidery's coordinate system
 pub fn rotated(xy:(f32,f32), cx:f32, cy:f32, theta_cw:f32) ->(f32,f32)
 {
     let x1 = xy.0-cx;
