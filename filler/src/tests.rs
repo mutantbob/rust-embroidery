@@ -1,23 +1,22 @@
-use ::{StitchFillPattern, StitchFillPlan};
-use flood_stitch_plan::{FloodStitchPlan, sequence_regions, StitchTreeNode, FloodStitchIdea};
-use ::{Narrator, RGBImage};
-use pixel_run::{PixelRun, find_horiz_runs};
-use flood_stitch_plan::StitchTreeNode::*;
-use svg_diag::SVGCanyonDiagram;
-use embroidery_stitcher::{EmbroideryStitcher, ThreadColor};
-use flood_fill::{debug_harvest_subregion_first_stitches, FloodStitchRegion};
+use canyon_navigator::CanyonGeometryPlus;
 use cracked_row::CrackDirection::*;
 use cracked_row::{crack_stitch_points, index_to_crack};
-use canyon_navigator::CanyonGeometryPlus;
+use embroidery_stitcher::{EmbroideryStitcher, ThreadColor};
+use flood_fill::{debug_harvest_subregion_first_stitches, FloodStitchRegion};
+use flood_stitch_plan::StitchTreeNode::*;
+use flood_stitch_plan::{sequence_regions, FloodStitchIdea, FloodStitchPlan, StitchTreeNode};
+use pixel_run::{find_horiz_runs, PixelRun};
+use svg_diag::SVGCanyonDiagram;
+use {Narrator, RGBImage};
+use {StitchFillPattern, StitchFillPlan};
 
 #[test]
-fn test1()
-{
+fn test1() {
     let sfp = StitchFillPattern::tatami(4.);
-    assert_eq!( sfp.next_col_after_x(0, 0.0), 0);
-    assert_eq!( sfp.next_col_after_x(0, 0.1), 1);
-    assert_eq!( sfp.next_col_after_x(0, 4.), 1);
-    assert_eq!( sfp.next_col_after_x(0, 4.1), 2);
+    assert_eq!(sfp.next_col_after_x(0, 0.0), 0);
+    assert_eq!(sfp.next_col_after_x(0, 0.1), 1);
+    assert_eq!(sfp.next_col_after_x(0, 4.), 1);
+    assert_eq!(sfp.next_col_after_x(0, 4.1), 2);
 
     assert_eq!(sfp.prev_col_before_x(0, 0.0), 0);
     assert_eq!(sfp.prev_col_before_x(0, 0.1), 0);
@@ -25,23 +24,22 @@ fn test1()
     assert_eq!(sfp.prev_col_before_x(0, 4.0), 1);
     assert_eq!(sfp.prev_col_before_x(0, 4.1), 1);
 
-    assert_eq!( sfp.next_col_after_x(1, 0.0), 0);
-    assert_eq!( sfp.next_col_after_x(1, 2.0), 0);
-    assert_eq!( sfp.next_col_after_x(1, 2.1), 1);
-    assert_eq!( sfp.next_col_after_x(1, 4.), 1);
-    assert_eq!( sfp.next_col_after_x(1, 6.0), 1);
-    assert_eq!( sfp.next_col_after_x(1, 6.1), 2);
+    assert_eq!(sfp.next_col_after_x(1, 0.0), 0);
+    assert_eq!(sfp.next_col_after_x(1, 2.0), 0);
+    assert_eq!(sfp.next_col_after_x(1, 2.1), 1);
+    assert_eq!(sfp.next_col_after_x(1, 4.), 1);
+    assert_eq!(sfp.next_col_after_x(1, 6.0), 1);
+    assert_eq!(sfp.next_col_after_x(1, 6.1), 2);
 }
 
-fn forwards_4() -> Vec<(f32,f32)> {
+fn forwards_4() -> Vec<(f32, f32)> {
     let y = 7.6;
     let stitch_points = vec![(0., y), (1., y), (2., y), (3., y)];
     stitch_points
 }
 
 #[test]
-fn test2()
-{
+fn test2() {
     let stitch_points = forwards_4();
 
     assert_eq!(index_to_crack(&stitch_points, (2., OrLesser)), 2);
@@ -49,12 +47,15 @@ fn test2()
     assert_eq!(index_to_crack(&stitch_points, (0.9, OrLesser)), 0);
     assert_eq!(index_to_crack(&stitch_points, (0.9, OrGreater)), 1);
 
-    let cracks = crack_stitch_points(&stitch_points, &vec![
-        //(-4.,Before),
-        (0.9, OrGreater),
-        (2., OrGreater),
-        //(77.,After)
-    ]);
+    let cracks = crack_stitch_points(
+        &stitch_points,
+        &vec![
+            //(-4.,Before),
+            (0.9, OrGreater),
+            (2., OrGreater),
+            //(77.,After)
+        ],
+    );
 
     assert_eq!(cracks.len(), 3);
 
@@ -64,24 +65,25 @@ fn test2()
 }
 
 #[test]
-fn test_crack_backwards()
-{
-    let y=7.6;
-    let stitch_points = vec![ (3.,y), (2.,y), (1.,y), (0.,y)];
+fn test_crack_backwards() {
+    let y = 7.6;
+    let stitch_points = vec![(3., y), (2., y), (1., y), (0., y)];
     let _plan = fill_plan_a();
-    let cracks = crack_stitch_points(&stitch_points, &vec![
-        //(77., OrLesser),
-        (2.,OrLesser),
-        (0.9,OrGreater),
-        //(-4., OrLesser),
-    ]);
+    let cracks = crack_stitch_points(
+        &stitch_points,
+        &vec![
+            //(77., OrLesser),
+            (2., OrLesser),
+            (0.9, OrGreater),
+            //(-4., OrLesser),
+        ],
+    );
 
     assert_eq!(cracks.len(), 3);
 
     assert_eq!(cracks[0].as_slice(), &stitch_points[0..2]);
     assert_eq!(cracks[1].as_slice(), &stitch_points[1..3]);
     assert_eq!(cracks[2].as_slice(), &stitch_points[2..4]);
-
 }
 
 fn fill_plan_a() -> StitchFillPlan {
@@ -89,8 +91,7 @@ fn fill_plan_a() -> StitchFillPlan {
 }
 
 #[test]
-fn test_crack_backwards2()
-{
+fn test_crack_backwards2() {
     let stitch_points = backwards_4();
 
     assert_eq!(index_to_crack(&stitch_points, (2., OrLesser)), 1);
@@ -99,35 +100,37 @@ fn test_crack_backwards2()
     assert_eq!(index_to_crack(&stitch_points, (0.9, OrGreater)), 2);
 
     //let plan = StitchFillPlan::new(0., 1., StitchFillPattern::new(vec![], 1.), 0.);
-    let cracks = crack_stitch_points(&stitch_points, &vec![
-        //(77., OrLesser),
-        (2.,OrLesser),
-        (0.9,OrLesser),
-        //(-4., OrLesser),
-    ]);
+    let cracks = crack_stitch_points(
+        &stitch_points,
+        &vec![
+            //(77., OrLesser),
+            (2., OrLesser),
+            (0.9, OrLesser),
+            //(-4., OrLesser),
+        ],
+    );
 
     assert_eq!(cracks.len(), 3);
 
     assert_eq!(cracks[0].as_slice(), &stitch_points[0..2]);
     assert_eq!(cracks[1].as_slice(), &stitch_points[1..4]);
     assert_eq!(cracks[2].as_slice(), &stitch_points[3..4]);
-
 }
 
-fn backwards_4() -> Vec<(f32,f32)> {
+fn backwards_4() -> Vec<(f32, f32)> {
     let y = 7.6;
     let stitch_points = vec![(3., y), (2., y), (1., y), (0., y)];
     stitch_points
 }
 
 #[test]
-fn test_crackings_1()
-{
+fn test_crackings_1() {
     let region0_ = rectangular_pixel_run(10, 20, 0, 10);
     let region0 = FloodStitchRegion::new(&region0_);
 
     {
-        let plan: FloodStitchPlan = FloodStitchIdea::new(region0.clone(), vec![], vec![], 0).into_plan(true, true);
+        let plan: FloodStitchPlan =
+            FloodStitchIdea::new(region0.clone(), vec![], vec![], 0).into_plan(true, true);
 
         let x = plan.cracks_for_row(0, 0.1, &mut Narrator::stdout());
         assert_eq!(0, x.cracks.len());
@@ -136,55 +139,70 @@ fn test_crackings_1()
     let region1 = rectangular_pixel_run(15, 30, 10, 20);
 
     {
-        let (idea, _orphans) = sequence_regions(vec![region0, FloodStitchRegion::new(&region1)], &None, &mut None).unwrap();
+        let (idea, _orphans) = sequence_regions(
+            vec![region0, FloodStitchRegion::new(&region1)],
+            &None,
+            &mut None,
+        )
+        .unwrap();
 
         let plan = idea.into_plan(true, true);
-        let x = plan.cracks_for_row(plan.region.row_count-1, 0.1, &mut Narrator::stdout());
+        let x = plan.cracks_for_row(plan.region.row_count - 1, 0.1, &mut Narrator::stdout());
         assert_eq!(1, x.cracks.len());
     }
 }
 
-fn assert_monotonous(prefix:&str, seq:Vec<f32>)
-{
-    if seq.len()<2 {
+fn assert_monotonous(prefix: &str, seq: Vec<f32>) {
+    if seq.len() < 2 {
         return;
     }
     let mut left = seq[0];
-    let right = seq[seq.len()-1];
-    if left<right {
+    let right = seq[seq.len() - 1];
+    if left < right {
         for i in 1..(seq.len() - 1) {
             let mid = seq[i];
-            assert!(left <= mid && mid <= right, format!("{} is not monotonous : {:?}", prefix, seq));
+            assert!(
+                left <= mid && mid <= right,
+                format!("{} is not monotonous : {:?}", prefix, seq)
+            );
             left = mid;
         }
     } else {
         for i in 1..seq.len() - 1 {
             let mid = seq[i];
-            assert!(left >= mid && mid >= right, format!("{} is not monotonous : {:?}", prefix, seq));
+            assert!(
+                left >= mid && mid >= right,
+                format!("{} is not monotonous : {:?}", prefix, seq)
+            );
             left = mid;
         }
     }
 }
 
 #[test]
-fn test_canyon_1()
-{
-    let pixel_runs:Vec<PixelRun> = (20..25)
+fn test_canyon_1() {
+    let pixel_runs: Vec<PixelRun> = (20..25)
         .map(|row| PixelRun {
             row,
             min_x: 20,
-            max_x: 25
-        }).collect();
-    let region4 = FloodStitchRegion::new( &pixel_runs);
+            max_x: 25,
+        })
+        .collect();
+    let region4 = FloodStitchRegion::new(&pixel_runs);
     let stitch_plan = fill_plan_a();
     let flood_plan = FloodStitchIdea::new(region4, vec![], vec![], 4).into_plan(true, false);
     let start_xy = (22.0, -19.0);
-    let node = flood_plan.stitch_(&stitch_plan, 1.0, CanyonGeometryPlus::Start(start_xy), &mut SVGCanyonDiagram::new("/tmp/test_canyon_1.txt"));
+    let node = flood_plan.stitch_(
+        &stitch_plan,
+        1.0,
+        CanyonGeometryPlus::Start(start_xy),
+        &mut SVGCanyonDiagram::new("/tmp/test_canyon_1.txt"),
+    );
 
     println!("{:#?}", node);
 
     if let SubRegion(_, tree) = node {
-        if let ( Canyon(stitches1), Plain(stitches2) ) = (&tree.nodes[0], &tree.nodes[1]) {
+        if let (Canyon(stitches1), Plain(stitches2)) = (&tree.nodes[0], &tree.nodes[1]) {
             let seq = concat1v1(start_xy, stitches1, stitches2[0]);
 
             //println!("canyon xs = {:?}", seq);
@@ -206,25 +224,30 @@ fn concat1v1(first: (f32, f32), middle: &Vec<(f32, f32)>, last: (f32, f32)) -> V
 }
 
 #[test]
-fn test_canyon_2()
-{
-    let pixel_runs:Vec<PixelRun> = (20..25)
+fn test_canyon_2() {
+    let pixel_runs: Vec<PixelRun> = (20..25)
         .map(|row| PixelRun {
             row,
             min_x: 20,
-            max_x: 25
-        }).collect();
-    let region4 = FloodStitchRegion::new( &pixel_runs);
+            max_x: 25,
+        })
+        .collect();
+    let region4 = FloodStitchRegion::new(&pixel_runs);
     let stitch_plan = fill_plan_a();
     let flood_plan = FloodStitchIdea::new(region4, vec![], vec![], 4).into_plan(true, true);
     let start_xy = (22.0, -25.0);
-    let node = flood_plan.stitch_(&stitch_plan, 1.0, CanyonGeometryPlus::Start(start_xy), &mut SVGCanyonDiagram::new("/tmp/test_canyon_2.txt"));
+    let node = flood_plan.stitch_(
+        &stitch_plan,
+        1.0,
+        CanyonGeometryPlus::Start(start_xy),
+        &mut SVGCanyonDiagram::new("/tmp/test_canyon_2.txt"),
+    );
 
     println!("{:#?}", node);
 
     if let SubRegion(_, tree) = node {
-        if let ( Canyon(stitches1), Plain(stitches2) ) = (&tree.nodes[0], &tree.nodes[1]) {
-            let seq:Vec<(f32,f32)> = concat1v1(start_xy, stitches1, stitches2[0]);
+        if let (Canyon(stitches1), Plain(stitches2)) = (&tree.nodes[0], &tree.nodes[1]) {
+            let seq: Vec<(f32, f32)> = concat1v1(start_xy, stitches1, stitches2[0]);
 
             //println!("canyon xs = {:?}", seq);
             assert_monotonous("canyon stitches", seq.iter().map(|xy| xy.0).collect());
@@ -234,12 +257,9 @@ fn test_canyon_2()
     }
 }
 
-pub fn dump_stitches(node : StitchTreeNode)
-    ->Result<(), std::io::Error>
-{
-
-    let mut es = EmbroideryStitcher::new(vec![
-        ThreadColor::new(1, 0,0,255, "blue")], "/tmp/x.csv")?;
+pub fn dump_stitches(node: StitchTreeNode) -> Result<(), std::io::Error> {
+    let mut es =
+        EmbroideryStitcher::new(vec![ThreadColor::new(1, 0, 0, 255, "blue")], "/tmp/x.csv")?;
     es.set_svg("/tmp/x.svg");
 
     let mut stitches = Vec::new();
@@ -251,9 +271,8 @@ pub fn dump_stitches(node : StitchTreeNode)
 }
 
 #[test]
-fn test_canyon_3()
-{
-    let pixel_runs:Vec<PixelRun> = (30..70)
+fn test_canyon_3() {
+    let pixel_runs: Vec<PixelRun> = (30..70)
         .map(|row| {
             let dy = 50 - row;
             let x = ((22 * 22 - dy * dy) as f32).sqrt();
@@ -262,14 +281,20 @@ fn test_canyon_3()
                 min_x: x as i32,
                 max_x: 25,
             }
-        }).collect();
+        })
+        .collect();
     let region1 = FloodStitchRegion::new(&pixel_runs);
 
     let stitch_plan = fill_plan_a();
 
     let flood_plan = FloodStitchIdea::new(region1, vec![], vec![], 4).into_plan(true, true);
     let start_xy = (15.0, -29.0);
-    let node = flood_plan.stitch_(&stitch_plan, 1.0, CanyonGeometryPlus::Start(start_xy), &mut SVGCanyonDiagram::new("/tmp/test_canyon_2.txt"));
+    let node = flood_plan.stitch_(
+        &stitch_plan,
+        1.0,
+        CanyonGeometryPlus::Start(start_xy),
+        &mut SVGCanyonDiagram::new("/tmp/test_canyon_2.txt"),
+    );
 
     if true {
         dump_stitches(node);
@@ -279,8 +304,8 @@ fn test_canyon_3()
     println!("{:#?}", node);
 
     if let SubRegion(_, tree) = node {
-        if let ( Canyon(stitches1), Plain(stitches2) ) = (&tree.nodes[0], &tree.nodes[1]) {
-            let seq:Vec<(f32,f32)> = concat1v1(start_xy, stitches1, stitches2[0]);
+        if let (Canyon(stitches1), Plain(stitches2)) = (&tree.nodes[0], &tree.nodes[1]) {
+            let seq: Vec<(f32, f32)> = concat1v1(start_xy, stitches1, stitches2[0]);
 
             //println!("canyon xs = {:?}", seq);
             assert_monotonous("canyon stitches", seq.iter().map(|xy| xy.0).collect());
@@ -290,10 +315,8 @@ fn test_canyon_3()
     }
 }
 
-fn parse_test_image( bacon:&str, color:&(u8,u8,u8))
-    ->RGBImage
-{
-    let mut rows:Vec<Vec<bool>> = Vec::new();
+fn parse_test_image(bacon: &str, color: &(u8, u8, u8)) -> RGBImage {
+    let mut rows: Vec<Vec<bool>> = Vec::new();
     {
         let mut curr_row = Vec::new();
         for ch in bacon.chars() {
@@ -304,19 +327,23 @@ fn parse_test_image( bacon:&str, color:&(u8,u8,u8))
                 curr_row.push(ch == '#');
             }
         }
-        if curr_row.len()>0 {
+        if curr_row.len() > 0 {
             rows.push(curr_row);
         }
     }
 
     let height = rows.len();
-    let width = rows.iter().map(|row| row.len()).max().expect("why did you have zero rows?");
+    let width = rows
+        .iter()
+        .map(|row| row.len())
+        .max()
+        .expect("why did you have zero rows?");
 
     let mut rgbs = Vec::new();
     for row in 0..height {
         let bit_row = &rows[row];
         for col in 0..width {
-            let idx = (row *width + col)*3;
+            let idx = (row * width + col) * 3;
             if col < bit_row.len() && bit_row[col] {
                 rgbs.push(color.0);
                 rgbs.push(color.1);
@@ -336,9 +363,8 @@ fn parse_test_image( bacon:&str, color:&(u8,u8,u8))
 
 /// can probably get rid of this since I completely reworked flood fill
 #[test]
-fn test_fill_1()
-{
-    let fill_color = (0,0,255);
+fn test_fill_1() {
+    let fill_color = (0, 0, 255);
     let img = parse_test_image(include_str!("test_fill_1.txt"), &fill_color);
 
     let runs = find_horiz_runs(&img, fill_color);
@@ -346,12 +372,9 @@ fn test_fill_1()
     println!("{:?}", runs);
 }
 
-
-pub fn rectangular_pixel_run(x1:i32, x2:i32, y1:i32, y2:i32)
-    ->Vec<PixelRun>
-{
+pub fn rectangular_pixel_run(x1: i32, x2: i32, y1: i32, y2: i32) -> Vec<PixelRun> {
     (y1..y2)
-        .map(|y| PixelRun{
+        .map(|y| PixelRun {
             row: y,
             min_x: x1,
             max_x: x2,
@@ -360,19 +383,17 @@ pub fn rectangular_pixel_run(x1:i32, x2:i32, y1:i32, y2:i32)
 }
 
 #[test]
-pub fn test_single_line_surrounded_cracks()
-{
+pub fn test_single_line_surrounded_cracks() {
     let y0 = 0;
     let y1 = 5;
-    let y2 = y1+1;
+    let y2 = y1 + 1;
     let y3 = 10;
     let regions = vec![
-        FloodStitchRegion::new(&rectangular_pixel_run(0,7, y0,y1)),
-        FloodStitchRegion::new(&rectangular_pixel_run(10,17, y0,y1)),
-        FloodStitchRegion::new(&rectangular_pixel_run(0,40, y1,y2)),
-        FloodStitchRegion::new(&rectangular_pixel_run(5,10, y2,y3)),
+        FloodStitchRegion::new(&rectangular_pixel_run(0, 7, y0, y1)),
+        FloodStitchRegion::new(&rectangular_pixel_run(10, 17, y0, y1)),
+        FloodStitchRegion::new(&rectangular_pixel_run(0, 40, y1, y2)),
+        FloodStitchRegion::new(&rectangular_pixel_run(5, 10, y2, y3)),
     ];
-
 
     let (idea, _orphans) = sequence_regions(regions, &None, &mut None).unwrap();
 
@@ -382,28 +403,30 @@ pub fn test_single_line_surrounded_cracks()
 
     let plan = StitchFillPlan::new(0.0, pitch, StitchFillPattern::tatami(4.), 0.);
 
-
-    let tree = idea.into_plan(true, true).stitch_(&plan, pitch, CanyonGeometryPlus::None, &mut SVGCanyonDiagram::none());
+    let tree = idea.into_plan(true, true).stitch_(
+        &plan,
+        pitch,
+        CanyonGeometryPlus::None,
+        &mut SVGCanyonDiagram::none(),
+    );
     println!("{:#?}", tree);
 
     dump_stitches(tree);
 }
 
 #[test]
-pub fn test_single_line_surrounded_cracks2()
-{
+pub fn test_single_line_surrounded_cracks2() {
     let y0 = 0;
     let y1 = 5;
-    let y2 = y1+1;
+    let y2 = y1 + 1;
     let y3 = 10;
     let regions = vec![
         // FloodStitchRegion::new(&rectangular_pixel_run(0,7, y0,y1)),
-        FloodStitchRegion::new(&rectangular_pixel_run(10,17, y0,y1)),
-        FloodStitchRegion::new(&rectangular_pixel_run(20,47, y0,y1)),
-        FloodStitchRegion::new(&rectangular_pixel_run(0,40, y1,y2)),
-        FloodStitchRegion::new(&rectangular_pixel_run(1,60, y2,y3)),
+        FloodStitchRegion::new(&rectangular_pixel_run(10, 17, y0, y1)),
+        FloodStitchRegion::new(&rectangular_pixel_run(20, 47, y0, y1)),
+        FloodStitchRegion::new(&rectangular_pixel_run(0, 40, y1, y2)),
+        FloodStitchRegion::new(&rectangular_pixel_run(1, 60, y2, y3)),
     ];
-
 
     let (stitch_idea, _orphans) = sequence_regions(regions, &None, &mut None).unwrap();
 
@@ -419,9 +442,11 @@ pub fn test_single_line_surrounded_cracks2()
         assert_eq!(s2.successors[0].tag, 3);
         assert_eq!(s2.successors[1].tag, 1);
 
-        let plan2 = s2.clone()
-            .into_plan(stitch_idea.region.left_to_right_for_other(true, &s2.region), true);
-        assert_eq!( plan2.row_left_to_right(0), false);
+        let plan2 = s2.clone().into_plan(
+            stitch_idea.region.left_to_right_for_other(true, &s2.region),
+            true,
+        );
+        assert_eq!(plan2.row_left_to_right(0), false);
     }
 
     let pitch = 1.;
@@ -431,31 +456,36 @@ pub fn test_single_line_surrounded_cracks2()
     let flood_plan = stitch_idea.into_plan(true, true);
     assert_eq!(flood_plan.row_left_to_right(0), true);
     assert_eq!(flood_plan.row_left_to_right(y1 as usize), false);
-    let tree = flood_plan.stitch_(&fill_plan, pitch, CanyonGeometryPlus::None, &mut SVGCanyonDiagram::none());
+    let tree = flood_plan.stitch_(
+        &fill_plan,
+        pitch,
+        CanyonGeometryPlus::None,
+        &mut SVGCanyonDiagram::none(),
+    );
 
     println!("{:#?}", &tree);
 
     {
-        let x1 = tree.as_subregion().and_then(|(_tag, tree0)| {
-            tree0.nodes[2].as_subregion()
-        });
+        let x1 = tree
+            .as_subregion()
+            .and_then(|(_tag, tree0)| tree0.nodes[2].as_subregion());
         let (tag, subnodes) = x1.unwrap();
 
         assert_eq!(tag, 2);
 
         for subnode in &subnodes.nodes {
-            match subnode  {
-                SubRegion(tag2, _) => {println!("subregion({}, _)", tag2)},
+            match subnode {
+                SubRegion(tag2, _) => println!("subregion({}, _)", tag2),
                 Empty => {}
-                Plain(stitches) => {println!("plain ({:?})", stitches)}
-                Canyon(_) => { println!("canyon") }
+                Plain(stitches) => println!("plain ({:?})", stitches),
+                Canyon(_) => println!("canyon"),
             }
         }
 
-        let region_stitches: Vec<(usize, Option<(f32, f32)>)> = debug_harvest_subregion_first_stitches(subnodes);
+        let region_stitches: Vec<(usize, Option<(f32, f32)>)> =
+            debug_harvest_subregion_first_stitches(subnodes);
         println!(" first stitches of regions = {:?}", region_stitches);
     }
 
     dump_stitches(tree);
 }
-

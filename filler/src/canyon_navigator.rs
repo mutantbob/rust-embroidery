@@ -1,9 +1,9 @@
-use flood_stitch_plan::{FloodStitchPlan, StitchTreeNode, FloodStitchIdea};
-use std::cmp::{max,min};
-use Narrator;
-use svg_diag::SVGCanyonDiagram;
 use flood_fill::FloodStitchRegion;
+use flood_stitch_plan::{FloodStitchIdea, FloodStitchPlan, StitchTreeNode};
+use std::cmp::{max, min};
 use std::fmt::{Debug, Formatter};
+use svg_diag::SVGCanyonDiagram;
+use Narrator;
 
 /*
 this module contains logic to stitch down the "middle" of flood filled regions in preparation for
@@ -11,20 +11,17 @@ this module contains logic to stitch down the "middle" of flood filled regions i
 The goal is that this run stitch will be buried by the subsequent flood stitching.
 */
 
-pub struct CanyonGeometry
-{
+pub struct CanyonGeometry {
     pub min_row: i32,
     pub row_count: usize,
-    pub x_spans: Vec<(i32,i32)>,
+    pub x_spans: Vec<(i32, i32)>,
     /// will the x_spans be stitched from row 0..row_count ?
     pub row_increasing: bool,
     pub row0_left_to_right: bool,
 }
 
-impl CanyonGeometry
-{
-    pub fn from_root_region(plan: &FloodStitchPlan) -> CanyonGeometry
-    {
+impl CanyonGeometry {
+    pub fn from_root_region(plan: &FloodStitchPlan) -> CanyonGeometry {
         CanyonGeometry {
             min_row: plan.region.min_row,
             row_count: plan.region.row_count,
@@ -35,10 +32,9 @@ impl CanyonGeometry
     }
 
     ///
-    pub fn concat(plan: &FloodStitchPlan) -> CanyonGeometry
-    {
+    pub fn concat(plan: &FloodStitchPlan) -> CanyonGeometry {
         let min_row = plan.region.min_row;
-        let mut x_spans:Vec<(i32,i32)> = Vec::new();
+        let mut x_spans: Vec<(i32, i32)> = Vec::new();
 
         let row0_l2r = plan.row0_left_to_right;
 
@@ -55,11 +51,9 @@ impl CanyonGeometry
             row_increasing: plan.row_increasing,
             row0_left_to_right: row0_l2r,
         }
-
     }
 
-    fn append_x_spans_recurse(idea: &FloodStitchIdea, x_spans: &mut Vec<(i32, i32)>)
-    {
+    fn append_x_spans_recurse(idea: &FloodStitchIdea, x_spans: &mut Vec<(i32, i32)>) {
         let mut spans_copy = idea.region.x_spans.clone();
         x_spans.append(&mut spans_copy);
         if let Some(succ) = idea.successors.first() {
@@ -68,20 +62,22 @@ impl CanyonGeometry
     }
 
     #[allow(clippy::collapsible_if)]
-    pub fn concatenated(&self, next: &FloodStitchPlan) ->CanyonGeometry
-    {
+    pub fn concatenated(&self, next: &FloodStitchPlan) -> CanyonGeometry {
         let next_region = &next.region;
         if next_region.min_row != self.min_row + self.row_count as i32 {
             println!("self = {:#?}", self);
             println!("next = {:#?}", &next);
-            panic!("concatenation incorrect; {} != {}+{}", next_region.min_row, self.min_row, self.row_count)
+            panic!(
+                "concatenation incorrect; {} != {}+{}",
+                next_region.min_row, self.min_row, self.row_count
+            )
         }
         if self.row_increasing {
             panic!("is the world backwards?");
         }
         let row_count = self.row_count + next_region.row_count;
         let mut x_spans = self.x_spans.clone();
-        x_spans.extend_from_slice( & next_region.x_spans);
+        x_spans.extend_from_slice(&next_region.x_spans);
 
         CanyonGeometry {
             min_row: self.min_row,
@@ -94,10 +90,12 @@ impl CanyonGeometry
 
     ///
     #[allow(clippy::collapsible_if)]
-    pub fn preconcatenated(&self, prev: &FloodStitchPlan) ->CanyonGeometry
-    {
+    pub fn preconcatenated(&self, prev: &FloodStitchPlan) -> CanyonGeometry {
         if prev.region.min_row + prev.region.row_count as i32 != self.min_row {
-            panic!("preconcatenation incorrect; {}+{} != {}", prev.region.min_row, prev.region.row_count, self.min_row)
+            panic!(
+                "preconcatenation incorrect; {}+{} != {}",
+                prev.region.min_row, prev.region.row_count, self.min_row
+            )
         }
         if !self.row_increasing {
             panic!("is the world backwards? self.increasing={}; prev.row_increasing={}; self.min_row={}, self.row_count={}, prev.min_row={}", self.row_increasing, prev.row_increasing, self.min_row, self.row_count, prev.region.min_row);
@@ -115,20 +113,19 @@ impl CanyonGeometry
         }
     }
 
-    pub fn row_left_to_right(&self, row:usize) ->bool
-    {
-        self.row0_left_to_right == (row%2==0)
+    pub fn row_left_to_right(&self, row: usize) -> bool {
+        self.row0_left_to_right == (row % 2 == 0)
     }
 
-    pub fn first_stitch_point<F>(&self, y_mapping:F, x_scale:f32) -> (f32,f32)
-        where F: Fn(i32) -> f32
+    pub fn first_stitch_point<F>(&self, y_mapping: F, x_scale: f32) -> (f32, f32)
+    where
+        F: Fn(i32) -> f32,
     {
-        let row =
-            if self.row_increasing {
-                0
-            } else {
-                self.row_count - 1
-            };
+        let row = if self.row_increasing {
+            0
+        } else {
+            self.row_count - 1
+        };
         let left_to_right = self.row_left_to_right(row) == self.row_increasing;
         let x = if left_to_right {
             self.x_spans[row].0
@@ -143,11 +140,9 @@ impl CanyonGeometry
 
         (x, y)
     }
-
 }
 
-impl Debug for CanyonGeometry
-{
+impl Debug for CanyonGeometry {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
         f.debug_struct("CanyonGeometry")
             .field("min_row", &self.min_row)
@@ -161,27 +156,27 @@ impl Debug for CanyonGeometry
 
 //
 
-pub struct CanyonParams
-{
-    pub scale_x:f32,
-    pub scale_y:f32,
+pub struct CanyonParams {
+    pub scale_x: f32,
+    pub scale_y: f32,
     pub run_quantum: f32,
-
 }
 
 #[derive(Debug)]
 pub enum CanyonResult {
     HitCorner(f32, f32), // dxdy, y2
-    HomeRun(f32, f32), //end_x, end_y
+    HomeRun(f32, f32),   //end_x, end_y
 }
 
-impl CanyonParams
-{
+impl CanyonParams {
     /// stitches from `start_xy` to the begining of `plan` .  The stitches are appended to `point_list`
-    pub fn calculate_run(&self, mut start_xy:(f32,f32), meta: &CanyonGeometry,
-                         narrator: &mut Narrator, diag:&mut SVGCanyonDiagram)
-        -> StitchTreeNode
-    {
+    pub fn calculate_run(
+        &self,
+        mut start_xy: (f32, f32),
+        meta: &CanyonGeometry,
+        narrator: &mut Narrator,
+        diag: &mut SVGCanyonDiagram,
+    ) -> StitchTreeNode {
         //println!("{:?}", meta);
         narrator.maybe_log(&format!("calculate_run( start={:?},", start_xy));
         narrator.maybe_log(&format!("\t{:?},...)", &meta));
@@ -191,7 +186,7 @@ impl CanyonParams
             narrator.maybe_log(&format!("increasing? {}", meta.row_increasing));
             // this next bit is backwards, because if the region is stitched row_increasing,
             // then the canyon run to get there will be row_decreasing?
-            let cr:CanyonResult = if meta.row_increasing {
+            let cr: CanyonResult = if meta.row_increasing {
                 self.one_pass_decreasing(start_xy, &meta, narrator, diag)
             } else {
                 self.one_pass_increasing(start_xy, &meta, narrator, diag)
@@ -199,18 +194,22 @@ impl CanyonParams
             narrator.maybe_log(&format!("one_pass({}) = {:?}", meta.row_increasing, cr));
             match cr {
                 CanyonResult::HitCorner(dxdy, y4) => {
-                    let(x0,y0) = start_xy;
+                    let (x0, y0) = start_xy;
                     let max_dy = y4 - y0;
-                    let (dx, dy) = calc_clamped_dx_dy_for_length(self.run_quantum, dxdy, max_dy, narrator);
-                    narrator.maybe_log(&format!("dx={}; dy={}; y4={}; max_dy={}; run_quantum={}", dx,dy,y4, max_dy, self.run_quantum));
+                    let (dx, dy) =
+                        calc_clamped_dx_dy_for_length(self.run_quantum, dxdy, max_dy, narrator);
+                    narrator.maybe_log(&format!(
+                        "dx={}; dy={}; y4={}; max_dy={}; run_quantum={}",
+                        dx, dy, y4, max_dy, self.run_quantum
+                    ));
                     let y1 = y0 + dy;
                     let next_xy = (x0 + dx, y1);
                     narrator.maybe_log(&format!("stitch point {:?}", next_xy));
                     point_list.push(next_xy);
                     start_xy = next_xy;
-                },
-                CanyonResult::HomeRun(x9,y9) => {
-                    stitch_home_run_2(&mut point_list, start_xy, (x9,y9), self.run_quantum);
+                }
+                CanyonResult::HomeRun(x9, y9) => {
+                    stitch_home_run_2(&mut point_list, start_xy, (x9, y9), self.run_quantum);
                     break;
                 }
             }
@@ -218,10 +217,10 @@ impl CanyonParams
 
         for i in 0..point_list.len() {
             if point_list[i].0.is_nan() {
-                panic!("NaN at [{}/{}].0",i, point_list.len());
+                panic!("NaN at [{}/{}].0", i, point_list.len());
             }
             if point_list[i].1.is_nan() {
-                panic!("NaN at [{}].1",i);
+                panic!("NaN at [{}].1", i);
             }
         }
 
@@ -229,29 +228,42 @@ impl CanyonParams
     }
 
     #[allow(clippy::needless_return)]
-    pub fn one_pass_increasing(&self, start_xy:(f32, f32), plan: &CanyonGeometry,
-                               narrator: &mut Narrator, diag:&mut SVGCanyonDiagram) -> CanyonResult
-    {
+    pub fn one_pass_increasing(
+        &self,
+        start_xy: (f32, f32),
+        plan: &CanyonGeometry,
+        narrator: &mut Narrator,
+        diag: &mut SVGCanyonDiagram,
+    ) -> CanyonResult {
         narrator.maybe_log(&format!("one_pass_increasing(,{:?},", start_xy));
 
-        let (x0,y0) = start_xy;
+        let (x0, y0) = start_xy;
         //println!("calculate_run(,{:?},", start_xy);
-        let y_for_subrow = |row:i32| -(plan.min_row + row)as f32 * self.scale_y;
+        let y_for_subrow = |row: i32| -(plan.min_row + row) as f32 * self.scale_y;
 
         {
             let end_y = y_for_subrow(plan.row_count as i32);
-            if y0 < end_y { // because y coordinates flip when going from row space to embroidery space
+            if y0 < end_y {
+                // because y coordinates flip when going from row space to embroidery space
                 panic!("y0={} < end_y={}", y0, end_y);
             }
         }
 
-        narrator.maybe_log(&format!("goal is row {}; y {}", plan.row_count-1, y_for_subrow(plan.row_count as i32-1)));
+        narrator.maybe_log(&format!(
+            "goal is row {}; y {}",
+            plan.row_count - 1,
+            y_for_subrow(plan.row_count as i32 - 1)
+        ));
 
         let y1 = y_for_subrow(0);
-        let row0 = max(0, 1+ ((y1-y0) / self.scale_y +0.00001).ceil() as i32) as usize;
-        narrator.maybe_log(&format!("row for {} = {} *{} +{} ", y0, row0, self.scale_y, y1));
+        let row0 = max(0, 1 + ((y1 - y0) / self.scale_y + 0.00001).ceil() as i32) as usize;
+        narrator.maybe_log(&format!(
+            "row for {} = {} *{} +{} ",
+            y0, row0, self.scale_y, y1
+        ));
         if row0 < plan.row_count {
-            let (mut min_dxdy, mut max_dxdy) = calc_dxdys(x0, y0, &plan, row0, self.scale_x, self.scale_y, diag);
+            let (mut min_dxdy, mut max_dxdy) =
+                calc_dxdys(x0, y0, &plan, row0, self.scale_x, self.scale_y, diag);
 
             if row0 < plan.row_count {
                 for i in (row0)..plan.row_count {
@@ -260,16 +272,17 @@ impl CanyonParams
 
                     if max < min_dxdy {
                         let y2 = y_for_subrow(i as i32);
-                        narrator.maybe_log(&format!("hit corner max={}<{} ; row={}", max, min_dxdy, i));
+                        narrator
+                            .maybe_log(&format!("hit corner max={}<{} ; row={}", max, min_dxdy, i));
                         return CanyonResult::HitCorner(min_dxdy, y2);
-
                     } else if min > max_dxdy {
                         let y2 = y_for_subrow(i as i32);
-                        narrator.maybe_log(&format!("hit corner min={}>{} ; row={}", min, max_dxdy, i));
+                        narrator
+                            .maybe_log(&format!("hit corner min={}>{} ; row={}", min, max_dxdy, i));
                         return CanyonResult::HitCorner(max_dxdy, y2);
                     }
 
-                    if min>min_dxdy {
+                    if min > min_dxdy {
                         min_dxdy = min;
                     }
                     if max < max_dxdy {
@@ -279,34 +292,43 @@ impl CanyonParams
             }
 
             return self.handle_tail(start_xy, plan, min_dxdy, max_dxdy);
-
         } else {
-            let (x9, y9) = plan.first_stitch_point(|row| -(row as f32*self.scale_y), self.scale_x);
+            let (x9, y9) =
+                plan.first_stitch_point(|row| -(row as f32 * self.scale_y), self.scale_x);
             return CanyonResult::HomeRun(x9, y9);
         }
     }
 
     /// Find a route from start_x to the top of the region
     #[allow(clippy::needless_return)]
-    pub fn one_pass_decreasing(&self, start_xy:(f32, f32), plan: &CanyonGeometry, narrator:&mut Narrator, diag:&mut SVGCanyonDiagram) -> CanyonResult
-    {
-        let (x0,y0) = start_xy;
+    pub fn one_pass_decreasing(
+        &self,
+        start_xy: (f32, f32),
+        plan: &CanyonGeometry,
+        narrator: &mut Narrator,
+        diag: &mut SVGCanyonDiagram,
+    ) -> CanyonResult {
+        let (x0, y0) = start_xy;
         narrator.maybe_log(&format!("one_pass_decreasing(,{:?},", start_xy));
-        let y_for_world = |row:i32| -(row as f32*self.scale_y);
+        let y_for_world = |row: i32| -(row as f32 * self.scale_y);
         let y_for_subrow = |row| y_for_world(plan.min_row + row);
 
         let y1 = y_for_subrow(0);
-        let row0 = ((y1-y0) / self.scale_y -0.00001).ceil() as i32 -1;
-        let row0 = min(plan.row_count as i32-1, row0);
+        let row0 = ((y1 - y0) / self.scale_y - 0.00001).ceil() as i32 - 1;
+        let row0 = min(plan.row_count as i32 - 1, row0);
 
         narrator.maybe_log(&format!("goal is row {}; y {}", 0, y1));
 
         let y1b = y_for_subrow(row0);
 
-        narrator.maybe_log(&format!("row for {} = {} *{} +{}", y0, row0, self.scale_y, y1));
-        if row0 >=0 && 0. != y1b-y0 {
+        narrator.maybe_log(&format!(
+            "row for {} = {} *{} +{}",
+            y0, row0, self.scale_y, y1
+        ));
+        if row0 >= 0 && 0. != y1b - y0 {
             let row0 = row0 as usize;
-            let (mut min_dxdy, mut max_dxdy) = calc_dxdys(x0, y0, &plan, row0, self.scale_x, self.scale_y, diag);
+            let (mut min_dxdy, mut max_dxdy) =
+                calc_dxdys(x0, y0, &plan, row0, self.scale_x, self.scale_y, diag);
 
             for i in (1..row0).rev() {
                 let (min, max) = calc_dxdys(x0, y0, &plan, i, self.scale_x, self.scale_y, diag);
@@ -315,14 +337,13 @@ impl CanyonParams
                     let y2 = y_for_subrow(i as i32);
                     narrator.maybe_log(&format!("hit corner max={}<{} ; row={}", max, min_dxdy, i));
                     return CanyonResult::HitCorner(min_dxdy, y2);
-
                 } else if min > max_dxdy {
                     let y2 = y_for_subrow(i as i32);
                     narrator.maybe_log(&format!("hit corner min={}>{} ; row={}", min, max_dxdy, i));
                     return CanyonResult::HitCorner(max_dxdy, y2);
                 }
 
-                if min>min_dxdy {
+                if min > min_dxdy {
                     min_dxdy = min;
                 }
                 if max < max_dxdy {
@@ -331,7 +352,6 @@ impl CanyonParams
             }
 
             return self.handle_tail(start_xy, plan, min_dxdy, max_dxdy);
-
         } else {
             let (x9, y9) = plan.first_stitch_point(y_for_world, self.scale_x);
             return CanyonResult::HomeRun(x9, y9);
@@ -339,13 +359,18 @@ impl CanyonParams
     }
 
     #[allow(clippy::needless_return)]
-    fn handle_tail(&self, start_xy: (f32, f32), plan: &CanyonGeometry, min_dxdy:f32, max_dxdy:f32,
-    // narrator: &mut Narrator
-    ) -> CanyonResult
-    {
+    fn handle_tail(
+        &self,
+        start_xy: (f32, f32),
+        plan: &CanyonGeometry,
+        min_dxdy: f32,
+        max_dxdy: f32,
+        // narrator: &mut Narrator
+    ) -> CanyonResult {
         // narrator.maybe_log(&format!("handle_tail({:?},,{},{}", start_xy, min_dxdy, max_dxdy));
 
-        let (x9, y9) = plan.first_stitch_point(|row| (0.- row as f32*self.scale_y) , self.scale_x);
+        let (x9, y9) =
+            plan.first_stitch_point(|row| (0. - row as f32 * self.scale_y), self.scale_x);
         // narrator.maybe_log(&format!("region first_stitch_point = {},{} / canyon end", x9,y9));
 
         let dxdy = (x9 - start_xy.0) / (y9 - start_xy.1);
@@ -354,30 +379,36 @@ impl CanyonParams
         if dxdy < min_dxdy {
             return CanyonResult::HitCorner(min_dxdy, y9);
         } else if dxdy > max_dxdy {
-            return CanyonResult::HitCorner(max_dxdy, y9)
+            return CanyonResult::HitCorner(max_dxdy, y9);
         } else {
             return CanyonResult::HomeRun(x9, y9);
         }
     }
 
-
-    pub fn point_in_region(&self, region: &FloodStitchRegion, (start_x,start_y): (f32,f32)) ->bool
-    {
-        let row:i32 = (-start_y/self.scale_y).round() as i32 - region.min_row;
-        if 0<= row && row < region.row_count as i32 {
+    pub fn point_in_region(
+        &self,
+        region: &FloodStitchRegion,
+        (start_x, start_y): (f32, f32),
+    ) -> bool {
+        let row: i32 = (-start_y / self.scale_y).round() as i32 - region.min_row;
+        if 0 <= row && row < region.row_count as i32 {
             let x_span = region.x_spans[row as usize];
-            if x_span.0 as f32 *self.scale_x <= start_x && start_x <= x_span.1 as f32*self.scale_x {
+            if x_span.0 as f32 * self.scale_x <= start_x
+                && start_x <= x_span.1 as f32 * self.scale_x
+            {
                 //the start_x,start_y happens inside the region
-                return true
+                return true;
             }
         }
 
         false
     }
 
-
-    pub fn regions_from_point_to_plan_start(&self, (start_x,start_y): (f32,f32), orig: &FloodStitchPlan) -> Option<FloodStitchPlan>
-    {
+    pub fn regions_from_point_to_plan_start(
+        &self,
+        (start_x, start_y): (f32, f32),
+        orig: &FloodStitchPlan,
+    ) -> Option<FloodStitchPlan> {
         //println!("regions_from_point_to_plan_start({:?}, orig", (start_x, start_y));
 
         fn hollow_copy(src: &FloodStitchPlan) -> FloodStitchPlan {
@@ -392,12 +423,14 @@ impl CanyonParams
             }
         }
 
-        if self.point_in_region(&orig.region, (start_x,start_y)) {
+        if self.point_in_region(&orig.region, (start_x, start_y)) {
             return Some(hollow_copy(orig));
         }
 
         for successor in orig.successors.iter() {
-            if let Some(rval) = self.regions_from_point_to_idea_start((start_x, start_y), &successor) {
+            if let Some(rval) =
+                self.regions_from_point_to_idea_start((start_x, start_y), &successor)
+            {
                 let mut r2 = hollow_copy(orig);
                 r2.successors.push(rval);
                 return Some(r2);
@@ -407,8 +440,11 @@ impl CanyonParams
         None
     }
 
-    pub fn regions_from_point_to_idea_start(&self, (start_x,start_y): (f32,f32), orig: &FloodStitchIdea) -> Option<FloodStitchIdea>
-    {
+    pub fn regions_from_point_to_idea_start(
+        &self,
+        (start_x, start_y): (f32, f32),
+        orig: &FloodStitchIdea,
+    ) -> Option<FloodStitchIdea> {
         //println!("regions_from_point_to_plan_start({:?}, orig", (start_x, start_y));
 
         fn hollow_copy(src: &FloodStitchIdea) -> FloodStitchIdea {
@@ -421,12 +457,14 @@ impl CanyonParams
             }
         }
 
-        if self.point_in_region(&orig.region, (start_x,start_y)) {
+        if self.point_in_region(&orig.region, (start_x, start_y)) {
             return Some(hollow_copy(orig));
         }
 
         for successor in orig.successors.iter() {
-            if let Some(rval) = self.regions_from_point_to_idea_start((start_x, start_y), &successor) {
+            if let Some(rval) =
+                self.regions_from_point_to_idea_start((start_x, start_y), &successor)
+            {
                 let mut r2 = hollow_copy(orig);
                 r2.successors.push(rval);
                 return Some(r2);
@@ -435,13 +473,17 @@ impl CanyonParams
 
         None
     }
-
 }
 
-pub fn calculate_run(start_xy:(f32,f32), scale_x:f32, scale_y:f32, plan: &CanyonGeometry, run_quantum:f32,
-                     narrator: &mut Narrator, diag: &mut SVGCanyonDiagram)
-    -> StitchTreeNode
-{
+pub fn calculate_run(
+    start_xy: (f32, f32),
+    scale_x: f32,
+    scale_y: f32,
+    plan: &CanyonGeometry,
+    run_quantum: f32,
+    narrator: &mut Narrator,
+    diag: &mut SVGCanyonDiagram,
+) -> StitchTreeNode {
     let params = CanyonParams {
         scale_x,
         scale_y,
@@ -451,43 +493,60 @@ pub fn calculate_run(start_xy:(f32,f32), scale_x:f32, scale_y:f32, plan: &Canyon
     params.calculate_run(start_xy, plan, narrator, diag)
 }
 
-fn stitch_home_run_2(point_list: &mut Vec<(f32,f32)>, (x0,y0):(f32,f32), (x9,y9):(f32,f32), run_quantum:f32)
-{
-    let dx = x9-x0;
-    let dy = y9-y0;
-    let dist = ( dx*dx+dy*dy).sqrt();
-    let seg_count = (dist/run_quantum).ceil();
+fn stitch_home_run_2(
+    point_list: &mut Vec<(f32, f32)>,
+    (x0, y0): (f32, f32),
+    (x9, y9): (f32, f32),
+    run_quantum: f32,
+) {
+    let dx = x9 - x0;
+    let dy = y9 - y0;
+    let dist = (dx * dx + dy * dy).sqrt();
+    let seg_count = (dist / run_quantum).ceil();
 
     for i in 1..(seg_count.ceil().ceil() as i32) {
         let x = x0 + dx * i as f32 / seg_count;
         let y = y0 + dy * i as f32 / seg_count;
-        println!("{},{} = {},{} + <{},{}>*{}/{}", x,y, x0,y0, dx,dy, i, seg_count);
-        point_list.push( (x,y) );
+        println!(
+            "{},{} = {},{} + <{},{}>*{}/{}",
+            x, y, x0, y0, dx, dy, i, seg_count
+        );
+        point_list.push((x, y));
     }
 }
 
 #[allow(clippy::needless_return)]
-fn calc_dxdys(x0:f32, y0:f32, region:&CanyonGeometry, row:usize, scale_x:f32, scale_y:f32, diag:&mut SVGCanyonDiagram) ->(f32,f32)
-{
-    let y1 = -(region.min_row+row as i32) as f32 * scale_y;
+fn calc_dxdys(
+    x0: f32,
+    y0: f32,
+    region: &CanyonGeometry,
+    row: usize,
+    scale_x: f32,
+    scale_y: f32,
+    diag: &mut SVGCanyonDiagram,
+) -> (f32, f32) {
+    let y1 = -(region.min_row + row as i32) as f32 * scale_y;
     let x1 = region.x_spans[row].0 as f32 * scale_x;
     let x2 = (region.x_spans[row].1) as f32 * scale_x;
     let dy = y1 - y0;
 
-    diag.another_circle_raw((x1,y1), "#0f0");
-    diag.another_circle_raw((x2,y0), "#00f");
+    diag.another_circle_raw((x1, y1), "#0f0");
+    diag.another_circle_raw((x2, y0), "#00f");
 
-    if dy==0. {
+    if dy == 0. {
         println!("doomed canyon run {:?}", region);
-        panic!("calc_dxdys {} == {} ; -({}+{})*{}", y1, y0, region.min_row, row, scale_y);
+        panic!(
+            "calc_dxdys {} == {} ; -({}+{})*{}",
+            y1, y0, region.min_row, row, scale_y
+        );
     }
     let a_dxdy = (x1 - x0) / dy;
     //println!("{} = ({}-{})/({}-{})", a_dxdy, x1, x0, y1, y0);
-    let b_dxdy = (x2-x0)/ dy;
+    let b_dxdy = (x2 - x0) / dy;
 
     //println!("from {},{} ;\trow={}; y1={};\tdx/dy in [{},{}]", x0,y0, row, y1, a_dxdy, b_dxdy);
 
-    if a_dxdy< b_dxdy {
+    if a_dxdy < b_dxdy {
         return (a_dxdy, b_dxdy);
     } else {
         return (b_dxdy, a_dxdy);
@@ -495,16 +554,20 @@ fn calc_dxdys(x0:f32, y0:f32, region:&CanyonGeometry, row:usize, scale_x:f32, sc
 }
 
 #[allow(clippy::needless_return, clippy::collapsible_if)]
-fn calc_clamped_dx_dy_for_length(length: f32, dxdy: f32, max_dy: f32, narrator:&mut Narrator) -> (f32, f32)
-{
+fn calc_clamped_dx_dy_for_length(
+    length: f32,
+    dxdy: f32,
+    max_dy: f32,
+    narrator: &mut Narrator,
+) -> (f32, f32) {
     let (dx, dy) = calc_dx_dy_for_length(length, dxdy);
 
-    if max_dy <0.0 {
+    if max_dy < 0.0 {
         narrator.maybe_log(&format!("raw dx={}, dy={}, max_dy={}", dx, dy, max_dy));
         if dy.abs() > max_dy.abs() {
             let dy2 = max_dy;
             let dx = dx * dy2 / dy;
-            return (dx,dy2);
+            return (dx, dy2);
         } else {
             return (-dx, -dy);
         }
@@ -512,7 +575,7 @@ fn calc_clamped_dx_dy_for_length(length: f32, dxdy: f32, max_dy: f32, narrator:&
         if dy.abs() > max_dy.abs() {
             let dy2 = max_dy;
             let dx = dx * dy2 / dy;
-            return (dx,dy2);
+            return (dx, dy2);
         } else {
             return (dx, dy);
         }
@@ -531,49 +594,43 @@ fn calc_dx_dy_for_length(length: f32, dxdy: f32) -> (f32, f32) {
 //
 
 #[derive(Debug)]
-pub enum CanyonGeometryPlus
-{
+pub enum CanyonGeometryPlus {
     /// no canyon geometry
     None,
     /// a start point (the last point stitched before entering the canyon)
-    Start( (f32,f32) ),
+    Start((f32, f32)),
     /// a start point, plus some geometry from chained previous regions
-    Complex( (f32,f32), CanyonGeometry ),
+    Complex((f32, f32), CanyonGeometry),
 }
 
-impl CanyonGeometryPlus
-{
-    pub fn simple_summary(&self ) -> String
-    {
+impl CanyonGeometryPlus {
+    pub fn simple_summary(&self) -> String {
         match &self {
-            CanyonGeometryPlus::Complex(start_xy, geom) => {
-                format!("canyon_pre : {:?} ; rows {}+{} = {}", start_xy, geom.min_row, geom.row_count, geom.min_row + geom.row_count as i32)
-            },
-            CanyonGeometryPlus::Start(start_xy) => {
-                format!("canyon_pre : {:?} ", start_xy)
-            },
-            CanyonGeometryPlus::None => {
-                "no canyon_pre".to_string()
-            }
+            CanyonGeometryPlus::Complex(start_xy, geom) => format!(
+                "canyon_pre : {:?} ; rows {}+{} = {}",
+                start_xy,
+                geom.min_row,
+                geom.row_count,
+                geom.min_row + geom.row_count as i32
+            ),
+            CanyonGeometryPlus::Start(start_xy) => format!("canyon_pre : {:?} ", start_xy),
+            CanyonGeometryPlus::None => "no canyon_pre".to_string(),
         }
     }
 
-    pub fn is_some(&self) -> bool
-    {
+    pub fn is_some(&self) -> bool {
         match &self {
-            CanyonGeometryPlus::Complex(_,_) => true,
+            CanyonGeometryPlus::Complex(_, _) => true,
             CanyonGeometryPlus::Start(_) => true,
             CanyonGeometryPlus::None => false,
         }
     }
 
-    pub fn take(&mut self) -> CanyonGeometryPlus
-    {
+    pub fn take(&mut self) -> CanyonGeometryPlus {
         std::mem::replace(self, CanyonGeometryPlus::None)
     }
 
-    pub fn or(self, xy: (f32,f32)) -> CanyonGeometryPlus
-    {
+    pub fn or(self, xy: (f32, f32)) -> CanyonGeometryPlus {
         if let CanyonGeometryPlus::None = self {
             CanyonGeometryPlus::Start(xy)
         } else {
@@ -583,18 +640,14 @@ impl CanyonGeometryPlus
 }
 
 // a structure representing a canyon run leading to a stitch region
-pub struct CanyonPrelude
-{
-    x_scale:f32,
-    y_scale:f32,
+pub struct CanyonPrelude {
+    x_scale: f32,
+    y_scale: f32,
     pub canyon_pre: CanyonGeometryPlus,
 }
 
-impl CanyonPrelude
-{
-    pub fn new(x_scale:f32, y_scale:f32, canyon_pre: CanyonGeometryPlus)
-        ->CanyonPrelude
-    {
+impl CanyonPrelude {
+    pub fn new(x_scale: f32, y_scale: f32, canyon_pre: CanyonGeometryPlus) -> CanyonPrelude {
         CanyonPrelude {
             x_scale,
             y_scale,
@@ -602,34 +655,41 @@ impl CanyonPrelude
         }
     }
 
-    pub fn maybe_consume_canyon_pre(&mut self,
-                                    narrator:&mut Narrator,
-                                    diag:&mut SVGCanyonDiagram, debug_next_point: Option<&(f32, f32)>)
-        ->Option<StitchTreeNode>
-    {
-        if let CanyonGeometryPlus::Complex(cursor_xy, canyon_geometry ) = self.canyon_pre.take() {
-            let tree =
-                {
-                    //let mut narrator2 = Narrator::chain("CYN:\t", narrator);
-                    calculate_run(cursor_xy, self.x_scale, self.y_scale, &canyon_geometry, 3.,
-                                  &mut Narrator::chain("CYN:\t", narrator), diag)
-                };
+    pub fn maybe_consume_canyon_pre(
+        &mut self,
+        narrator: &mut Narrator,
+        diag: &mut SVGCanyonDiagram,
+        debug_next_point: Option<&(f32, f32)>,
+    ) -> Option<StitchTreeNode> {
+        if let CanyonGeometryPlus::Complex(cursor_xy, canyon_geometry) = self.canyon_pre.take() {
+            let tree = {
+                //let mut narrator2 = Narrator::chain("CYN:\t", narrator);
+                calculate_run(
+                    cursor_xy,
+                    self.x_scale,
+                    self.y_scale,
+                    &canyon_geometry,
+                    3.,
+                    &mut Narrator::chain("CYN:\t", narrator),
+                    diag,
+                )
+            };
             let count = tree.count_points();
-            narrator.maybe_log(&format!("canyon run; starts {:?}, ends {:?}, added {} stitches, resume stitching at {:?}",
-                                        cursor_xy,
-                                        tree.last_point(), // XXX fix this
-                                        count,
-                                        debug_next_point));
+            narrator.maybe_log(&format!(
+                "canyon run; starts {:?}, ends {:?}, added {} stitches, resume stitching at {:?}",
+                cursor_xy,
+                tree.last_point(), // XXX fix this
+                count,
+                debug_next_point
+            ));
             Some(tree)
         } else {
             None
         }
     }
 
-    pub fn incompatible(&self, plan: &FloodStitchPlan)
-        ->bool
-    {
-        if let CanyonGeometryPlus::Complex( _, geom) = &self.canyon_pre {
+    pub fn incompatible(&self, plan: &FloodStitchPlan) -> bool {
+        if let CanyonGeometryPlus::Complex(_, geom) = &self.canyon_pre {
             if geom.row_increasing != plan.row_increasing {
                 return true;
             }
@@ -651,67 +711,68 @@ impl CanyonPrelude
 //
 
 #[cfg(test)]
-mod test
-{
+mod test {
+    use canyon_navigator::{calculate_run, CanyonGeometry, CanyonGeometryPlus, CanyonPrelude};
     use flood_fill::FloodStitchRegion;
     use flood_stitch_plan::FloodStitchIdea;
-    use canyon_navigator::{calculate_run, CanyonGeometry, CanyonPrelude, CanyonGeometryPlus};
     use svg_diag::SVGCanyonDiagram;
-    use Narrator;
     use tests::rectangular_pixel_run;
+    use Narrator;
 
     #[test]
-    fn test1()
-    {
+    fn test1() {
         println!("test1()");
-        let r1:FloodStitchRegion = FloodStitchRegion {
+        let r1: FloodStitchRegion = FloodStitchRegion {
             min_row: 10,
             row_count: 5,
-            x_spans: vec![
-                (40, 50),
-                (40, 50),
-                (40, 50),
-                (40, 50),
-                (40, 50),
-            ],
+            x_spans: vec![(40, 50), (40, 50), (40, 50), (40, 50), (40, 50)],
         };
-        let plan = FloodStitchIdea::new(r1, vec![], vec![], 0)
-            .into_plan(true, false);
+        let plan = FloodStitchIdea::new(r1, vec![], vec![], 0).into_plan(true, false);
 
-        let mut point_list:Vec<(f32,f32)> = Vec::new();
+        let mut point_list: Vec<(f32, f32)> = Vec::new();
         let pitch = 1.;
         let xy1 = (42. * pitch, -10. * pitch);
-        let canyon:CanyonGeometry = CanyonGeometry::concat(&plan);
-        let node = calculate_run(xy1, pitch, pitch, &canyon, 4.,
-                                 &mut super::Narrator::stdout(), &mut SVGCanyonDiagram::new("/tmp/canyon_test1.svg"));
+        let canyon: CanyonGeometry = CanyonGeometry::concat(&plan);
+        let node = calculate_run(
+            xy1,
+            pitch,
+            pitch,
+            &canyon,
+            4.,
+            &mut super::Narrator::stdout(),
+            &mut SVGCanyonDiagram::new("/tmp/canyon_test1.svg"),
+        );
         node.transfer(&mut point_list);
 
         //panic!("debug {:?}", point_list);
 
         assert_eq!(point_list.len(), 2);
-        assert!(point_list[0].0 > 40.*pitch);
-        assert!(point_list[0].0 < 50.*pitch);
+        assert!(point_list[0].0 > 40. * pitch);
+        assert!(point_list[0].0 < 50. * pitch);
     }
 
     #[test]
-    fn test2()
-    {
-        let r1 = FloodStitchRegion::new(
-            &rectangular_pixel_run(-30, -20, -10, 0)
-        );
-        let plan = FloodStitchIdea::new(r1, vec![], vec![], 0)
-            .into_plan(true, true);
+    fn test2() {
+        let r1 = FloodStitchRegion::new(&rectangular_pixel_run(-30, -20, -10, 0));
+        let plan = FloodStitchIdea::new(r1, vec![], vec![], 0).into_plan(true, true);
         let canyon = CanyonGeometry::concat(&plan);
-        let node = calculate_run((-20.0, 0.0), 1.0, 1.0, &canyon, 4., &mut Narrator::stdout(), &mut SVGCanyonDiagram::none());
+        let node = calculate_run(
+            (-20.0, 0.0),
+            1.0,
+            1.0,
+            &canyon,
+            4.,
+            &mut Narrator::stdout(),
+            &mut SVGCanyonDiagram::none(),
+        );
         println!("{:?}", node);
     }
 
     #[test]
-    fn test_incompatible_1()
-    {
-        let r1 = FloodStitchRegion::new(&rectangular_pixel_run(10,20, 0,10));
-        let r2 = FloodStitchRegion::new(&rectangular_pixel_run(30,40, 0,10));
-        let r3 = FloodStitchRegion::new(&rectangular_pixel_run(10,40, 10,20));
+    fn test_incompatible_1() {
+        let r1 = FloodStitchRegion::new(&rectangular_pixel_run(10, 20, 0, 10));
+        let r2 = FloodStitchRegion::new(&rectangular_pixel_run(30, 40, 0, 10));
+        let r3 = FloodStitchRegion::new(&rectangular_pixel_run(10, 40, 10, 20));
         let idea1 = FloodStitchIdea::new(r1.clone(), vec![], vec![], 1);
         let idea3 = FloodStitchIdea::new(r3.clone(), vec![], vec![], 3);
 
@@ -725,26 +786,42 @@ mod test
         {
             let p1 = idea1.clone().into_plan(true, true);
             let p3 = idea3.clone().into_plan(true, true);
-            let cp = CanyonPrelude::new(1.0, 1.0, CanyonGeometryPlus::Complex(xy0, CanyonGeometry::from_root_region(&p1)));
+            let cp = CanyonPrelude::new(
+                1.0,
+                1.0,
+                CanyonGeometryPlus::Complex(xy0, CanyonGeometry::from_root_region(&p1)),
+            );
             assert_eq!(cp.incompatible(&p3), false)
         }
         {
             let p1 = idea1.clone().into_plan(true, true);
             let p3 = idea3.clone().into_plan(true, false);
-            let cp = CanyonPrelude::new(1.0, 1.0, CanyonGeometryPlus::Complex(xy0, CanyonGeometry::from_root_region(&p1)));
+            let cp = CanyonPrelude::new(
+                1.0,
+                1.0,
+                CanyonGeometryPlus::Complex(xy0, CanyonGeometry::from_root_region(&p1)),
+            );
             assert_eq!(cp.incompatible(&p3), true)
         }
         {
             let p1 = idea1.clone().into_plan(true, true);
             let p3 = idea3.clone().into_plan(true, true);
-            let cp = CanyonPrelude::new(1.0, 1.0, CanyonGeometryPlus::Complex(xy0, CanyonGeometry::from_root_region(&p3)));
+            let cp = CanyonPrelude::new(
+                1.0,
+                1.0,
+                CanyonGeometryPlus::Complex(xy0, CanyonGeometry::from_root_region(&p3)),
+            );
             assert_eq!(cp.incompatible(&p1), true)
         }
 
         {
             let p1 = idea1.clone().into_plan(true, false);
             let p3 = idea3.clone().into_plan(true, false);
-            let cp = CanyonPrelude::new(1.0, 1.0, CanyonGeometryPlus::Complex(xy0, CanyonGeometry::from_root_region(&p3)));
+            let cp = CanyonPrelude::new(
+                1.0,
+                1.0,
+                CanyonGeometryPlus::Complex(xy0, CanyonGeometry::from_root_region(&p3)),
+            );
             assert_eq!(cp.incompatible(&p1), false)
         }
     }

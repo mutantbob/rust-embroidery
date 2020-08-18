@@ -1,63 +1,59 @@
 use super::RGBImage;
-use std::cmp::{max,min};
-use svg_diag::{SVGRegionDebug};
-use std::fmt::{Formatter, Debug};
-use pixel_run::{PixelRun, SearchDirection, find_horiz_runs};
 pub use flood_stitch_plan::sequence_regions;
+use pixel_run::{find_horiz_runs, PixelRun, SearchDirection};
+use std::cmp::{max, min};
+use std::fmt::{Debug, Formatter};
+use svg_diag::SVGRegionDebug;
 
 //
 
 #[derive(Clone)]
-pub struct FloodStitchRegion
-{
+pub struct FloodStitchRegion {
     pub min_row: i32,
     pub row_count: usize,
     /// these spans are inclusive, so max_x = x_spans[i].1 is included in the region
-    pub x_spans: Vec<(i32,i32)>,
+    pub x_spans: Vec<(i32, i32)>,
 }
 
-impl FloodStitchRegion
-{
+impl FloodStitchRegion {
     /// the row coordinates in the runs argument are assumed to be monotonically increasing by 1.
     /// To provide otherwise is garbage.
-    pub fn new(runs: &[PixelRun]) -> FloodStitchRegion
-    {
+    pub fn new(runs: &[PixelRun]) -> FloodStitchRegion {
         let row1 = runs[0].row;
-        let row2 = runs[runs.len()-1].row;
-        let mut x_spans:Vec<(i32,i32)> = runs.iter().map(|run| (run.min_x, run.max_x)).collect();
+        let row2 = runs[runs.len() - 1].row;
+        let mut x_spans: Vec<(i32, i32)> = runs.iter().map(|run| (run.min_x, run.max_x)).collect();
 
-        let (min_row, row_count) = if row1<row2 {
-            (row1, row2-row1+1)
+        let (min_row, row_count) = if row1 < row2 {
+            (row1, row2 - row1 + 1)
         } else {
             x_spans.reverse();
-            (row2, row1-row2+1)
+            (row2, row1 - row2 + 1)
         };
 
         FloodStitchRegion {
             min_row,
-            row_count:row_count as usize,
+            row_count: row_count as usize,
             x_spans,
         }
     }
 
-    pub fn debug_diagram_middle(&self) ->(f32,f32)
-    {
-        let q =  self.x_spans[self.row_count as usize/2];
+    pub fn debug_diagram_middle(&self) -> (f32, f32) {
+        let q = self.x_spans[self.row_count as usize / 2];
 
-        ((q.0+ q.1)as f32/2.0,
-         self.min_row as f32 + self.row_count as f32/2.0)
+        (
+            (q.0 + q.1) as f32 / 2.0,
+            self.min_row as f32 + self.row_count as f32 / 2.0,
+        )
     }
 
-    pub fn left_to_right_for_other(&self, my_row0_l2r:bool, other: &FloodStitchRegion) ->bool
-    {
+    pub fn left_to_right_for_other(&self, my_row0_l2r: bool, other: &FloodStitchRegion) -> bool {
         let preserve = (self.min_row - other.min_row) % 2 == 0;
 
         my_row0_l2r == preserve
     }
 }
 
-impl Debug for FloodStitchRegion
-{
+impl Debug for FloodStitchRegion {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
         f.debug_struct("FloodStitchRegion")
             .field("min_row", &self.min_row)
@@ -69,16 +65,13 @@ impl Debug for FloodStitchRegion
 
 //
 
-pub struct RegionAssembler
-{
+pub struct RegionAssembler {
     horiz_runs: Vec<PixelRun>,
     //consumed: Vec<bool>,
 }
 
-impl RegionAssembler
-{
-    pub fn new(hr: Vec<PixelRun>) -> RegionAssembler
-    {
+impl RegionAssembler {
+    pub fn new(hr: Vec<PixelRun>) -> RegionAssembler {
         //let consumed = vec![false; hr.len()];
         RegionAssembler {
             horiz_runs: hr,
@@ -86,16 +79,16 @@ impl RegionAssembler
         }
     }
 
-    pub fn assemble_regions(hr: Vec<PixelRun>) ->Vec< FloodStitchRegion >
-    {
+    pub fn assemble_regions(hr: Vec<PixelRun>) -> Vec<FloodStitchRegion> {
         //println!("assemble_regions({:?})", &hr);
         let rval = RegionAssembler::new(hr).assemble_regions_(&None);
-        if false {println!("assemble_regions() = {:?}", &rval);}
+        if false {
+            println!("assemble_regions() = {:?}", &rval);
+        }
         rval
     }
 
-    pub fn assemble_regions_(mut self, scale_info:&Option<ScaleInfo>) -> Vec< FloodStitchRegion >
-    {
+    pub fn assemble_regions_(mut self, scale_info: &Option<ScaleInfo>) -> Vec<FloodStitchRegion> {
         let idx0 = match self.index_of_first_run() {
             None => return vec![],
             Some(idx) => idx,
@@ -108,7 +101,8 @@ impl RegionAssembler
         let mut rval = Vec::new();
 
         while !self.horiz_runs.is_empty() {
-            let connected_above: Vec<usize> = self.connected_runs(&curr, SearchDirection::RowDecreasing);
+            let connected_above: Vec<usize> =
+                self.connected_runs(&curr, SearchDirection::RowDecreasing);
             let connected: Vec<usize> = self.connected_runs(&curr, SearchDirection::RowIncreasing);
             if connected_above.is_empty() {
                 if connected.is_empty() {
@@ -166,7 +160,6 @@ impl RegionAssembler
                         Some(idx) => self.horiz_runs.remove(idx),
                     }
                 }
-
             }
         }
 
@@ -175,9 +168,7 @@ impl RegionAssembler
             rval.push(accum);
         }
 
-        let rval:Vec<FloodStitchRegion> = rval.iter()
-            .map(|r| FloodStitchRegion::new(r))
-            .collect();
+        let rval: Vec<FloodStitchRegion> = rval.iter().map(|r| FloodStitchRegion::new(r)).collect();
 
         if true {
             let _ = SVGRegionDebug::dump_regions(&rval, "/tmp/regions.svg", scale_info);
@@ -186,8 +177,7 @@ impl RegionAssembler
         rval
     }
 
-    pub fn index_of_first_run(&self) ->Option<usize>
-    {
+    pub fn index_of_first_run(&self) -> Option<usize> {
         if self.horiz_runs.is_empty() {
             return None;
         }
@@ -203,17 +193,16 @@ impl RegionAssembler
         Some(rval)
     }
 
-    pub fn connected_runs(&self, base: &PixelRun, dir: SearchDirection) -> Vec<usize>
-    {
+    pub fn connected_runs(&self, base: &PixelRun, dir: SearchDirection) -> Vec<usize> {
         let mut rval = Vec::new();
         let y = match dir {
             SearchDirection::RowIncreasing => base.row + 1,
-            SearchDirection::RowDecreasing => base.row -1,
+            SearchDirection::RowDecreasing => base.row - 1,
         };
         for i in 0..self.horiz_runs.len() {
             let hr1 = &self.horiz_runs[i];
 
-            if hr1.row == y && max(base.min_x,hr1.min_x) <= min(base.max_x,hr1.max_x) {
+            if hr1.row == y && max(base.min_x, hr1.min_x) <= min(base.max_x, hr1.max_x) {
                 rval.push(i);
             }
         }
@@ -228,14 +217,12 @@ impl RegionAssembler
 //
 
 #[allow(non_snake_case)]
-pub fn L2(dx: f32, dy:f32) ->f32
-{
-    (dx*dx+dy*dy).sqrt()
+pub fn L2(dx: f32, dy: f32) -> f32 {
+    (dx * dx + dy * dy).sqrt()
 }
 
-pub fn lerp(x1:f32, t:f32, x2:f32) ->f32
-{
-    (1.-t)*x1 + t*x2
+pub fn lerp(x1: f32, t: f32, x2: f32) -> f32 {
+    (1. - t) * x1 + t * x2
 }
 
 //
@@ -245,22 +232,21 @@ pub fn lerp(x1:f32, t:f32, x2:f32) ->f32
 ///  If a row is broken, then each piece must belong to a different FloodStitchRegion.
 /// `color` designates what color pixel represents stitchable area.
 /// Only the first connected pixel set will be returned.  Other pixel sets will be ignored.
-pub fn regionize(img: &RGBImage, color: (u8, u8, u8)) ->Vec<FloodStitchRegion>
-{
+pub fn regionize(img: &RGBImage, color: (u8, u8, u8)) -> Vec<FloodStitchRegion> {
     let runs = find_horiz_runs(&img, color);
     if false {
         //for runs in &multi {
-            println!("horiz_runs {{");
-            for run in &runs {
-                println!("    {:?}", run);
-            }
-            println!("}}");
+        println!("horiz_runs {{");
+        for run in &runs {
+            println!("    {:?}", run);
+        }
+        println!("}}");
         //}
     }
 
     match SVGRegionDebug::dump_strips(&runs, "/tmp/runs.svg") {
-        Ok(_) => {},
-        Err(e) => println!("disappointment {}", e)
+        Ok(_) => {}
+        Err(e) => println!("disappointment {}", e),
     }
 
     RegionAssembler::assemble_regions(runs)
@@ -270,22 +256,18 @@ pub fn regionize(img: &RGBImage, color: (u8, u8, u8)) ->Vec<FloodStitchRegion>
 
 //
 
-pub struct ScaleInfo
-{
-    pub x:f32,
-    pub y:f32,
+pub struct ScaleInfo {
+    pub x: f32,
+    pub y: f32,
 }
 
-impl ScaleInfo
-{
-    pub fn x_func_for(scale_info: &Option<ScaleInfo>)
-                      ->Box<dyn Fn(f32)->f32>
-    {
+impl ScaleInfo {
+    pub fn x_func_for(scale_info: &Option<ScaleInfo>) -> Box<dyn Fn(f32) -> f32> {
         match scale_info {
             None => Box::new(|x| x),
             Some(si) => {
                 let xs = si.x;
-                Box::new(move | x | x * xs)
+                Box::new(move |x| x * xs)
             }
         }
     }
@@ -294,12 +276,10 @@ impl ScaleInfo
 //
 
 #[cfg(test)]
-use flood_stitch_plan::{StitchTreeNode, StitchTree};
+use flood_stitch_plan::{StitchTree, StitchTreeNode};
 
 #[cfg(test)]
-pub fn guess_first_non_canyon_stitch(node: &StitchTreeNode)
-    ->Option<&(f32,f32)>
-{
+pub fn guess_first_non_canyon_stitch(node: &StitchTreeNode) -> Option<&(f32, f32)> {
     match node {
         StitchTreeNode::SubRegion(_tag, subtree) => {
             for subnode in &subtree.nodes {
@@ -308,45 +288,45 @@ pub fn guess_first_non_canyon_stitch(node: &StitchTreeNode)
                 }
             }
             None
-        },
-        StitchTreeNode::Plain(stitches) => {
-            stitches.first()
         }
+        StitchTreeNode::Plain(stitches) => stitches.first(),
         StitchTreeNode::Empty => None,
         StitchTreeNode::Canyon(_) => None,
     }
 }
 
 #[cfg(test)]
-pub fn debug_harvest_subregion_first_stitches(subnodes: &StitchTree) -> Vec<(usize, Option<(f32, f32)>)> {
-    subnodes.nodes.iter()
+pub fn debug_harvest_subregion_first_stitches(
+    subnodes: &StitchTree,
+) -> Vec<(usize, Option<(f32, f32)>)> {
+    subnodes
+        .nodes
+        .iter()
         .filter_map(|subnode| {
             if let StitchTreeNode::SubRegion(tag, _nodes) = subnode {
                 Some((*tag, guess_first_non_canyon_stitch(&subnode).map(|&xy| xy)))
             } else {
                 None
             }
-        }).collect()
+        })
+        .collect()
 }
 
 #[cfg(test)]
-pub mod test
-{
+pub mod test {
     use super::*;
-    use ::StitchFillPattern;
-    use embroidery_stitcher::EmbroideryStitcher;
-    use pixel_run::PixelRun;
-    use flood_stitch_plan::{FloodStitchPlan, recurse_region_sequence, FloodStitchIdea};
-    use ::{StitchFillPlan, Narrator};
-    use svg_diag::SVGCanyonDiagram;
-    use cracked_row::CrackDirection;
     use canyon_navigator::CanyonGeometryPlus;
+    use cracked_row::CrackDirection;
+    use embroidery_stitcher::EmbroideryStitcher;
+    use flood_stitch_plan::{recurse_region_sequence, FloodStitchIdea, FloodStitchPlan};
+    use pixel_run::PixelRun;
+    use svg_diag::SVGCanyonDiagram;
+    use StitchFillPattern;
+    use {Narrator, StitchFillPlan};
 
-    pub fn rectangular_pixel_run(x1:i32, x2:i32, y1:i32, y2:i32)
-        ->Vec<PixelRun>
-    {
+    pub fn rectangular_pixel_run(x1: i32, x2: i32, y1: i32, y2: i32) -> Vec<PixelRun> {
         (y1..y2)
-            .map(|y| PixelRun{
+            .map(|y| PixelRun {
                 row: y,
                 min_x: x1,
                 max_x: x2,
@@ -354,13 +334,11 @@ pub mod test
             .collect()
     }
 
-    fn dump_stitches(node : StitchTreeNode)
-        ->Result<(), std::io::Error>
-    {
+    fn dump_stitches(node: StitchTreeNode) -> Result<(), std::io::Error> {
         use embroidery_stitcher::ThreadColor;
 
-        let mut es = EmbroideryStitcher::new(vec![
-        ThreadColor::new(1, 0,0,255, "blue")], "/tmp/x.csv")?;
+        let mut es =
+            EmbroideryStitcher::new(vec![ThreadColor::new(1, 0, 0, 255, "blue")], "/tmp/x.csv")?;
         es.set_svg("/tmp/x.svg");
 
         let mut stitches = Vec::new();
@@ -372,26 +350,44 @@ pub mod test
     }
 
     #[test]
-    fn test1()
-    {
-        let r1 = FloodStitchRegion::new(& vec![PixelRun {
-                row:0,
-                min_x:0,
-                max_x:99,
-            }, PixelRun {
-                row:1, min_x:1, max_x:98,
-            }]);
-        let r2 = FloodStitchRegion::new(& vec![PixelRun {
-            row:2, min_x:10, max_x:20,
-        }, PixelRun {
-            row:3,min_x:10, max_x:20,
-        }]);
-        let r3 = FloodStitchRegion::new(& vec![PixelRun {
-            row:2, min_x:70, max_x:80,
-        }, PixelRun {
-            row:3,min_x:70, max_x:80,
-        }]);
-        match sequence_regions(vec![r1,r2, r3], &None, &mut None) {
+    fn test1() {
+        let r1 = FloodStitchRegion::new(&vec![
+            PixelRun {
+                row: 0,
+                min_x: 0,
+                max_x: 99,
+            },
+            PixelRun {
+                row: 1,
+                min_x: 1,
+                max_x: 98,
+            },
+        ]);
+        let r2 = FloodStitchRegion::new(&vec![
+            PixelRun {
+                row: 2,
+                min_x: 10,
+                max_x: 20,
+            },
+            PixelRun {
+                row: 3,
+                min_x: 10,
+                max_x: 20,
+            },
+        ]);
+        let r3 = FloodStitchRegion::new(&vec![
+            PixelRun {
+                row: 2,
+                min_x: 70,
+                max_x: 80,
+            },
+            PixelRun {
+                row: 3,
+                min_x: 70,
+                max_x: 80,
+            },
+        ]);
+        match sequence_regions(vec![r1, r2, r3], &None, &mut None) {
             None => assert!(false),
             Some((plan, orphans)) => {
                 //assert_eq!(!plan.row_increasing, false);
@@ -401,8 +397,7 @@ pub mod test
                 assert_eq!(plan.tag, 0);
                 assert_eq!(plan.successors.len(), 2);
 
-                let plan2:&FloodStitchPlan = &plan.successors[1].clone()
-                    .into_plan(true, true);
+                let plan2: &FloodStitchPlan = &plan.successors[1].clone().into_plan(true, true);
                 println!("{:?}", plan2);
                 assert_eq!(plan2.tag, 2);
                 assert_eq!(plan2.region.min_row, 2);
@@ -410,8 +405,7 @@ pub mod test
                 //assert_eq!(!plan2.row_increasing, true);
                 assert_eq!(plan2.row0_left_to_right, true);
 
-                let plan3:&FloodStitchPlan = &plan.successors[0].clone()
-                    .into_plan(true, true);
+                let plan3: &FloodStitchPlan = &plan.successors[0].clone().into_plan(true, true);
                 println!("{:?}", plan3);
                 assert_eq!(plan3.tag, 1);
                 assert_eq!(plan3.region.min_row, 2);
@@ -420,37 +414,61 @@ pub mod test
                 assert_eq!(plan3.row0_left_to_right, true);
             }
         }
-
     }
 
     #[test]
-    fn test2()
-    {
-        let r1 = FloodStitchRegion::new(& vec![PixelRun {
-                row:0,
-                min_x:0,
-                max_x:99,
-            }, PixelRun {
-                row:1, min_x:1, max_x:98,
-            }]);
-        let r2 = FloodStitchRegion::new(& vec![PixelRun {
-            row:2, min_x:10, max_x:20,
-        }, PixelRun {
-            row:3,min_x:10, max_x:20,
-        }]);
-        let r3 = FloodStitchRegion::new(& vec![PixelRun {
-            row:4, min_x:60, max_x:80,
-        }, PixelRun {
-            row:5,min_x:60, max_x:80,
-        }]);
-        let r4 = FloodStitchRegion::new(& vec![PixelRun {
-            row:2, min_x:70, max_x:80,
-        }, PixelRun {
-            row:3,min_x:70, max_x:80,
-        }]);
-        match sequence_regions(vec![r1,r2, r3, r4],&None, &mut None) {
+    fn test2() {
+        let r1 = FloodStitchRegion::new(&vec![
+            PixelRun {
+                row: 0,
+                min_x: 0,
+                max_x: 99,
+            },
+            PixelRun {
+                row: 1,
+                min_x: 1,
+                max_x: 98,
+            },
+        ]);
+        let r2 = FloodStitchRegion::new(&vec![
+            PixelRun {
+                row: 2,
+                min_x: 10,
+                max_x: 20,
+            },
+            PixelRun {
+                row: 3,
+                min_x: 10,
+                max_x: 20,
+            },
+        ]);
+        let r3 = FloodStitchRegion::new(&vec![
+            PixelRun {
+                row: 4,
+                min_x: 60,
+                max_x: 80,
+            },
+            PixelRun {
+                row: 5,
+                min_x: 60,
+                max_x: 80,
+            },
+        ]);
+        let r4 = FloodStitchRegion::new(&vec![
+            PixelRun {
+                row: 2,
+                min_x: 70,
+                max_x: 80,
+            },
+            PixelRun {
+                row: 3,
+                min_x: 70,
+                max_x: 80,
+            },
+        ]);
+        match sequence_regions(vec![r1, r2, r3, r4], &None, &mut None) {
             None => assert!(false),
-            Some((plan,orphans)) => {
+            Some((plan, orphans)) => {
                 //assert_eq!(!plan.row_increasing, false);
 
                 assert_eq!(orphans.len(), 0);
@@ -459,8 +477,7 @@ pub mod test
                 assert_eq!(plan.tag, 0);
 
                 {
-                    let plan2:&FloodStitchPlan = &plan.successors[1].clone()
-                        .into_plan(true, true);
+                    let plan2: &FloodStitchPlan = &plan.successors[1].clone().into_plan(true, true);
                     println!("{:?}", plan2);
                     assert_eq!(plan2.region.min_row, 2);
                     assert_eq!(plan2.tag, 3);
@@ -475,8 +492,7 @@ pub mod test
                     //assert_eq!(plan3.row_increasing, false);
                 }
 
-                let plan4:&FloodStitchPlan = &plan.successors[0].clone()
-                    .into_plan(true, true);
+                let plan4: &FloodStitchPlan = &plan.successors[0].clone().into_plan(true, true);
                 println!("{:?}", plan4);
                 assert_eq!(plan4.region.min_row, 2);
                 assert_eq!(plan4.region.x_spans[0].0, 10);
@@ -484,7 +500,6 @@ pub mod test
                 assert_eq!(plan4.row0_left_to_right, true);
             }
         }
-
     }
 
     fn crack_region_1() -> FloodStitchRegion {
@@ -493,7 +508,8 @@ pub mod test
                 row: 6,
                 min_x: 24,
                 max_x: 50,
-            }, PixelRun {
+            },
+            PixelRun {
                 row: 7,
                 min_x: 20,
                 max_x: 52,
@@ -502,11 +518,9 @@ pub mod test
     }
 
     #[test]
-    fn test_crack_direction_1()
-    {
+    fn test_crack_direction_1() {
         let r1 = crack_region_1();
-        let fsp = FloodStitchIdea ::new(r1, vec![], vec![], 0)
-            .into_plan(true, false);
+        let fsp = FloodStitchIdea::new(r1, vec![], vec![], 0).into_plan(true, false);
 
         let crack = fsp.crack_top(|x| x as f32);
 
@@ -515,38 +529,33 @@ pub mod test
     }
 
     #[test]
-    fn test_crack_direction_2()
-    {
+    fn test_crack_direction_2() {
         let r1 = crack_region_1();
-        let fsp = FloodStitchIdea ::new(r1, vec![], vec![], 0)
-            .into_plan(true, true);
+        let fsp = FloodStitchIdea::new(r1, vec![], vec![], 0).into_plan(true, true);
 
         let crack = fsp.crack_top(|x| x as f32);
 
-        let crack = fsp.crack(|x|x, fsp.region.row_count-1);
+        let crack = fsp.crack(|x| x, fsp.region.row_count - 1);
         assert_eq!(crack.0, 20);
         assert_eq!(crack.1, CrackDirection::OrGreater);
     }
 
     #[test]
-    fn test_crack_direction_3()
-    {
+    fn test_crack_direction_3() {
         let r1 = crack_region_1();
-        let fsp = FloodStitchIdea ::new(r1, vec![], vec![], 0)
-            .into_plan(true, false);
+        let fsp = FloodStitchIdea::new(r1, vec![], vec![], 0).into_plan(true, false);
 
-        let mut points:Vec<(f32,f32)> = Vec::new();
+        let mut points: Vec<(f32, f32)> = Vec::new();
         fsp.stitch_a_row(0, &tatami4(1.0), 1.0, &mut points);
         println!("{:?}", points);
         assert_eq!(points.last().unwrap().0, 24.0);
 
-        let crack = fsp.crack(|x|x, 0);
+        let crack = fsp.crack(|x| x, 0);
         assert_eq!(crack.0, 24);
         assert_eq!(crack.1, CrackDirection::OrGreater);
     }
 
-    fn rect(min_row:i32, row_count:usize, min_x:i32, max_x:i32) -> FloodStitchRegion
-    {
+    fn rect(min_row: i32, row_count: usize, min_x: i32, max_x: i32) -> FloodStitchRegion {
         let x_spans = (0..row_count).map(|_row| (min_x, max_x)).collect();
         FloodStitchRegion {
             min_row,
@@ -556,23 +565,32 @@ pub mod test
     }
 
     #[test]
-    fn test_huge_transition_1() -> Result<(), std::io::Error>
-    {
+    fn test_huge_transition_1() -> Result<(), std::io::Error> {
         use embroidery_stitcher::ThreadColor;
 
-        let (idea, _orphans) = sequence_regions(vec![
-            rect(10,10, 20,30),
-            rect(20,5, -10, 30)
-        ],&None, &mut None).unwrap();
+        let (idea, _orphans) = sequence_regions(
+            vec![rect(10, 10, 20, 30), rect(20, 5, -10, 30)],
+            &None,
+            &mut None,
+        )
+        .unwrap();
 
         let plan = idea.into_plan(true, true);
 
         let pitch = 1.;
         let stitch_plan = tatami4(pitch);
         let mut point_list = Vec::new();
-        plan.stitch(&mut point_list, &stitch_plan, pitch, CanyonGeometryPlus::None, &mut SVGCanyonDiagram::none());
-        let mut es = EmbroideryStitcher::new(vec![ ThreadColor::new(1, 0,0,0, "lack")],
-                                             "/tmp/huge_transition1.csv")?;
+        plan.stitch(
+            &mut point_list,
+            &stitch_plan,
+            pitch,
+            CanyonGeometryPlus::None,
+            &mut SVGCanyonDiagram::none(),
+        );
+        let mut es = EmbroideryStitcher::new(
+            vec![ThreadColor::new(1, 0, 0, 0, "lack")],
+            "/tmp/huge_transition1.csv",
+        )?;
         es.set_svg("/tmp/huge_transition1.svg");
 
         super::super::stitch_point_list(&mut es, &mut point_list)?;
@@ -585,22 +603,31 @@ pub mod test
     }
 
     #[test]
-    fn test_huge_transition_2() -> Result<(), std::io::Error>
-    {
+    fn test_huge_transition_2() -> Result<(), std::io::Error> {
         use embroidery_stitcher::ThreadColor;
 
-        let (idea, _orphans) = sequence_regions(vec![
-            rect(10,9, 20,30),
-            rect(19,5, 20, 60)
-        ],&None, &mut None).unwrap();
+        let (idea, _orphans) = sequence_regions(
+            vec![rect(10, 9, 20, 30), rect(19, 5, 20, 60)],
+            &None,
+            &mut None,
+        )
+        .unwrap();
 
         let pitch = 1.;
         let stitch_plan = StitchFillPlan::new(0., pitch, StitchFillPattern::tatami(4.), 0.);
         let mut point_list = Vec::new();
         let plan = idea.into_plan(true, true);
-        plan.stitch(&mut point_list, &stitch_plan, pitch, CanyonGeometryPlus::None, &mut SVGCanyonDiagram::none());
-        let mut es = EmbroideryStitcher::new(vec![ ThreadColor::new(1, 0,0,0, "lack")],
-                                             "/tmp/huge_transition2.csv")?;
+        plan.stitch(
+            &mut point_list,
+            &stitch_plan,
+            pitch,
+            CanyonGeometryPlus::None,
+            &mut SVGCanyonDiagram::none(),
+        );
+        let mut es = EmbroideryStitcher::new(
+            vec![ThreadColor::new(1, 0, 0, 0, "lack")],
+            "/tmp/huge_transition2.csv",
+        )?;
         es.set_svg("/tmp/huge_transition2.svg");
 
         super::super::stitch_point_list(&mut es, &mut point_list)?;
@@ -609,13 +636,11 @@ pub mod test
     }
 
     fn plan_1() -> FloodStitchIdea {
-        let region0 = FloodStitchRegion::new(&vec![
-            PixelRun {
-                row: 0,
-                min_x: -40,
-                max_x: 40,
-            }
-        ]);
+        let region0 = FloodStitchRegion::new(&vec![PixelRun {
+            row: 0,
+            min_x: -40,
+            max_x: 40,
+        }]);
         let region1 = FloodStitchRegion::new(&rectangular_pixel_run(-30, -20, -10, 0));
         let region2 = FloodStitchRegion::new(&rectangular_pixel_run(-10, 0, -10, 0));
         let region3 = FloodStitchRegion::new(&rectangular_pixel_run(-20, -10, 1, 10));
@@ -631,8 +656,7 @@ pub mod test
     }
 
     #[test]
-    fn test_crack_generation1()
-    {
+    fn test_crack_generation1() {
         let mut narrator = Narrator::stdout();
 
         let plan = plan_1().into_plan(true, true);
@@ -650,8 +674,7 @@ pub mod test
     }
 
     #[test]
-    fn test_crack_generation2()
-    {
+    fn test_crack_generation2() {
         let mut narrator = Narrator::stdout();
 
         let row_increasing = false;
@@ -668,33 +691,38 @@ pub mod test
         let runs = plan.cracked_runs_for_row(0, pitch, true, &fill_plan, &mut narrator);
         println!("runs = {:?}", runs);
 
-        let node = plan.stitch_(&fill_plan, pitch, CanyonGeometryPlus::None, &mut SVGCanyonDiagram::none());
+        let node = plan.stitch_(
+            &fill_plan,
+            pitch,
+            CanyonGeometryPlus::None,
+            &mut SVGCanyonDiagram::none(),
+        );
 
         println!("{:#?}", node);
 
-
         if let StitchTreeNode::SubRegion(_tag, subnodes) = &node {
-
             if true {
-                let region_stitches:Vec<(usize, Option<(f32,f32)>)> = debug_harvest_subregion_first_stitches(subnodes);
+                let region_stitches: Vec<(usize, Option<(f32, f32)>)> =
+                    debug_harvest_subregion_first_stitches(subnodes);
                 println!(" first stitches of regions = {:?}", region_stitches);
             } else {
                 for subnode in &subnodes.nodes {
-                    let tag =
-                        if let StitchTreeNode::SubRegion(tag, _nodes) = subnode {
-                            tag
-                        } else {
-                            continue
-                        };
-                    println!("first stitch of {} = {:?}", tag, guess_first_non_canyon_stitch(&subnode));
+                    let tag = if let StitchTreeNode::SubRegion(tag, _nodes) = subnode {
+                        tag
+                    } else {
+                        continue;
+                    };
+                    println!(
+                        "first stitch of {} = {:?}",
+                        tag,
+                        guess_first_non_canyon_stitch(&subnode)
+                    );
                 }
             }
         } else {
             assert!(false, "root stitch node was not a subregion");
         }
 
-
         dump_stitches(node);
     }
-
 }
