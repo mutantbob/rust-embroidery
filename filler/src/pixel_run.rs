@@ -40,7 +40,7 @@ impl SearchFront
 pub struct VisitedMap
 {
     width:i32,
-    height:i32,
+    //height:i32,
     visited: Vec<bool>,
 }
 
@@ -52,7 +52,7 @@ impl VisitedMap
         let visited = vec![false; count as usize];
         VisitedMap {
             width,
-            height,
+            //height,
             visited,
         }
     }

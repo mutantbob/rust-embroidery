@@ -494,7 +494,7 @@ fn calc_dxdys(x0:f32, y0:f32, region:&CanyonGeometry, row:usize, scale_x:f32, sc
     }
 }
 
-#[allow(clippy::needless_return)]
+#[allow(clippy::needless_return, clippy::collapsible_if)]
 fn calc_clamped_dx_dy_for_length(length: f32, dxdy: f32, max_dy: f32, narrator:&mut Narrator) -> (f32, f32)
 {
     let (dx, dy) = calc_dx_dy_for_length(length, dxdy);

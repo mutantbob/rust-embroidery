@@ -23,7 +23,7 @@ impl CrackedRowBuilder
             if let Some(last_child) = subregions.last_mut() {
                 if let Some(points) = runs.last() {
                     if points.len() <= 1 {
-                        println!("flipping region {}'s last child {} because no stitches after crack", "??", last_child.tag);
+                        println!("flipping region ??'s last child {} because no stitches after crack", last_child.tag);
                         last_child.row_increasing = !last_child.row_increasing;
                     }
                 }
@@ -92,6 +92,7 @@ pub enum CrackDirection
     OrGreater
 }
 
+#[allow(clippy::float_cmp)]
 pub fn index_to_crack(stitch_points: &[(f32,f32)], crack: Crack ) -> i32
 {
     let increasing_x = stitch_points[0].0 < stitch_points[1].0;

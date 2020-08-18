@@ -649,7 +649,7 @@ impl FloodStitchPlan
                     rval.push(tree);
                 }
             }
-            let prev_stitch = partial.last().map(|xy|*xy);
+            let prev_stitch = partial.last().copied();
             if si > 0 || partial.len()>1 {
                 rval.push(StitchTreeNode::Plain(partial))
             }

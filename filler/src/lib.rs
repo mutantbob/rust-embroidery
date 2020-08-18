@@ -100,6 +100,7 @@ pub fn quantize_down(x: f32, x0: f32, quant:f32, phase:f32, fence:f32) -> f32
     (n+phase)*quant + x0
 }
 
+#[allow(clippy::float_cmp)]
 pub fn stitch_horiz_run2(stitch_points: &mut Vec< (f32,f32)>, start_x:f32, end_x: f32, row:i32, plan: &StitchFillPlan, stitch_first: bool, stitch_last: bool)
 {
     let y = plan.y_for_row(row);
