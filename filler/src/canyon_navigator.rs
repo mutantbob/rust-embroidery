@@ -183,6 +183,8 @@ impl CanyonParams
         -> StitchTreeNode
     {
         //println!("{:?}", meta);
+        narrator.maybe_log(&format!("calculate_run( start={:?},", start_xy));
+        narrator.maybe_log(&format!("\t{:?},...)", &meta));
 
         let mut point_list = Vec::new();
         loop {
@@ -199,11 +201,11 @@ impl CanyonParams
                 CanyonResult::HitCorner(dxdy, y4) => {
                     let(x0,y0) = start_xy;
                     let max_dy = y4 - y0;
-                    let (dx, dy) = calc_clamped_dx_dy_for_length(self.run_quantum, dxdy, max_dy);
-                    //println!("dx={}; dy={}; y4={}; max_dy={}", dx,dy,y4, max_dy);
+                    let (dx, dy) = calc_clamped_dx_dy_for_length(self.run_quantum, dxdy, max_dy, narrator);
+                    narrator.maybe_log(&format!("dx={}; dy={}; y4={}; max_dy={}; run_quantum={}", dx,dy,y4, max_dy, self.run_quantum));
                     let y1 = y0 + dy;
                     let next_xy = (x0 + dx, y1);
-                    //println!("stitch point {:?}", next_xy);
+                    narrator.maybe_log(&format!("stitch point {:?}", next_xy));
                     point_list.push(next_xy);
                     start_xy = next_xy;
                 },
@@ -230,6 +232,7 @@ impl CanyonParams
     pub fn one_pass_increasing(&self, start_xy:(f32, f32), plan: &CanyonGeometry,
                                narrator: &mut Narrator, diag:&mut SVGCanyonDiagram) -> CanyonResult
     {
+        narrator.maybe_log(&format!("one_pass_increasing(,{:?},", start_xy));
 
         let (x0,y0) = start_xy;
         //println!("calculate_run(,{:?},", start_xy);
@@ -241,6 +244,8 @@ impl CanyonParams
                 panic!("y0={} < end_y={}", y0, end_y);
             }
         }
+
+        narrator.maybe_log(&format!("goal is row {}; y {}", plan.row_count-1, y_for_subrow(plan.row_count as i32-1)));
 
         let y1 = y_for_subrow(0);
         let row0 = max(0, 1+ ((y1-y0) / self.scale_y +0.00001).ceil() as i32) as usize;
@@ -286,13 +291,15 @@ impl CanyonParams
     pub fn one_pass_decreasing(&self, start_xy:(f32, f32), plan: &CanyonGeometry, narrator:&mut Narrator, diag:&mut SVGCanyonDiagram) -> CanyonResult
     {
         let (x0,y0) = start_xy;
-        narrator.maybe_log(&format!("calculate_run(,{:?},", start_xy));
+        narrator.maybe_log(&format!("one_pass_decreasing(,{:?},", start_xy));
         let y_for_world = |row:i32| -(row as f32*self.scale_y);
         let y_for_subrow = |row| y_for_world(plan.min_row + row);
 
         let y1 = y_for_subrow(0);
         let row0 = ((y1-y0) / self.scale_y -0.00001).ceil() as i32 -1;
         let row0 = min(plan.row_count as i32-1, row0);
+
+        narrator.maybe_log(&format!("goal is row {}; y {}", 0, y1));
 
         let y1b = y_for_subrow(row0);
 
@@ -332,14 +339,17 @@ impl CanyonParams
     }
 
     #[allow(clippy::needless_return)]
-    fn handle_tail(&self, start_xy: (f32, f32), plan: &CanyonGeometry, min_dxdy:f32, max_dxdy:f32) -> CanyonResult
+    fn handle_tail(&self, start_xy: (f32, f32), plan: &CanyonGeometry, min_dxdy:f32, max_dxdy:f32,
+    // narrator: &mut Narrator
+    ) -> CanyonResult
     {
-        //println!("handle_tail({:?},,{},{}", start_xy, min_dxdy, max_dxdy);
+        // narrator.maybe_log(&format!("handle_tail({:?},,{},{}", start_xy, min_dxdy, max_dxdy));
 
         let (x9, y9) = plan.first_stitch_point(|row| (0.- row as f32*self.scale_y) , self.scale_x);
-        //println!("first_stitch_point = {},{}", x9,y9);
+        // narrator.maybe_log(&format!("region first_stitch_point = {},{} / canyon end", x9,y9));
 
         let dxdy = (x9 - start_xy.0) / (y9 - start_xy.1);
+        // narrator.maybe_log(&format!("dxdy   {} <=? {} <=? {}", min_dxdy, dxdy, max_dxdy));
 
         if dxdy < min_dxdy {
             return CanyonResult::HitCorner(min_dxdy, y9);
@@ -485,22 +495,34 @@ fn calc_dxdys(x0:f32, y0:f32, region:&CanyonGeometry, row:usize, scale_x:f32, sc
 }
 
 #[allow(clippy::needless_return)]
-fn calc_clamped_dx_dy_for_length(length: f32, dxdy: f32, max_dy: f32) -> (f32, f32)
+fn calc_clamped_dx_dy_for_length(length: f32, dxdy: f32, max_dy: f32, narrator:&mut Narrator) -> (f32, f32)
 {
     let (dx, dy) = calc_dx_dy_for_length(length, dxdy);
-    if dy < max_dy {
-        let dy2 = max_dy;
-        let dx = dx * dy2 / dy;
-        return (dx,dy2);
+
+    if max_dy <0.0 {
+        narrator.maybe_log(&format!("raw dx={}, dy={}, max_dy={}", dx, dy, max_dy));
+        if dy.abs() > max_dy.abs() {
+            let dy2 = max_dy;
+            let dx = dx * dy2 / dy;
+            return (dx,dy2);
+        } else {
+            return (-dx, -dy);
+        }
     } else {
-        return (dx, dy);
+        if dy.abs() > max_dy.abs() {
+            let dy2 = max_dy;
+            let dx = dx * dy2 / dy;
+            return (dx,dy2);
+        } else {
+            return (dx, dy);
+        }
     }
 }
 
 fn calc_dx_dy_for_length(length: f32, dxdy: f32) -> (f32, f32) {
     let hypot = (1. + dxdy * dxdy).sqrt();
-    let dx = -length * dxdy / hypot;
-    let dy = -length / hypot;
+    let dx = length * dxdy / hypot;
+    let dy = length / hypot;
     (dx, dy)
 }
 
