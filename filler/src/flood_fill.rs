@@ -340,6 +340,7 @@ pub mod test
     use ::{StitchFillPlan, Narrator};
     use svg_diag::SVGCanyonDiagram;
     use cracked_row::CrackDirection;
+    use canyon_navigator::CanyonGeometryPlus;
 
     pub fn rectangular_pixel_run(x1:i32, x2:i32, y1:i32, y2:i32)
         ->Vec<PixelRun>
@@ -569,7 +570,7 @@ pub mod test
         let pitch = 1.;
         let stitch_plan = tatami4(pitch);
         let mut point_list = Vec::new();
-        plan.stitch(&mut point_list, &stitch_plan, pitch, None, &mut SVGCanyonDiagram::none());
+        plan.stitch(&mut point_list, &stitch_plan, pitch, CanyonGeometryPlus::None, &mut SVGCanyonDiagram::none());
         let mut es = EmbroideryStitcher::new(vec![ ThreadColor::new(1, 0,0,0, "lack")],
                                              "/tmp/huge_transition1.csv")?;
         es.set_svg("/tmp/huge_transition1.svg");
@@ -597,7 +598,7 @@ pub mod test
         let stitch_plan = StitchFillPlan::new(0., pitch, StitchFillPattern::tatami(4.), 0.);
         let mut point_list = Vec::new();
         let plan = idea.into_plan(true, true);
-        plan.stitch(&mut point_list, &stitch_plan, pitch, None, &mut SVGCanyonDiagram::none());
+        plan.stitch(&mut point_list, &stitch_plan, pitch, CanyonGeometryPlus::None, &mut SVGCanyonDiagram::none());
         let mut es = EmbroideryStitcher::new(vec![ ThreadColor::new(1, 0,0,0, "lack")],
                                              "/tmp/huge_transition2.csv")?;
         es.set_svg("/tmp/huge_transition2.svg");
@@ -667,7 +668,7 @@ pub mod test
         let runs = plan.cracked_runs_for_row(0, pitch, true, &fill_plan, &mut narrator);
         println!("runs = {:?}", runs);
 
-        let node = plan.stitch_(None, &fill_plan, pitch, None, &mut SVGCanyonDiagram::none());
+        let node = plan.stitch_(&fill_plan, pitch, CanyonGeometryPlus::None, &mut SVGCanyonDiagram::none());
 
         println!("{:#?}", node);
 

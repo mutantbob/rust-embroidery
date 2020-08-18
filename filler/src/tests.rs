@@ -8,6 +8,7 @@ use embroidery_stitcher::{EmbroideryStitcher, ThreadColor};
 use flood_fill::{debug_harvest_subregion_first_stitches, FloodStitchRegion};
 use cracked_row::CrackDirection::*;
 use cracked_row::{crack_stitch_points, index_to_crack};
+use canyon_navigator::CanyonGeometryPlus;
 
 #[test]
 fn test1()
@@ -178,7 +179,7 @@ fn test_canyon_1()
     let stitch_plan = fill_plan_a();
     let flood_plan = FloodStitchIdea::new(region4, vec![], vec![], 4).into_plan(true, false);
     let start_xy = (22.0, -19.0);
-    let node = flood_plan.stitch_(Some(start_xy), &stitch_plan, 1.0, None, &mut SVGCanyonDiagram::new("/tmp/test_canyon_1.txt"));
+    let node = flood_plan.stitch_(&stitch_plan, 1.0, CanyonGeometryPlus::Start(start_xy), &mut SVGCanyonDiagram::new("/tmp/test_canyon_1.txt"));
 
     println!("{:#?}", node);
 
@@ -217,7 +218,7 @@ fn test_canyon_2()
     let stitch_plan = fill_plan_a();
     let flood_plan = FloodStitchIdea::new(region4, vec![], vec![], 4).into_plan(true, true);
     let start_xy = (22.0, -25.0);
-    let node = flood_plan.stitch_(Some(start_xy), &stitch_plan, 1.0, None, &mut SVGCanyonDiagram::new("/tmp/test_canyon_2.txt"));
+    let node = flood_plan.stitch_(&stitch_plan, 1.0, CanyonGeometryPlus::Start(start_xy), &mut SVGCanyonDiagram::new("/tmp/test_canyon_2.txt"));
 
     println!("{:#?}", node);
 
@@ -268,7 +269,7 @@ fn test_canyon_3()
 
     let flood_plan = FloodStitchIdea::new(region1, vec![], vec![], 4).into_plan(true, true);
     let start_xy = (15.0, -29.0);
-    let node = flood_plan.stitch_(Some(start_xy), &stitch_plan, 1.0, None, &mut SVGCanyonDiagram::new("/tmp/test_canyon_2.txt"));
+    let node = flood_plan.stitch_(&stitch_plan, 1.0, CanyonGeometryPlus::Start(start_xy), &mut SVGCanyonDiagram::new("/tmp/test_canyon_2.txt"));
 
     if true {
         dump_stitches(node);
@@ -382,7 +383,7 @@ pub fn test_single_line_surrounded_cracks()
     let plan = StitchFillPlan::new(0.0, pitch, StitchFillPattern::tatami(4.), 0.);
 
 
-    let tree = idea.into_plan(true, true).stitch_(None, &plan, pitch, None, &mut SVGCanyonDiagram::none());
+    let tree = idea.into_plan(true, true).stitch_(&plan, pitch, CanyonGeometryPlus::None, &mut SVGCanyonDiagram::none());
     println!("{:#?}", tree);
 
     dump_stitches(tree);
@@ -430,7 +431,7 @@ pub fn test_single_line_surrounded_cracks2()
     let flood_plan = stitch_idea.into_plan(true, true);
     assert_eq!(flood_plan.row_left_to_right(0), true);
     assert_eq!(flood_plan.row_left_to_right(y1 as usize), false);
-    let tree = flood_plan.stitch_(None, &fill_plan, pitch, None, &mut SVGCanyonDiagram::none());
+    let tree = flood_plan.stitch_(&fill_plan, pitch, CanyonGeometryPlus::None, &mut SVGCanyonDiagram::none());
 
     println!("{:#?}", &tree);
 

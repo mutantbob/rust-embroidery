@@ -2,7 +2,7 @@ use std::fmt::{Debug, Formatter};
 use std::cmp::{max,min,Ordering};
 use flood_fill::{ScaleInfo, FloodStitchRegion};
 use ::{StitchFillPlan, Narrator};
-use canyon_navigator::{CanyonGeometry, CanyonPrelude};
+use canyon_navigator::{CanyonGeometry, CanyonPrelude, CanyonGeometryPlus};
 use svg_diag::{SVGCanyonDiagram, SVGRegionDebug};
 use cracked_row::{CrackDirection, CrackedRowBuilder, CrackedRow, Crack};
 
@@ -357,69 +357,63 @@ impl FloodStitchPlan
         (x_mapping(col), dir)
     }
 
-    fn combine_canyon_prelude_forward(&self, prev_stitch_point: Option<(f32, f32)>, canyon_pre: Option<((f32, f32), CanyonGeometry)>, narrator: &mut Narrator) -> Option<((f32, f32), CanyonGeometry)> {
+    fn combine_canyon_prelude_forward(&self, canyon_pre: CanyonGeometryPlus, narrator: &mut Narrator) -> CanyonGeometryPlus {
         match canyon_pre {
-            None => match prev_stitch_point {
-                None => {
-                    narrator.maybe_log("no canyon_pre");
-                    None
-                },
-                Some(xy) => {
-                    narrator.maybe_log(&format!("canyon_pre := ({:?}, from_root_region({:#?})", xy, self));
-                    Some((xy, CanyonGeometry::from_root_region(&self)))
-                },
+            CanyonGeometryPlus::None => {
+                narrator.maybe_log("no canyon_pre");
+                CanyonGeometryPlus::None
             },
-            Some((start_xy, canyon_pre)) => {
+            CanyonGeometryPlus::Start(xy) => {
+                narrator.maybe_log(&format!("canyon_pre := ({:?}, from_root_region({:#?})", xy, self));
+                CanyonGeometryPlus::Complex(xy, CanyonGeometry::from_root_region(&self))
+            },
+            CanyonGeometryPlus::Complex(start_xy, canyon_pre) => {
                 narrator.maybe_log(&format!("canyon_pre is {:#?}", canyon_pre));
                 narrator.maybe_log(&format!("canyon_pre := ({:?}, canyon_pre.preconcatenated({:#?}) )", start_xy, self.region));
 
-                Some((start_xy, canyon_pre.preconcatenated(self)))
+                CanyonGeometryPlus::Complex(start_xy, canyon_pre.preconcatenated(self))
             },
         }
     }
 
 
-    fn combine_canyon_prelude_backward(&self, prev_stitch_point: Option<(f32, f32)>, canyon_pre: Option<((f32, f32), CanyonGeometry)>, narrator: &mut Narrator) -> Option<((f32, f32), CanyonGeometry)> {
-
-
+    fn combine_canyon_prelude_backward(&self, canyon_pre: CanyonGeometryPlus, narrator: &mut Narrator) -> CanyonGeometryPlus {
         match canyon_pre {
-            None => match prev_stitch_point {
-                None => {
-                    narrator.maybe_log("no canyon_pre");
-                    None
-                },
-                Some(xy) => {
-                    narrator.maybe_log(&format!("canyon_pre := ({:?}, from_root_region({:#?})", xy, self));
-                    Some((xy, CanyonGeometry::from_root_region(&self)))
-                },
+            CanyonGeometryPlus::None => {
+                narrator.maybe_log("no canyon_pre");
+                CanyonGeometryPlus::None
             },
-            Some((start_xy, canyon_pre)) => {
+            CanyonGeometryPlus::Start(xy) => {
+                narrator.maybe_log(&format!("canyon_pre := ({:?}, from_root_region({:#?})", xy, self));
+                CanyonGeometryPlus::Complex(xy, CanyonGeometry::from_root_region(&self))
+            },
+            CanyonGeometryPlus::Complex(start_xy, canyon_pre) => {
                 narrator.maybe_log(&format!("canyon_pre is {:#?}", canyon_pre));
                 narrator.maybe_log(&format!("canyon_pre := ({:?}, canyon_pre.concatenated({:#?}) )", start_xy, self.region));
 
-                Some((start_xy, canyon_pre.concatenated(self)))
+                CanyonGeometryPlus::Complex(start_xy, canyon_pre.concatenated(self))
             },
         }
     }
 
     pub fn stitch(&self, point_list: &mut Vec<(f32,f32)>, plan: &super::StitchFillPlan, x_scale:f32,
-                  canyon_pre: Option<((f32,f32),CanyonGeometry)>,
+                  canyon_pre: CanyonGeometryPlus,
                   diag:&mut SVGCanyonDiagram)
     {
-        let tree = self.stitch_(point_list.last().copied(), plan, x_scale, canyon_pre, diag);
+        let tree = self.stitch_(plan, x_scale, canyon_pre, diag);
         tree.transfer(point_list);
     }
 
-    pub fn stitch_(&self, prev_stitch_point: Option<(f32, f32)>, plan: &StitchFillPlan, x_scale: f32, canyon_pre: Option<((f32, f32), CanyonGeometry)>, diag: &mut SVGCanyonDiagram)
+    pub fn stitch_(&self, plan: &StitchFillPlan, x_scale: f32, canyon_pre: CanyonGeometryPlus, diag: &mut SVGCanyonDiagram)
         -> StitchTreeNode
     {
-        println!("stitch_({:?},\n    {:?},\n     {}, {:?}, ) for {}",
-                 prev_stitch_point, plan, x_scale, canyon_pre, self.tag);
+        println!("stitch_(\n    {:?},\n     {}, {:?}, ) for {}",
+                 plan, x_scale, canyon_pre, self.tag);
 
         let nodes: Vec<StitchTreeNode> = if !self.row_increasing {
-            self.stitch_backward(prev_stitch_point, plan, x_scale, canyon_pre, diag)
+            self.stitch_backward(plan, x_scale, canyon_pre, diag)
         } else {
-            self.stitch_forward(prev_stitch_point, plan, x_scale, canyon_pre, diag)
+            self.stitch_forward(plan, x_scale, canyon_pre, diag)
         };
 
         StitchTreeNode::SubRegion(self.tag, StitchTree {
@@ -427,8 +421,8 @@ impl FloodStitchPlan
         })
     }
 
-    pub fn stitch_forward(&self, prev_stitch_point: Option<(f32,f32)>, plan: &super::StitchFillPlan, x_scale:f32,
-                          canyon_pre: Option<((f32,f32),CanyonGeometry)>,
+    pub fn stitch_forward(&self, plan: &super::StitchFillPlan, x_scale:f32,
+                          canyon_pre: CanyonGeometryPlus,
                           diag:&mut SVGCanyonDiagram)
                           ->Vec<StitchTreeNode>
     {
@@ -436,7 +430,7 @@ impl FloodStitchPlan
 
         narrator.maybe_log(&format!("forward_{} {{", self.tag));
         narrator.maybe_log(&format!("  row0_left_to_right = {}", self.row0_left_to_right));
-        narrator.maybe_log(&format!("  prev_stitch_point = {:?}", prev_stitch_point));
+        narrator.maybe_log(&format!("  canyon_pre = {:?}", canyon_pre.simple_summary()));
         narrator.maybe_log(&format!("  self = {:#?}", self));
 
         {
@@ -444,7 +438,7 @@ impl FloodStitchPlan
             narrator.maybe_log(&format!("region {},{}", x, y));
         }
 
-        let mut canyon_pre = self.combine_canyon_prelude_forward(prev_stitch_point, canyon_pre, &mut narrator);
+        let mut canyon_pre = self.combine_canyon_prelude_forward(canyon_pre, &mut narrator);
 
 
         let mut rval = Vec::<StitchTreeNode>::new();
@@ -460,7 +454,7 @@ impl FloodStitchPlan
                 let mut points = self.stitch_cracked_and_others(plan, x_scale, cracked_runs, &mut narrator, canyon_pre, diag);
                 narrator.maybe_log(&format!("stitches = {:?}", points));
                 rval.append(&mut points);
-                canyon_pre = None;
+                canyon_pre = CanyonGeometryPlus::None;
             }
             // XXX what if there is only one row, and there are successors and predecessors?
             narrator.maybe_log(&format!("stitch_core ..{}", self.region.row_count - 1));
@@ -485,8 +479,10 @@ impl FloodStitchPlan
         rval
     }
 
-    pub fn stitch_backward(&self, prev_stitch_point: Option<(f32, f32)>, plan: &super::StitchFillPlan, x_scale:f32,
-                           canyon_pre: Option<((f32,f32),CanyonGeometry)>,
+    ///
+    /// `prev_stitch_point` the last point that was stitched before we entered this function, helps us figure out canyon runs.
+    pub fn stitch_backward(&self, plan: &super::StitchFillPlan, x_scale:f32,
+                           canyon_pre: CanyonGeometryPlus,
                            diag:&mut SVGCanyonDiagram)
         ->Vec<StitchTreeNode>
     {
@@ -495,12 +491,12 @@ impl FloodStitchPlan
 
         narrator.maybe_log(&format!("backward_{} {{", self.tag));
         narrator.maybe_log(&format!("  row0_left_to_right = {}", self.row0_left_to_right));
-        narrator.maybe_log(&format!("  prev_stitch_point = {:?}", prev_stitch_point));
+        narrator.maybe_log(&format!("  canyon_pre = {}", canyon_pre.simple_summary()));
         narrator.maybe_log(&format!("  self = {:#?}", self));
 
         let cracked_runs = self.cracked_runs_for_row(self.region.row_count - 1, x_scale, false, plan, &mut narrator);
 
-        let canyon_pre: Option<((f32, f32), CanyonGeometry)> = self.combine_canyon_prelude_backward(prev_stitch_point, canyon_pre, &mut narrator);
+        let canyon_pre: CanyonGeometryPlus = self.combine_canyon_prelude_backward(canyon_pre, &mut narrator);
 
         let mut rval: Vec<StitchTreeNode> = Vec::new();
         if self.region.row_count>1 {
@@ -519,7 +515,7 @@ impl FloodStitchPlan
                                             self.ends_left_to_right(), 0, self.row_left_to_right(0)));
                 let cracked_runs = self.cracked_runs_for_row(0, x_scale, true, plan, &mut narrator);
 
-                rval.append(&mut self.stitch_cracked_and_others(plan, x_scale, cracked_runs, &mut narrator, None, diag));
+                rval.append(&mut self.stitch_cracked_and_others(plan, x_scale, cracked_runs, &mut narrator, CanyonGeometryPlus::None, diag));
             }
         } else {
             //panic!("some reason");
@@ -626,10 +622,12 @@ impl FloodStitchPlan
 
     fn stitch_cracked_and_others(&self, plan: &StitchFillPlan, x_scale: f32, mut cracked_runs: CrackedRow,
                                  narrator: & mut Narrator,
-                                 canyon_pre : Option<((f32,f32),CanyonGeometry)>, diag: &mut SVGCanyonDiagram)
+                                 canyon_pre : CanyonGeometryPlus, diag: &mut SVGCanyonDiagram)
         ->Vec<StitchTreeNode>
     {
         narrator.maybe_log(&format!("stitch_cracked_and_others(plan{},,,{:?}, )", self.tag, canyon_pre));
+        narrator.maybe_log(&format!("cracked_runs = {:#?}", cracked_runs));
+        narrator.maybe_log(&format!("canyon_pre = {}", canyon_pre.simple_summary()));
         let others = &cracked_runs.subregions;
         if cracked_runs.runs.len() != others.len()+1 {
             panic!("cracked_runs.len() != others.len()+1 ; {} != {}+1", cracked_runs.runs.len(), others.len());
@@ -651,6 +649,7 @@ impl FloodStitchPlan
                     rval.push(tree);
                 }
             }
+            let prev_stitch = partial.last().map(|xy|*xy);
             if si > 0 || partial.len()>1 {
                 rval.push(StitchTreeNode::Plain(partial))
             }
@@ -659,7 +658,9 @@ impl FloodStitchPlan
 
             narrator.maybe_log(&format!("child region {} stitch; {}", succ.tag, if succ.row_increasing {"increasing"} else {"decreasing"}));
 
-            let node = succ.stitch_(StitchTree::last_from2(&rval), plan, x_scale, canyon_prelude.canyon_pre.take(), diag);
+            let cp2 = canyon_prelude.canyon_pre.take().or(prev_stitch.unwrap());
+
+            let node = succ.stitch_(plan, x_scale, cp2, diag);
             rval.push(node);
             narrator.maybe_log(&format!("last stitch of region{} = {:?}", succ.tag, StitchTree::last_from2(&rval).expect("impossible?")));
         }
@@ -978,6 +979,7 @@ mod test
     use svg_diag::SVGCanyonDiagram;
     use crate::flood_fill::test::tatami4;
     use Narrator;
+    use canyon_navigator::CanyonGeometryPlus;
 
     #[test]
     fn test_touching_1()
@@ -1035,7 +1037,7 @@ mod test
         assert_eq!(cracks.subregions.len(), 1);
         assert_eq!(cracks.subregions[0].row_increasing, true);
 
-        let node = plan.stitch_(None, &tatami4(pitch), pitch, None, &mut SVGCanyonDiagram::none());
+        let node = plan.stitch_(&tatami4(pitch), pitch, CanyonGeometryPlus::None, &mut SVGCanyonDiagram::none());
 
         dump_stitches(node);
     }

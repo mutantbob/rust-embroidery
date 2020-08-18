@@ -15,7 +15,7 @@ pub mod cracked_row;
 pub mod baste_maze;
 
 use flood_fill::{L2, ScaleInfo};
-use canyon_navigator::CanyonGeometry;
+use canyon_navigator::{CanyonGeometry, CanyonGeometryPlus};
 use svg_diag::{SVGCanyonDiagram, SVGRegionDebug};
 use flood_stitch_plan::{StitchTreeNode, FloodStitchPlan, assemble_contiguous_regions};
 pub use baste_maze::baste_maze;
@@ -246,7 +246,7 @@ pub fn image_to_stitches(stitch_points: &mut Vec<(f32,f32)>, img:RGBImage, color
             run.transfer(stitch_points);
         }
 
-        let node = mission.stitch_(None, plan, x_scale, None, &mut SVGCanyonDiagram::none());
+        let node = mission.stitch_(plan, x_scale, CanyonGeometryPlus::None, &mut SVGCanyonDiagram::none());
         node.transfer(stitch_points);
         //mission.stitch(stitch_points, plan, x_scale, None, &mut SVGCanyonDiagram::none());
     }
