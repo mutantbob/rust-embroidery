@@ -339,7 +339,7 @@ pub mod test {
 
         let mut es =
             EmbroideryStitcher::new(vec![ThreadColor::new(1, 0, 0, 255, "blue")], "/tmp/x.csv")?;
-        es.set_svg("/tmp/x.svg");
+        let _ = es.set_svg("/tmp/x.svg");
 
         let mut stitches = Vec::new();
         node.transfer(&mut stitches);
@@ -533,8 +533,6 @@ pub mod test {
         let r1 = crack_region_1();
         let fsp = FloodStitchIdea::new(r1, vec![], vec![], 0).into_plan(true, true);
 
-        let crack = fsp.crack_top(|x| x as f32);
-
         let crack = fsp.crack(|x| x, fsp.region.row_count - 1);
         assert_eq!(crack.0, 20);
         assert_eq!(crack.1, CrackDirection::OrGreater);
@@ -591,7 +589,7 @@ pub mod test {
             vec![ThreadColor::new(1, 0, 0, 0, "lack")],
             "/tmp/huge_transition1.csv",
         )?;
-        es.set_svg("/tmp/huge_transition1.svg");
+        let _ = es.set_svg("/tmp/huge_transition1.svg");
 
         super::super::stitch_point_list(&mut es, &mut point_list)?;
 
@@ -628,7 +626,7 @@ pub mod test {
             vec![ThreadColor::new(1, 0, 0, 0, "lack")],
             "/tmp/huge_transition2.csv",
         )?;
-        es.set_svg("/tmp/huge_transition2.svg");
+        let _ = es.set_svg("/tmp/huge_transition2.svg");
 
         super::super::stitch_point_list(&mut es, &mut point_list)?;
 
@@ -723,6 +721,6 @@ pub mod test {
             assert!(false, "root stitch node was not a subregion");
         }
 
-        dump_stitches(node);
+        let _ = dump_stitches(node);
     }
 }

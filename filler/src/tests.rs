@@ -257,10 +257,18 @@ fn test_canyon_2() {
     }
 }
 
-pub fn dump_stitches(node: StitchTreeNode) -> Result<(), std::io::Error> {
-    let mut es =
-        EmbroideryStitcher::new(vec![ThreadColor::new(1, 0, 0, 255, "blue")], "/tmp/x.csv")?;
-    es.set_svg("/tmp/x.svg");
+pub fn dump_stitches(node: StitchTreeNode) {
+    let basename = "/tmp/x";
+    dump_stitches_(node, basename)
+        .unwrap_or_else(|e| panic!("failed to save to {}\n{}", basename, e));
+}
+
+pub fn dump_stitches_(node: StitchTreeNode, basename: &str) -> Result<(), std::io::Error> {
+    let mut es = EmbroideryStitcher::new(
+        vec![ThreadColor::new(1, 0, 0, 255, "blue")],
+        &format!("{}.csv", basename),
+    )?;
+    let _ = es.set_svg(&format!("{}.svg", basename));
 
     let mut stitches = Vec::new();
     node.transfer(&mut stitches);

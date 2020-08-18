@@ -771,7 +771,7 @@ mod test {
     #[test]
     fn test_incompatible_1() {
         let r1 = FloodStitchRegion::new(&rectangular_pixel_run(10, 20, 0, 10));
-        let r2 = FloodStitchRegion::new(&rectangular_pixel_run(30, 40, 0, 10));
+        // let r2 = FloodStitchRegion::new(&rectangular_pixel_run(30, 40, 0, 10));
         let r3 = FloodStitchRegion::new(&rectangular_pixel_run(10, 40, 10, 20));
         let idea1 = FloodStitchIdea::new(r1.clone(), vec![], vec![], 1);
         let idea3 = FloodStitchIdea::new(r3.clone(), vec![], vec![], 3);
