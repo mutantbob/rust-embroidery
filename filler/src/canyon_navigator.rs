@@ -553,6 +553,10 @@ fn calc_dxdys(
     }
 }
 
+/// Returns a dx,dy tuple which will have length=`length`, unless `dy.abs()>max_dy.abs()`, in which case `dy` will be `max_dy` and `dx` will be scaled to match.
+/// We use this to advance in a direction without exceeding a limit
+/// # Arguments
+/// * max_dy - this is actually allowed to be negative, and its "maximumness" is about its absolute value.  If it is negative, then the dy returned will be negative
 #[allow(clippy::needless_return, clippy::collapsible_if)]
 fn calc_clamped_dx_dy_for_length(
     length: f32,
@@ -712,7 +716,10 @@ impl CanyonPrelude {
 
 #[cfg(test)]
 mod test {
-    use canyon_navigator::{calculate_run, CanyonGeometry, CanyonGeometryPlus, CanyonPrelude};
+    use canyon_navigator::{
+        calc_clamped_dx_dy_for_length, calculate_run, CanyonGeometry, CanyonGeometryPlus,
+        CanyonPrelude,
+    };
     use flood_fill::FloodStitchRegion;
     use flood_stitch_plan::FloodStitchIdea;
     use svg_diag::SVGCanyonDiagram;
@@ -823,6 +830,32 @@ mod test {
                 CanyonGeometryPlus::Complex(xy0, CanyonGeometry::from_root_region(&p3)),
             );
             assert_eq!(cp.incompatible(&p1), false)
+        }
+    }
+
+    #[test]
+    fn test_calc_clamped_dx_dy_for_length() {
+        {
+            let (dx, dy) = calc_clamped_dx_dy_for_length(5., 0.75, 10., &mut Narrator::stdout());
+            assert_eq!(dx, 3.0);
+            assert_eq!(dy, 4.0);
+        }
+        {
+            let (dx, dy) = calc_clamped_dx_dy_for_length(7., 0.75, 4., &mut Narrator::stdout());
+            println!("{},{}", dx, dy);
+            assert_eq!(dx, 3.0);
+            assert_eq!(dy, 4.0);
+        }
+        {
+            let (dx, dy) = calc_clamped_dx_dy_for_length(5., 0.75, -10., &mut Narrator::stdout());
+            assert_eq!(dx, -3.0);
+            assert_eq!(dy, -4.0);
+        }
+        {
+            let (dx, dy) = calc_clamped_dx_dy_for_length(7., 0.75, -4., &mut Narrator::stdout());
+            println!("{},{}", dx, dy);
+            assert_eq!(dx, -3.0);
+            assert_eq!(dy, -4.0);
         }
     }
 }
