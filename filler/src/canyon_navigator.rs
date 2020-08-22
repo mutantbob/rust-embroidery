@@ -22,12 +22,24 @@ pub struct CanyonGeometry {
 
 impl CanyonGeometry {
     pub fn from_root_region(plan: &FloodStitchPlan) -> CanyonGeometry {
+        CanyonGeometry::from_single_region(
+            &plan.region,
+            plan.row_increasing,
+            plan.row0_left_to_right,
+        )
+    }
+
+    pub fn from_single_region(
+        region: &FloodStitchRegion,
+        row_increasing: bool,
+        row0_left_to_right: bool,
+    ) -> CanyonGeometry {
         CanyonGeometry {
-            min_row: plan.region.min_row,
-            row_count: plan.region.row_count,
-            x_spans: plan.region.x_spans.clone(),
-            row_increasing: plan.row_increasing,
-            row0_left_to_right: plan.row0_left_to_right,
+            min_row: region.min_row,
+            row_count: region.row_count,
+            x_spans: region.x_spans.clone(),
+            row_increasing,
+            row0_left_to_right,
         }
     }
 
@@ -62,11 +74,10 @@ impl CanyonGeometry {
     }
 
     #[allow(clippy::collapsible_if)]
-    pub fn concatenated(&self, next: &FloodStitchPlan) -> CanyonGeometry {
-        let next_region = &next.region;
+    pub fn concatenated(&self, next_region: &FloodStitchRegion) -> CanyonGeometry {
         if next_region.min_row != self.min_row + self.row_count as i32 {
             println!("self = {:#?}", self);
-            println!("next = {:#?}", &next);
+            println!("next = {:#?}", &next_region);
             panic!(
                 "concatenation incorrect; {} != {}+{}",
                 next_region.min_row, self.min_row, self.row_count
@@ -88,20 +99,24 @@ impl CanyonGeometry {
         }
     }
 
-    ///
+    /// return a CanyonGeometry with the spans from `region` in the beginnning, and the spans from `self` at the end
     #[allow(clippy::collapsible_if)]
-    pub fn preconcatenated(&self, prev: &FloodStitchPlan) -> CanyonGeometry {
-        if prev.region.min_row + prev.region.row_count as i32 != self.min_row {
+    pub fn preconcatenated(
+        &self,
+        region: &FloodStitchRegion,
+        region_row_increasing: bool,
+    ) -> CanyonGeometry {
+        if region.min_row + region.row_count as i32 != self.min_row {
             panic!(
                 "preconcatenation incorrect; {}+{} != {}",
-                prev.region.min_row, prev.region.row_count, self.min_row
+                region.min_row, region.row_count, self.min_row
             )
         }
         if !self.row_increasing {
-            panic!("is the world backwards? self.increasing={}; prev.row_increasing={}; self.min_row={}, self.row_count={}, prev.min_row={}", self.row_increasing, prev.row_increasing, self.min_row, self.row_count, prev.region.min_row);
+            panic!("is the world backwards? self.increasing={}; prev.row_increasing={}; self.min_row={}, self.row_count={}, prev.min_row={}", self.row_increasing, region_row_increasing, self.min_row, self.row_count, region.min_row);
         }
-        let row_count = self.row_count + prev.region.row_count;
-        let mut x_spans = prev.region.x_spans.clone();
+        let row_count = self.row_count + region.row_count;
+        let mut x_spans = region.x_spans.clone();
         x_spans.extend_from_slice(&self.x_spans);
 
         CanyonGeometry {
@@ -639,6 +654,79 @@ impl CanyonGeometryPlus {
             CanyonGeometryPlus::Start(xy)
         } else {
             self
+        }
+    }
+
+    /// return a CanyonGeometryPlus with `region` at the start (lesser row/y) and geometry from `self` at the end (greater row/y)
+    /// `row_increasing` should be true.  The resulting canyon will be stitched from greater Y to lesser Y.
+    pub fn combine_canyon_prelude_forward(
+        self,
+        narrator: &mut Narrator,
+        region: &FloodStitchRegion,
+        row_increasing: bool,
+        row0_left_to_right: bool,
+    ) -> CanyonGeometryPlus {
+        match self {
+            CanyonGeometryPlus::None => {
+                narrator.maybe_log("no canyon_pre");
+                CanyonGeometryPlus::None
+            }
+            CanyonGeometryPlus::Start(xy) => {
+                narrator.maybe_log(&format!(
+                    "canyon_pre := ({:?}, from_single_region({:#?}, {}, {})",
+                    xy, region, row_increasing, row0_left_to_right
+                ));
+                CanyonGeometryPlus::Complex(
+                    xy,
+                    CanyonGeometry::from_single_region(&region, row_increasing, row0_left_to_right),
+                )
+            }
+            CanyonGeometryPlus::Complex(start_xy, canyon_pre) => {
+                narrator.maybe_log(&format!("canyon_pre is {:#?}", canyon_pre));
+                narrator.maybe_log(&format!(
+                    "canyon_pre := ({:?}, canyon_pre.preconcatenated({:#?}, {}) )",
+                    start_xy, region, row_increasing
+                ));
+
+                CanyonGeometryPlus::Complex(
+                    start_xy,
+                    canyon_pre.preconcatenated(&region, row_increasing),
+                )
+            }
+        }
+    }
+
+    pub fn combine_canyon_prelude_backward(
+        self,
+        narrator: &mut Narrator,
+        region: &FloodStitchRegion,
+        row_increasing: bool,
+        row0_left_to_right: bool,
+    ) -> CanyonGeometryPlus {
+        match self {
+            CanyonGeometryPlus::None => {
+                narrator.maybe_log("no canyon_pre");
+                CanyonGeometryPlus::None
+            }
+            CanyonGeometryPlus::Start(xy) => {
+                narrator.maybe_log(&format!(
+                    "canyon_pre := ({:?}, from_single_region({:#?}, {}, {})",
+                    xy, region, row_increasing, row0_left_to_right
+                ));
+                CanyonGeometryPlus::Complex(
+                    xy,
+                    CanyonGeometry::from_single_region(&region, row_increasing, row0_left_to_right),
+                )
+            }
+            CanyonGeometryPlus::Complex(start_xy, canyon_pre) => {
+                narrator.maybe_log(&format!("canyon_pre is {:#?}", canyon_pre));
+                narrator.maybe_log(&format!(
+                    "canyon_pre := ({:?}, canyon_pre.concatenated({:#?}) )",
+                    start_xy, region
+                ));
+
+                CanyonGeometryPlus::Complex(start_xy, canyon_pre.concatenated(region))
+            }
         }
     }
 }
