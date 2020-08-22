@@ -898,11 +898,15 @@ where
     rval
 }
 
-fn touching(before: &FloodStitchRegion, after: &FloodStitchRegion) -> bool {
+fn spans_touching(before: &FloodStitchRegion, after: &FloodStitchRegion) -> bool {
     let first_after = after.x_spans[0];
     let last_before = before.x_spans[before.x_spans.len() - 1];
 
     max(first_after.0, last_before.0) <= min(first_after.1, last_before.1)
+}
+
+pub fn touching(before: &FloodStitchRegion, after: &FloodStitchRegion) -> bool {
+    before.min_row+before.row_count as i32 == after.min_row && spans_touching(before, after)
 }
 
 pub fn degenerate(idea: &FloodStitchIdea) -> bool {
@@ -1004,7 +1008,7 @@ pub fn recurse_region_sequence(
         let mut successor_indices: Vec<usize> = (0..regions.len())
             .filter(|i: &usize| {
                 let r2 = &regions[*i];
-                !handled[*i] && r2.min_row == y1 && touching(curr, r2)
+                !handled[*i] && r2.min_row == y1 && spans_touching(curr, r2)
             })
             .collect();
 
@@ -1044,7 +1048,7 @@ pub fn recurse_region_sequence(
             .filter(|&i| {
                 let r2 = &regions[i];
                 let y2 = r2.min_row + r2.row_count as i32;
-                !handled[i] && y2 == y1 && touching(r2, curr)
+                !handled[i] && y2 == y1 && spans_touching(r2, curr)
             })
             .collect();
 
@@ -1151,7 +1155,7 @@ mod test {
     use crate::flood_fill::test::tatami4;
     use canyon_navigator::CanyonGeometryPlus;
     use flood_fill::FloodStitchRegion;
-    use flood_stitch_plan::{recurse_region_sequence, touching};
+    use flood_stitch_plan::{recurse_region_sequence, spans_touching};
     use pixel_run::PixelRun;
     use svg_diag::SVGCanyonDiagram;
     use tests::{dump_stitches, rectangular_pixel_run};
@@ -1186,28 +1190,28 @@ mod test {
         };
 
         assert_eq!(
-            touching(
+            spans_touching(
                 &FloodStitchRegion::new(&[pr1]),
                 &FloodStitchRegion::new(&[pr2])
             ),
             false
         );
         assert_eq!(
-            touching(
+            spans_touching(
                 &FloodStitchRegion::new(&[pr1]),
                 &FloodStitchRegion::new(&[pr3])
             ),
             true
         );
         assert_eq!(
-            touching(
+            spans_touching(
                 &FloodStitchRegion::new(&[pr1]),
                 &FloodStitchRegion::new(&[pr4])
             ),
             true
         );
         assert_eq!(
-            touching(
+            spans_touching(
                 &FloodStitchRegion::new(&[pr1]),
                 &FloodStitchRegion::new(&[pr5])
             ),
