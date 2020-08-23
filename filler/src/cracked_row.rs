@@ -4,37 +4,37 @@ use std::fmt::{Debug, Formatter};
 pub type Crack = (f32, CrackDirection);
 
 #[derive(Debug)]
-pub struct CrackedRowBuilder {
-    pub cracks: Vec<(Crack, FloodStitchPlan)>,
+pub struct CrackedRowBuilder<T> {
+    pub cracks: Vec<(Crack, T)>,
 }
 
-impl CrackedRowBuilder {
+impl<T> CrackedRowBuilder<T> {
     pub fn finish(
         self,
         stitch_points: &[(f32, f32)],
         increasing_x: bool,
         can_be_final: bool,
-    ) -> CrackedRow {
+    ) -> CrackedRow<T> {
         let cracks = sorted_by_cracks(self.cracks, increasing_x);
 
-        let (cracks, mut subregions): (Vec<_>, Vec<FloodStitchPlan>) = cracks.into_iter().unzip();
+        let (cracks, mut subregions): (Vec<_>, Vec<T>) = cracks.into_iter().unzip();
 
         let runs = crack_stitch_points(stitch_points, &cracks);
-
-        if can_be_final {
-            if let Some(last_child) = subregions.last_mut() {
-                if let Some(points) = runs.last() {
-                    if points.len() <= 1 {
-                        println!(
-                            "flipping region ??'s last child {} because no stitches after crack",
-                            last_child.tag
-                        );
-                        last_child.row_increasing = !last_child.row_increasing;
+        /*
+                if can_be_final {
+                    if let Some(last_child) = subregions.last_mut() {
+                        if let Some(points) = runs.last() {
+                            if points.len() <= 1 {
+                                println!(
+                                    "flipping region ??'s last child {} because no stitches after crack",
+                                    last_child.tag
+                                );
+                                last_child.row_increasing = !last_child.row_increasing;
+                            }
+                        }
                     }
                 }
-            }
-        }
-
+        */
         CrackedRow {
             cracks,
             subregions,
@@ -45,16 +45,13 @@ impl CrackedRowBuilder {
 
 //
 
-pub struct CrackedRow {
+pub struct CrackedRow<T> {
     pub cracks: Vec<Crack>,
-    pub subregions: Vec<FloodStitchPlan>,
+    pub subregions: Vec<T>,
     pub runs: Vec<Vec<(f32, f32)>>,
 }
 
-fn sorted_by_cracks(
-    mut cracks: Vec<(Crack, FloodStitchPlan)>,
-    increasing_x: bool,
-) -> Vec<(Crack, FloodStitchPlan)> {
+fn sorted_by_cracks<T>(mut cracks: Vec<(Crack, T)>, increasing_x: bool) -> Vec<(Crack, T)> {
     cracks.sort_by(|a, b| {
         let x1 = (a.0).0;
         let x2 = (b.0).0;
@@ -69,13 +66,16 @@ fn sorted_by_cracks(
     cracks
 }
 
-impl CrackedRow {
-    pub fn builder(cracks: Vec<(Crack, FloodStitchPlan)>) -> CrackedRowBuilder {
+impl<T> CrackedRow<T> {
+    pub fn builder(cracks: Vec<(Crack, T)>) -> CrackedRowBuilder<T> {
         CrackedRowBuilder { cracks }
     }
 }
 
-impl Debug for CrackedRow {
+impl<T> Debug for CrackedRow<T>
+where
+    T: Debug,
+{
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
         f.debug_struct("CrackedRow")
             .field("cracks", &self.cracks)
