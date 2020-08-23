@@ -283,10 +283,34 @@ impl SearchContext {
         F: FnMut((Node, Cost)),
     {
         for other_candidate in region_plan_candidates(other_idx).iter() {
-            if other_candidate.row_increasing {
-                // doesn't return stitch
-                // XXX add logic to support this later
+            println!(
+                "candidate.row_increasing={}",
+                other_candidate.row_increasing
+            );
+            let parent = things[region].as_ref().unwrap();
+            println!("parent.row_increasing={}", parent.row_increasing);
+
+            let already_tail_escape = if let Some(&last_idx_below) = parent.below.last() {
+                let last_below: &RegionPlanCandidate = things[last_idx_below].as_ref().unwrap();
+                println!("last_below.row_increasing={}", last_below.row_increasing);
+                last_below.row_increasing
             } else {
+                false
+            };
+
+            let impossible = already_tail_escape
+                || (
+                    other_candidate.row_increasing && !parent.row_increasing
+                    // if parent is row decreasing, below gets stitched before core, so can't be a tail escape
+                );
+            println!(
+                "forbid_tail_escape={} = {} || ({} && !{})",
+                impossible,
+                already_tail_escape,
+                other_candidate.row_increasing,
+                parent.row_increasing
+            );
+            if !impossible {
                 let mut tmp = Vec::from(things); //things.clone();
                 tmp[other_idx] = Some(other_candidate.clone());
                 let parent = tmp[region].as_mut().unwrap();
@@ -312,10 +336,20 @@ impl SearchContext {
         F: FnMut((Node, Cost)),
     {
         for other_candidate in region_plan_candidates(other_idx).iter() {
-            if !other_candidate.row_increasing {
-                // doesn't return stitch
-                // XXX add logic to support this later
+            let parent = things[region].as_ref().unwrap();
+
+            let already_tail_escape = if let Some(&last_idx_above) = parent.above.last() {
+                let last_above: &RegionPlanCandidate = things[last_idx_above].as_ref().unwrap();
+                println!("last_above.row_increasing={}", last_above.row_increasing);
+                !last_above.row_increasing
             } else {
+                false
+            };
+
+            let impossible =
+                already_tail_escape || (!other_candidate.row_increasing && parent.row_increasing);
+
+            if !impossible {
                 let mut tmp = Vec::from(things); //things.clone();
                 tmp[other_idx] = Some(other_candidate.clone());
                 let parent = tmp[region].as_mut().unwrap();
@@ -458,7 +492,11 @@ impl SearchContext {
         let cracks = self.cracks_for(others, plans, tops);
 
         let mut msg = String::from("(");
-        let (start_col, end_col) = if left_to_right { x_span } else { (x_span.1, x_span.0) };
+        let (start_col, end_col) = if left_to_right {
+            x_span
+        } else {
+            (x_span.1, x_span.0)
+        };
 
         let mut col_cursor = start_col;
         let scale_x = self.params.scale_x;
@@ -619,7 +657,7 @@ mod test {
     use canyon_navigator::CanyonGeometryPlus;
     use flood_fill::test::rectangular_pixel_run;
     use flood_fill::FloodStitchRegion;
-    use optimize::{optimize_stitches, Node, RegionPlanCandidate, SearchContext};
+    use optimize::{optimize_stitches, Cost, Node, RegionPlanCandidate, SearchContext};
 
     #[test]
     fn test1() {
@@ -686,6 +724,37 @@ mod test {
         }
     }
 
+    fn assert_region_row_direction(
+        neighbors: &[(Node, Cost)],
+        region_index: usize,
+        expected_row_increasing: bool,
+    ) {
+        for (candidate, _cost) in neighbors {
+            match candidate {
+                Node::Void => assert!(false, "dammit"),
+                Node::A(_, plans) => {
+                    let row_increasing = plans[region_index].as_ref().unwrap().row_increasing;
+                    assert_eq!(row_increasing, expected_row_increasing);
+                }
+            }
+        }
+    }
+
+    fn assert_region_both_directions(neighbors: &[(Node, Cost)], region_index: usize) {
+        let mut mask = 0;
+        for (candidate, _cost) in neighbors {
+            match candidate {
+                Node::Void => assert!(false, "dammit"),
+                Node::A(_, plans) => {
+                    let row_increasing = plans[region_index].as_ref().unwrap().row_increasing;
+                    mask |= if row_increasing { 1 } else { 2 };
+                    //assert_eq!(row_increasing, false);
+                }
+            }
+        }
+        assert_eq!(mask, 3);
+    }
+
     #[test]
     fn test_neighbors_1() {
         let regions = vec![
@@ -701,13 +770,9 @@ mod test {
         );
         let neighbors = ctx.neighbors_of(&node1);
 
-        // XXX this test will break when I implement tail-escape
-        for (candidate, _cost) in neighbors {
-            match candidate {
-                Node::Void => assert!(false, "dammit"),
-                Node::A(_, plans) => assert_eq!(plans[1].as_ref().unwrap().row_increasing, false),
-            }
-        }
+        assert_eq!(neighbors.len(), 4);
+
+        assert_region_both_directions(&neighbors, 1);
     }
 
     #[test]
@@ -721,17 +786,203 @@ mod test {
 
         let node1: Node = Node::A(
             1,
+            vec![None, Some(RegionPlanCandidate::blank(1, false, true))],
+        );
+        let neighbors = ctx.neighbors_of(&node1);
+
+        assert_eq!(neighbors.len(), 4);
+
+        assert_region_both_directions(&neighbors, 0);
+
+        let mut mask = 0;
+        for (candidate, _cost) in neighbors {
+            match candidate {
+                Node::Void => assert!(false, "dammit"),
+                Node::A(_, plans) => {
+                    let row_increasing = plans[0].as_ref().unwrap().row_increasing;
+                    mask |= if row_increasing { 1 } else { 2 };
+                }
+            }
+        }
+        assert_eq!(mask, 3);
+    }
+
+    #[test]
+    fn test_neighbors_3() {
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 0, 10)),
+            FloodStitchRegion::new(&rectangular_pixel_run(5, 15, 10, 20)),
+        ];
+
+        let ctx = SearchContext::for_testing(regions);
+
+        let node1: Node = Node::A(
+            0,
+            vec![Some(RegionPlanCandidate::blank(0, false, true)), None],
+        );
+        let neighbors = ctx.neighbors_of(&node1);
+
+        assert_eq!(neighbors.len(), 2);
+
+        assert_region_row_direction(&neighbors, 1, false);
+    }
+
+    #[test]
+    fn test_neighbors_4() {
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 0, 10)),
+            FloodStitchRegion::new(&rectangular_pixel_run(5, 15, 10, 20)),
+        ];
+
+        let ctx = SearchContext::for_testing(regions);
+
+        let node1: Node = Node::A(
+            1,
             vec![None, Some(RegionPlanCandidate::blank(1, true, true))],
         );
         let neighbors = ctx.neighbors_of(&node1);
 
-        // XXX this test will break when I implement tail-escape
-        for (candidate, _cost) in neighbors {
-            match candidate {
-                Node::Void => assert!(false, "dammit"),
-                Node::A(_, plans) => assert_eq!(plans[0].as_ref().unwrap().row_increasing, true),
-            }
-        }
+        assert_eq!(neighbors.len(), 2);
+
+        assert_region_row_direction(&neighbors, 1, true);
+    }
+
+    /// scenario:
+    /// r0 is row-increasing.
+    /// r1 is below, and is also row-increasing, so a stitch-out.
+    /// That means no other regions below can be stitched.
+    #[test]
+    fn test_neighbors_5() {
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 0, 10)),
+            FloodStitchRegion::new(&rectangular_pixel_run(5, 15, 10, 20)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 1, 10, 12)),
+        ];
+
+        let ctx = SearchContext::for_testing(regions);
+
+        let node1: Node = Node::A(
+            0,
+            vec![
+                Some(RegionPlanCandidate {
+                    this_region: 0,
+                    row_increasing: true,
+                    left_to_right0: true,
+                    above: vec![],
+                    below: vec![1],
+                }),
+                Some(RegionPlanCandidate::blank(1, true, true)),
+                None,
+            ],
+        );
+        let neighbors = ctx.neighbors_of(&node1);
+
+        assert_eq!(neighbors.len(), 0);
+
+        assert_region_row_direction(&neighbors, 1, false)
+    }
+
+    /// scenario:
+    /// r0 is row-increasing.
+    /// r1 is below, and is row-decreasing, so not a stitch-out.
+    /// That means r2 can be stitched either way
+    #[test]
+    fn test_neighbors_6() {
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 0, 10)),
+            FloodStitchRegion::new(&rectangular_pixel_run(5, 15, 10, 20)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 1, 10, 12)),
+        ];
+
+        let ctx = SearchContext::for_testing(regions);
+
+        let node1: Node = Node::A(
+            0,
+            vec![
+                Some(RegionPlanCandidate {
+                    this_region: 0,
+                    row_increasing: true,
+                    left_to_right0: true,
+                    above: vec![],
+                    below: vec![1],
+                }),
+                Some(RegionPlanCandidate::blank(1, false, true)),
+                None,
+            ],
+        );
+        let neighbors = ctx.neighbors_of(&node1);
+
+        assert_eq!(neighbors.len(), 4);
+
+        assert_region_both_directions(&neighbors, 2);
+    }
+
+    /// scenario:
+    /// r1 is row-decreasing.
+    /// r0 is above, and is also row-decreasing, so a stitch-out.
+    /// That means no other regions above can be stitched.
+    #[test]
+    fn test_neighbors_7() {
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 0, 10)),
+            FloodStitchRegion::new(&rectangular_pixel_run(5, 15, 10, 20)),
+            FloodStitchRegion::new(&rectangular_pixel_run(13, 15, 7, 10)),
+        ];
+
+        let ctx = SearchContext::for_testing(regions);
+
+        let node1: Node = Node::A(
+            0,
+            vec![
+                Some(RegionPlanCandidate::blank(0, false, true)),
+                Some(RegionPlanCandidate {
+                    this_region: 1,
+                    row_increasing: false,
+                    left_to_right0: true,
+                    above: vec![0],
+                    below: vec![],
+                }),
+                None,
+            ],
+        );
+        let neighbors = ctx.neighbors_of(&node1);
+
+        assert_eq!(neighbors.len(), 0);
+    }
+
+    /// scenario:
+    /// r1 is row-decreasing.
+    /// r0 is above, and is row-increasing, so not a stitch-out.
+    /// That means r2 can be stitched either way
+    #[test]
+    fn test_neighbors_8() {
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 0, 10)),
+            FloodStitchRegion::new(&rectangular_pixel_run(5, 15, 10, 20)),
+            FloodStitchRegion::new(&rectangular_pixel_run(13, 15, 7, 10)),
+        ];
+
+        let ctx = SearchContext::for_testing(regions);
+
+        let node1: Node = Node::A(
+            0,
+            vec![
+                Some(RegionPlanCandidate::blank(0, true, true)),
+                Some(RegionPlanCandidate {
+                    this_region: 1,
+                    row_increasing: false,
+                    left_to_right0: true,
+                    above: vec![0],
+                    below: vec![],
+                }),
+                None,
+            ],
+        );
+        let neighbors = ctx.neighbors_of(&node1);
+
+        assert_eq!(neighbors.len(), 4);
+
+        assert_region_both_directions(&neighbors, 2);
     }
 
     #[test]
@@ -898,7 +1149,6 @@ mod test {
 
     #[test]
     fn exp2() {
-
         let regions = vec![
             FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 0, 10)),
             FloodStitchRegion::new(&rectangular_pixel_run(5, 15, 10, 20)),
