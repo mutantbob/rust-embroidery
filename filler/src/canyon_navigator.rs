@@ -151,7 +151,7 @@ impl CanyonGeometry {
 
         let y = y_mapping(row as i32 + self.min_row);
 
-        println!("first_stitch_point = {},{}; row={}", x, y, row);
+        //println!("first_stitch_point = {},{}; row={}", x, y, row);
 
         (x, y)
     }

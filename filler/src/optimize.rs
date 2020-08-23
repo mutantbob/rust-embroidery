@@ -455,16 +455,18 @@ impl SearchContext {
     where
         E: Fn(&SearchContext, &RegionPlanCandidate) -> (i32, i32),
     {
-        println!("cost_for_cracks() {{");
+        // println!("cost_for_cracks() {{");
 
         let cracks = self.cracks_for(others, plans, tops);
 
         let mut msg = String::from("(");
-        let mut col_cursor = if left_to_right { x_span.0 } else { x_span.1 };
+        let (start_col, end_col) = if left_to_right { x_span } else { (x_span.1, x_span.0) };
+
+        let mut col_cursor = start_col;
         let scale_x = self.params.scale_x;
         let dc2dx = |dc: i32| -> f32 { dc as f32 * scale_x };
         let mut sum: f32 = 0.0;
-        for ((x, _dir), plan2) in cracks.cracks {
+        for ((x, _dir), plan2) in &cracks.cracks {
             let other_idx = plan2.this_region;
             let other_plan = &plans[other_idx].as_ref().unwrap();
 
@@ -478,20 +480,20 @@ impl SearchContext {
             };
             let d2 = self.cost_for(
                 other_idx,
-                CanyonGeometryPlus::Start((x, self.params.y_for_row(row))),
+                CanyonGeometryPlus::Start((*x, self.params.y_for_row(row))),
                 plans,
             );
             write!(msg, "cyn{}+", d2).unwrap();
             sum += d2;
 
-            let (col, row) = exit_point_for(self, other_plan);
-            println!("r{} exit = {},{}", other_idx, col, row);
+            let (col, _row) = exit_point_for(self, other_plan);
+            // println!("r{} exit = {},{}", other_idx, col, row);
             let d1 = dc2dx( (col - col_cursor).abs());
             write!(msg, "k{} + ", d1).unwrap();
             sum += d1 as f32;
             col_cursor = col;
         }
-        let d1 = dc2dx( (col_cursor - if left_to_right { x_span.1 } else { x_span.0 }).abs());
+        let d1 = dc2dx( (col_cursor - end_col).abs());
         write!(msg, "{}", d1).unwrap();
         sum += d1 as f32;
 
@@ -499,7 +501,19 @@ impl SearchContext {
         write!(msg, " - {} ) ", d1).unwrap();
         sum -= d1 as f32;
 
-        println!("{}\n}}", msg);
+        if false {
+            let mut x_report = format!("columns for crack estimate {}", start_col);
+            for ((_x, _dir), plan2) in cracks.cracks {
+                let other_idx = plan2.this_region;
+                let other_plan = &plans[other_idx].as_ref().unwrap();
+                let (col,row) = exit_point_for(self, other_plan);
+                write!(x_report, ", r{}={}", other_idx, col).unwrap();
+            }
+            write!(x_report, ", {}", end_col).unwrap();
+            println!("{}", x_report);
+        }
+
+        // println!("{}\n}}", msg);
 
         PlanCostLog::CrackSum(sum)
     }
