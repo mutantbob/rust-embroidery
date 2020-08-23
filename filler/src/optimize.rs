@@ -6,7 +6,6 @@ use pathfinding::directed::astar::astar;
 use pathfinding::num_traits::Zero;
 use std::cmp::Ordering;
 use std::fmt::Write;
-use std::hash::Hash;
 use svg_diag::SVGCanyonDiagram;
 use Narrator;
 
@@ -421,6 +420,7 @@ impl SearchContext {
                 region_exit_col_row(plan, region, region.row_count - 1)
             },
             false,
+            true,
         ));
 
         {
@@ -435,6 +435,7 @@ impl SearchContext {
                     region_exit_col_row(plan, region, 0)
                 },
                 true,
+                false,
             ));
         }
 
@@ -475,6 +476,14 @@ impl SearchContext {
         PlanCostLog::Canyon(cost)
     }
 
+    /// # Arguments
+    ///
+    /// * `others` - the region indices for the regions that will cause the stitch row to crack
+    /// * `left_to_right` - is this crack row stitched left-to-right?
+    /// * `x_span` - a tuple (start_col , end_col) for the current stitch row that is being cracked
+    /// * `exit_point_for` - a function to compute the crack point for the region; probably defective XXX remove me
+    /// * `tops` - is this crack on the top of the other region?
+    /// * `backstitch_row_increasing` - what value of row_increasing for the other region represents a backstitch (as opposed to a tail escape)
     fn cost_for_cracks<E>(
         &self,
         others: &[usize],
@@ -483,13 +492,14 @@ impl SearchContext {
         plans: &[Option<RegionPlanCandidate>],
         exit_point_for: E,
         tops: bool,
+        backstitch_row_increasing: bool,
     ) -> PlanCostLog
     where
         E: Fn(&SearchContext, &RegionPlanCandidate) -> (i32, i32),
     {
         // println!("cost_for_cracks() {{");
 
-        let cracks = self.cracks_for(others, plans, tops);
+        let cracks = self.cracks_for(others, plans, tops, backstitch_row_increasing);
 
         let mut msg = String::from("(");
         let (start_col, end_col) = if left_to_right {
@@ -498,7 +508,7 @@ impl SearchContext {
             (x_span.1, x_span.0)
         };
 
-        let mut col_cursor = start_col;
+        let mut x_cursor = self.params.x_for_col(start_col);
         let scale_x = self.params.scale_x;
         let dc2dx = |dc: i32| -> f32 { dc as f32 * scale_x };
         let mut sum: f32 = 0.0;
@@ -522,14 +532,18 @@ impl SearchContext {
             write!(msg, "cyn{}+", d2).unwrap();
             sum += d2;
 
-            let (col, _row) = exit_point_for(self, other_plan);
-            // println!("r{} exit = {},{}", other_idx, col, row);
-            let d1 = dc2dx((col - col_cursor).abs());
+            let d1 = if true {
+                (x - x_cursor).abs()
+            } else {
+                let (col, _row) = exit_point_for(self, other_plan);
+                // println!("r{} exit = {},{}", other_idx, col, row);
+                (self.params.x_for_col(col) - x_cursor).abs()
+            };
             write!(msg, "k{} + ", d1).unwrap();
             sum += d1 as f32;
-            col_cursor = col;
+            x_cursor = *x;
         }
-        let d1 = dc2dx((col_cursor - end_col).abs());
+        let d1 = (self.params.x_for_col(end_col) - x_cursor).abs();
         write!(msg, "{}", d1).unwrap();
         sum += d1 as f32;
 
@@ -578,13 +592,19 @@ impl SearchContext {
         others: &[usize],
         plans: &[Option<RegionPlanCandidate>],
         tops: bool,
+        backstitch_row_increasing: bool,
     ) -> CrackedRowBuilder<RegionPlanCandidate> {
         let cracks = others
             .iter()
             .map(|&other_idx| {
                 let other_region = &self.regions[other_idx];
                 let other_plan = plans[other_idx].as_ref().unwrap();
-                let subrow = if tops { 0 } else { other_region.row_count - 1 };
+                let exit = backstitch_row_increasing == other_plan.row_increasing;
+                let subrow = if tops == exit {
+                    0
+                } else {
+                    other_region.row_count - 1
+                };
                 let l2r = other_plan.left_to_right_for_row(subrow);
                 let x_spans = other_region.x_spans[subrow];
                 let col = if l2r { x_spans.1 } else { x_spans.0 };
@@ -1103,6 +1123,267 @@ mod test {
         );
 
         assert_eq!(cost, 2.0)
+    }
+
+    #[test]
+    fn test_cracks_1() {
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 0, 10)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 10, 20)),
+        ];
+
+        let ctx = SearchContext::for_testing(regions);
+
+        let cracks = ctx.cracks_for(
+            &[1],
+            &[
+                Some(RegionPlanCandidate {
+                    this_region: 0,
+                    row_increasing: true,
+                    left_to_right0: false,
+                    above: vec![],
+                    below: vec![1],
+                }),
+                Some(RegionPlanCandidate::blank(1, false, false)),
+            ],
+            true,
+            false,
+        );
+
+        assert_eq!(cracks.cracks.len(), 1);
+        assert_approx_eq!((cracks.cracks[0].0).0, 1.0);
+    }
+
+    #[test]
+    fn test_cracks_2() {
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 0, 10)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 10, 20)),
+        ];
+
+        let ctx = SearchContext::for_testing(regions);
+
+        let cracks = ctx.cracks_for(
+            &[1],
+            &[
+                Some(RegionPlanCandidate {
+                    this_region: 0,
+                    row_increasing: true,
+                    left_to_right0: false,
+                    above: vec![],
+                    below: vec![1],
+                }),
+                Some(RegionPlanCandidate::blank(1, false, true)),
+            ],
+            true,
+            false,
+        );
+
+        assert_eq!(cracks.cracks.len(), 1);
+        assert_approx_eq!((cracks.cracks[0].0).0, 0.0);
+    }
+
+    /// this is a stitch-out.  make sure the crack is at the start of the successor region
+    #[test]
+    fn test_cracks_3() {
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 0, 10)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 10, 20)),
+        ];
+
+        let ctx = SearchContext::for_testing(regions);
+
+        let cracks = ctx.cracks_for(
+            &[1],
+            &[
+                Some(RegionPlanCandidate {
+                    this_region: 0,
+                    row_increasing: true,
+                    left_to_right0: false,
+                    above: vec![],
+                    below: vec![1],
+                }),
+                Some(RegionPlanCandidate::blank(1, true, false)),
+            ],
+            true,
+            false,
+        );
+
+        assert_eq!(cracks.cracks.len(), 1);
+        assert_approx_eq!((cracks.cracks[0].0).0, 1.0);
+    }
+
+    /// this is a stitch-out.  make sure the crack is at the start of the successor region
+    #[test]
+    fn test_cracks_4() {
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 0, 10)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 10, 20)),
+        ];
+
+        let ctx = SearchContext::for_testing(regions);
+
+        let cracks = ctx.cracks_for(
+            &[1],
+            &[
+                Some(RegionPlanCandidate {
+                    this_region: 0,
+                    row_increasing: true,
+                    left_to_right0: false,
+                    above: vec![],
+                    below: vec![1],
+                }),
+                Some(RegionPlanCandidate::blank(1, true, true)),
+            ],
+            true,
+            false,
+        );
+
+        assert_eq!(cracks.cracks.len(), 1);
+        assert_approx_eq!((cracks.cracks[0].0).0, 0.0);
+    }
+
+    #[test]
+    fn test_cracks_5() {
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 0, 10)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 10, 20)),
+        ];
+
+        let ctx = SearchContext::for_testing(regions);
+
+        let cracks = ctx.cracks_for(
+            &[0],
+            &[
+                Some(RegionPlanCandidate::blank(0, true, true)),
+                Some(RegionPlanCandidate {
+                    this_region: 1,
+                    row_increasing: false,
+                    left_to_right0: false,
+                    above: vec![0],
+                    below: vec![],
+                }),
+            ],
+            false,
+            true,
+        );
+
+        assert_eq!(cracks.cracks.len(), 1);
+        assert_approx_eq!((cracks.cracks[0].0).0, 0.0);
+    }
+
+    #[test]
+    fn test_cracks_6() {
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 0, 10)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 10, 20)),
+        ];
+
+        let ctx = SearchContext::for_testing(regions);
+
+        let cracks = ctx.cracks_for(
+            &[0],
+            &[
+                Some(RegionPlanCandidate::blank(0, true, false)),
+                Some(RegionPlanCandidate {
+                    this_region: 1,
+                    row_increasing: false,
+                    left_to_right0: false,
+                    above: vec![0],
+                    below: vec![],
+                }),
+            ],
+            false,
+            true,
+        );
+
+        assert_eq!(cracks.cracks.len(), 1);
+        assert_approx_eq!((cracks.cracks[0].0).0, 1.0);
+    }
+
+    #[test]
+    fn test_cracks_7() {
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 0, 10)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 10, 20)),
+        ];
+
+        let ctx = SearchContext::for_testing(regions);
+
+        let cracks = ctx.cracks_for(
+            &[0],
+            &[
+                Some(RegionPlanCandidate::blank(0, false, true)),
+                Some(RegionPlanCandidate {
+                    this_region: 1,
+                    row_increasing: false,
+                    left_to_right0: false,
+                    above: vec![0],
+                    below: vec![],
+                }),
+            ],
+            false,
+            true,
+        );
+
+        assert_eq!(cracks.cracks.len(), 1);
+        assert_approx_eq!((cracks.cracks[0].0).0, 0.0);
+    }
+
+    #[test]
+    fn test_cracks_8() {
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 0, 10)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 10, 20)),
+        ];
+
+        let ctx = SearchContext::for_testing(regions);
+
+        let cracks = ctx.cracks_for(
+            &[0],
+            &[
+                Some(RegionPlanCandidate::blank(0, false, false)),
+                Some(RegionPlanCandidate {
+                    this_region: 1,
+                    row_increasing: false,
+                    left_to_right0: false,
+                    above: vec![0],
+                    below: vec![],
+                }),
+            ],
+            false,
+            true,
+        );
+
+        assert_eq!(cracks.cracks.len(), 1);
+        assert_approx_eq!((cracks.cracks[0].0).0, 1.0);
+    }
+
+    #[test]
+    fn test_escape_cost_1() {
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 0, 10)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 10, 20)),
+        ];
+
+        let ctx = SearchContext::for_testing(regions);
+
+        let cost = ctx.cost_for(
+            0,
+            CanyonGeometryPlus::None,
+            &[
+                Some(RegionPlanCandidate {
+                    this_region: 0,
+                    row_increasing: true,
+                    left_to_right0: false,
+                    above: vec![],
+                    below: vec![1],
+                }),
+                Some(RegionPlanCandidate::blank(1, true, false)),
+            ],
+        );
+
+        assert_approx_eq!(cost, 0.1);
     }
 
     #[test]
