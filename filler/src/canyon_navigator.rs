@@ -488,6 +488,18 @@ impl CanyonParams {
 
         None
     }
+
+    pub fn y_for_row(&self, row: i32) -> f32 {
+        -row as f32 * self.scale_y
+    }
+
+    pub fn x_for_col(&self, col: i32) -> f32 {
+        col as f32 * self.scale_x
+    }
+
+    pub fn xy_for(&self, col: i32, row: i32) -> (f32, f32) {
+        (self.x_for_col(col), self.y_for_row(row))
+    }
 }
 
 pub fn calculate_run(
