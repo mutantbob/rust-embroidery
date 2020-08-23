@@ -524,16 +524,16 @@ impl SearchContext {
 
             let (col, _row) = exit_point_for(self, other_plan);
             // println!("r{} exit = {},{}", other_idx, col, row);
-            let d1 = dc2dx( (col - col_cursor).abs());
+            let d1 = dc2dx((col - col_cursor).abs());
             write!(msg, "k{} + ", d1).unwrap();
             sum += d1 as f32;
             col_cursor = col;
         }
-        let d1 = dc2dx( (col_cursor - end_col).abs());
+        let d1 = dc2dx((col_cursor - end_col).abs());
         write!(msg, "{}", d1).unwrap();
         sum += d1 as f32;
 
-        let d1 = dc2dx( x_span.1 - x_span.0);
+        let d1 = dc2dx(x_span.1 - x_span.0);
         write!(msg, " - {} ) ", d1).unwrap();
         sum -= d1 as f32;
 
@@ -542,7 +542,7 @@ impl SearchContext {
             for ((_x, _dir), plan2) in cracks.cracks {
                 let other_idx = plan2.this_region;
                 let other_plan = &plans[other_idx].as_ref().unwrap();
-                let (col,row) = exit_point_for(self, other_plan);
+                let (col, row) = exit_point_for(self, other_plan);
                 write!(x_report, ", r{}={}", other_idx, col).unwrap();
             }
             write!(x_report, ", {}", end_col).unwrap();
@@ -1157,43 +1157,55 @@ mod test {
 
         let ctx = SearchContext::for_testing(regions);
 
-        let c1 = ctx.cost_for(0, CanyonGeometryPlus::None, &[
-            Some(RegionPlanCandidate{
-                this_region: 0,
-                row_increasing: true,
-                left_to_right0: true,
-                above: vec![],
-                below: vec![1,2]
-            }),
-            Some(RegionPlanCandidate::blank(1,false, true)),
-            Some(RegionPlanCandidate::blank(2,false, false)),
-        ]);
+        let c1 = ctx.cost_for(
+            0,
+            CanyonGeometryPlus::None,
+            &[
+                Some(RegionPlanCandidate {
+                    this_region: 0,
+                    row_increasing: true,
+                    left_to_right0: true,
+                    above: vec![],
+                    below: vec![1, 2],
+                }),
+                Some(RegionPlanCandidate::blank(1, false, true)),
+                Some(RegionPlanCandidate::blank(2, false, false)),
+            ],
+        );
 
         println!("\n\n#\n#\n#\n\n\n");
-        let c2 = ctx.cost_for(0, CanyonGeometryPlus::None, &[
-            Some(RegionPlanCandidate{
-                this_region: 0,
-                row_increasing: true,
-                left_to_right0: false,
-                above: vec![],
-                below: vec![1,2]
-            }),
-            Some(RegionPlanCandidate::blank(1,false, true)),
-            Some(RegionPlanCandidate::blank(2,false, false)),
-        ]);
+        let c2 = ctx.cost_for(
+            0,
+            CanyonGeometryPlus::None,
+            &[
+                Some(RegionPlanCandidate {
+                    this_region: 0,
+                    row_increasing: true,
+                    left_to_right0: false,
+                    above: vec![],
+                    below: vec![1, 2],
+                }),
+                Some(RegionPlanCandidate::blank(1, false, true)),
+                Some(RegionPlanCandidate::blank(2, false, false)),
+            ],
+        );
         println!("\n\n#\n#\n#\n\n\n");
 
-        let c3 = ctx.cost_for(0, CanyonGeometryPlus::None, &[
-            Some(RegionPlanCandidate{
-                this_region: 0,
-                row_increasing: true,
-                left_to_right0: false,
-                above: vec![],
-                below: vec![2,1]
-            }),
-            Some(RegionPlanCandidate::blank(1,false, true)),
-            Some(RegionPlanCandidate::blank(2,false, false)),
-        ]);
+        let c3 = ctx.cost_for(
+            0,
+            CanyonGeometryPlus::None,
+            &[
+                Some(RegionPlanCandidate {
+                    this_region: 0,
+                    row_increasing: true,
+                    left_to_right0: false,
+                    above: vec![],
+                    below: vec![2, 1],
+                }),
+                Some(RegionPlanCandidate::blank(1, false, true)),
+                Some(RegionPlanCandidate::blank(2, false, false)),
+            ],
+        );
 
         println!("\n\n#\n#\n#\n\n\n");
 
