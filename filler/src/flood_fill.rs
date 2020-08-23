@@ -304,7 +304,7 @@ pub fn debug_harvest_subregion_first_stitches(
         .iter()
         .filter_map(|subnode| {
             if let StitchTreeNode::SubRegion(tag, _nodes) = subnode {
-                Some((*tag, guess_first_non_canyon_stitch(&subnode).map(|&xy| xy)))
+                Some((*tag, guess_first_non_canyon_stitch(&subnode).copied()))
             } else {
                 None
             }
@@ -503,7 +503,7 @@ pub mod test {
     }
 
     fn crack_region_1() -> FloodStitchRegion {
-        FloodStitchRegion::new(&vec![
+        FloodStitchRegion::new(&[
             PixelRun {
                 row: 6,
                 min_x: 24,
@@ -634,7 +634,7 @@ pub mod test {
     }
 
     fn plan_1() -> FloodStitchIdea {
-        let region0 = FloodStitchRegion::new(&vec![PixelRun {
+        let region0 = FloodStitchRegion::new(&[PixelRun {
             row: 0,
             min_x: -40,
             max_x: 40,

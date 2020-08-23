@@ -7,8 +7,7 @@ use flood_stitch_plan::StitchTreeNode::*;
 use flood_stitch_plan::{sequence_regions, FloodStitchIdea, FloodStitchPlan, StitchTreeNode};
 use pixel_run::{find_horiz_runs, PixelRun};
 use svg_diag::SVGCanyonDiagram;
-use {Narrator, RGBImage};
-use {StitchFillPattern, StitchFillPlan};
+use {Narrator, RGBImage, StitchFillPattern, StitchFillPlan};
 
 #[test]
 fn test1() {
@@ -213,7 +212,7 @@ fn test_canyon_1() {
     }
 }
 
-fn concat1v1(first: (f32, f32), middle: &Vec<(f32, f32)>, last: (f32, f32)) -> Vec<(f32, f32)> {
+fn concat1v1(first: (f32, f32), middle: &[(f32, f32)], last: (f32, f32)) -> Vec<(f32, f32)> {
     let mut seq: Vec<(f32, f32)> = vec![first];
     //std::iter::once( start_xy).chain(stitches1).chain(std::iter::once(stitches2[0]))
     //.map(|&xy|xy)
@@ -335,7 +334,7 @@ fn parse_test_image(bacon: &str, color: &(u8, u8, u8)) -> RGBImage {
                 curr_row.push(ch == '#');
             }
         }
-        if curr_row.len() > 0 {
+        if !curr_row.is_empty() {
             rows.push(curr_row);
         }
     }
@@ -348,8 +347,7 @@ fn parse_test_image(bacon: &str, color: &(u8, u8, u8)) -> RGBImage {
         .expect("why did you have zero rows?");
 
     let mut rgbs = Vec::new();
-    for row in 0..height {
-        let bit_row = &rows[row];
+    for (row, bit_row) in rows.iter().enumerate() {
         for col in 0..width {
             let idx = (row * width + col) * 3;
             if col < bit_row.len() && bit_row[col] {

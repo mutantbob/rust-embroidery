@@ -1,4 +1,4 @@
-use canyon_navigator::{CanyonGeometry, CanyonGeometryPlus, CanyonPrelude};
+use canyon_navigator::{CanyonGeometryPlus, CanyonPrelude};
 use cracked_row::{Crack, CrackDirection, CrackedRow, CrackedRowBuilder};
 use flood_fill::{FloodStitchRegion, ScaleInfo};
 use std::cmp::{max, min, Ordering};
@@ -857,7 +857,7 @@ fn spans_touching(before: &FloodStitchRegion, after: &FloodStitchRegion) -> bool
 }
 
 pub fn touching(before: &FloodStitchRegion, after: &FloodStitchRegion) -> bool {
-    before.min_row+before.row_count as i32 == after.min_row && spans_touching(before, after)
+    before.min_row + before.row_count as i32 == after.min_row && spans_touching(before, after)
 }
 
 pub fn degenerate(idea: &FloodStitchIdea) -> bool {
