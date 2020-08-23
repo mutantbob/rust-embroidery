@@ -256,4 +256,5 @@ def mission1(infname):
 
 #mission1("/home/thoth/src/embroidery/floral_valentine_heart/nle18heart44pm.pes")
 #mission1("/tmp/x.pes")
-mission1("/tmp/spiro.pes")
+mission1("/tmp/ken.pes")
+#mission1("/auto/usb/dai-kenja/ken.pes")
