@@ -1,4 +1,3 @@
-use flood_stitch_plan::FloodStitchPlan;
 use std::fmt::{Debug, Formatter};
 
 pub type Crack = (f32, CrackDirection);

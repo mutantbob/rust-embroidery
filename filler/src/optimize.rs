@@ -1,9 +1,7 @@
-use assert_approx_eq::assert_approx_eq;
 use canyon_navigator::{CanyonGeometryPlus, CanyonParams};
 use cracked_row::{CrackDirection, CrackedRowBuilder};
 use flood_fill::{FloodStitchRegion, L2};
 use flood_stitch_plan::touching;
-use flood_stitch_plan::StitchTreeNode;
 use pathfinding::directed::astar::astar;
 use pathfinding::num_traits::Zero;
 use std::cmp::Ordering;
@@ -617,6 +615,7 @@ fn convert(
 
 #[cfg(test)]
 mod test {
+    use assert_approx_eq::assert_approx_eq;
     use canyon_navigator::CanyonGeometryPlus;
     use flood_fill::test::rectangular_pixel_run;
     use flood_fill::FloodStitchRegion;
