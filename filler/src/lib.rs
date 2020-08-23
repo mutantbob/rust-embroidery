@@ -1,5 +1,8 @@
 extern crate embroidery_stitcher;
+extern crate pathfinding;
 extern crate rand;
+#[macro_use]
+extern crate assert_approx_eq;
 
 use std::fs::File;
 use std::io::Write;
@@ -11,6 +14,7 @@ pub mod canyon_navigator;
 pub mod cracked_row;
 pub mod flood_fill;
 pub mod flood_stitch_plan;
+pub mod optimize;
 pub mod pixel_run;
 pub mod svg_diag;
 

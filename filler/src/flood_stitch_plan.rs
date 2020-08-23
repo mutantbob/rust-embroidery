@@ -51,6 +51,12 @@ impl StitchTreeNode {
         }
     }
 
+    pub fn into_point_list(self) -> Vec<(f32, f32)> {
+        let mut rval: Vec<(f32, f32)> = Vec::new();
+        self.transfer(&mut rval);
+        rval
+    }
+
     pub fn as_subregion(&self) -> Option<(usize, &StitchTree)> {
         match self {
             StitchTreeNode::SubRegion(tag, tree) => Some((*tag, tree)),
