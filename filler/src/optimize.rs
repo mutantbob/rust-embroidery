@@ -895,4 +895,58 @@ mod test {
         let x = optimize_stitches(regions);
         println!("{:#?}", x);
     }
+
+    #[test]
+    fn exp2() {
+
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 0, 10)),
+            FloodStitchRegion::new(&rectangular_pixel_run(5, 15, 10, 20)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 1, 10, 12)),
+        ];
+
+        let ctx = SearchContext::for_testing(regions);
+
+        let c1 = ctx.cost_for(0, CanyonGeometryPlus::None, &[
+            Some(RegionPlanCandidate{
+                this_region: 0,
+                row_increasing: true,
+                left_to_right0: true,
+                above: vec![],
+                below: vec![1,2]
+            }),
+            Some(RegionPlanCandidate::blank(1,false, true)),
+            Some(RegionPlanCandidate::blank(2,false, false)),
+        ]);
+
+        println!("\n\n#\n#\n#\n\n\n");
+        let c2 = ctx.cost_for(0, CanyonGeometryPlus::None, &[
+            Some(RegionPlanCandidate{
+                this_region: 0,
+                row_increasing: true,
+                left_to_right0: false,
+                above: vec![],
+                below: vec![1,2]
+            }),
+            Some(RegionPlanCandidate::blank(1,false, true)),
+            Some(RegionPlanCandidate::blank(2,false, false)),
+        ]);
+        println!("\n\n#\n#\n#\n\n\n");
+
+        let c3 = ctx.cost_for(0, CanyonGeometryPlus::None, &[
+            Some(RegionPlanCandidate{
+                this_region: 0,
+                row_increasing: true,
+                left_to_right0: false,
+                above: vec![],
+                below: vec![2,1]
+            }),
+            Some(RegionPlanCandidate::blank(1,false, true)),
+            Some(RegionPlanCandidate::blank(2,false, false)),
+        ]);
+
+        println!("\n\n#\n#\n#\n\n\n");
+
+        println!("costs {} , {} , {}", c1, c2, c3);
+    }
 }
