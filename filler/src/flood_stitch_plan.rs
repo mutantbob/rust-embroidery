@@ -413,8 +413,7 @@ impl FloodStitchPlan {
 
         if self.region.row_count > 1 {
             {
-                let cracked_runs =
-                    self.cracked_runs_for_row(0, x_scale, false, plan, &mut narrator);
+                let cracked_runs = self.cracked_runs_for_row(0, x_scale, plan, &mut narrator);
 
                 narrator.maybe_log(&format!("cracked_runs_for_row(0,...) = {:?}", cracked_runs));
                 let mut points = self.stitch_cracked_and_others(
@@ -443,7 +442,6 @@ impl FloodStitchPlan {
                 let cracked_runs = self.cracked_runs_for_row(
                     self.region.row_count - 1,
                     x_scale,
-                    true,
                     plan,
                     &mut narrator,
                 );
@@ -458,7 +456,7 @@ impl FloodStitchPlan {
                 ));
             }
         } else {
-            let cracked_runs = self.cracked_runs_for_row(0, x_scale, true, plan, &mut narrator);
+            let cracked_runs = self.cracked_runs_for_row(0, x_scale, plan, &mut narrator);
 
             rval.append(&mut self.stitch_cracked_and_others(
                 plan,
@@ -495,13 +493,8 @@ impl FloodStitchPlan {
         narrator.maybe_log(&format!("  canyon_pre = {}", canyon_pre.simple_summary()));
         narrator.maybe_log(&format!("  self = {:#?}", self));
 
-        let cracked_runs = self.cracked_runs_for_row(
-            self.region.row_count - 1,
-            x_scale,
-            false,
-            plan,
-            &mut narrator,
-        );
+        let cracked_runs =
+            self.cracked_runs_for_row(self.region.row_count - 1, x_scale, plan, &mut narrator);
 
         let canyon_pre: CanyonGeometryPlus = canyon_pre.combine_canyon_prelude_backward(
             &mut narrator,
@@ -537,7 +530,7 @@ impl FloodStitchPlan {
                     0,
                     self.row_left_to_right(0)
                 ));
-                let cracked_runs = self.cracked_runs_for_row(0, x_scale, true, plan, &mut narrator);
+                let cracked_runs = self.cracked_runs_for_row(0, x_scale, plan, &mut narrator);
 
                 rval.append(&mut self.stitch_cracked_and_others(
                     plan,
@@ -550,7 +543,7 @@ impl FloodStitchPlan {
             }
         } else {
             //panic!("some reason");
-            let cracked_runs = self.cracked_runs_for_row(0, x_scale, true, plan, &mut narrator);
+            let cracked_runs = self.cracked_runs_for_row(0, x_scale, plan, &mut narrator);
 
             rval.append(&mut self.stitch_cracked_and_others(
                 plan,
@@ -595,7 +588,6 @@ impl FloodStitchPlan {
         &self,
         subrow: usize,
         x_scale: f32,
-        can_be_final: bool,
         plan: &super::StitchFillPlan,
         narrator: &mut Narrator,
     ) -> CrackedRow<FloodStitchPlan> {
@@ -615,7 +607,7 @@ impl FloodStitchPlan {
 
         let l2r = self.row_left_to_right(subrow) == self.row_increasing;
 
-        let rval = cracks.finish(&first_row_points, l2r, can_be_final);
+        let rval = cracks.finish(&first_row_points, l2r);
 
         println!("result = {:#?}", rval);
 

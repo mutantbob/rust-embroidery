@@ -8,15 +8,10 @@ pub struct CrackedRowBuilder<T> {
 }
 
 impl<T> CrackedRowBuilder<T> {
-    pub fn finish(
-        self,
-        stitch_points: &[(f32, f32)],
-        increasing_x: bool,
-        can_be_final: bool,
-    ) -> CrackedRow<T> {
+    pub fn finish(self, stitch_points: &[(f32, f32)], increasing_x: bool) -> CrackedRow<T> {
         let cracks = sorted_by_cracks(self.cracks, increasing_x);
 
-        let (cracks, mut subregions): (Vec<_>, Vec<T>) = cracks.into_iter().unzip();
+        let (cracks, subregions): (Vec<_>, Vec<T>) = cracks.into_iter().unzip();
 
         let runs = crack_stitch_points(stitch_points, &cracks);
         /*

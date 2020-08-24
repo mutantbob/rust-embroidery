@@ -256,6 +256,7 @@ impl<T> AdjacentRegion<T> {
         }
     }
 
+    #[cfg(test)] // it happens to only be used by test code right now
     fn len(&self) -> usize {
         match self {
             AdjacentRegion::None => 0,
@@ -606,9 +607,11 @@ impl SearchContext {
     /// * `others` - the region indices for the regions that will cause the stitch row to crack
     /// * `left_to_right` - is this crack row stitched left-to-right?
     /// * `x_span` - a tuple (start_col , end_col) for the current stitch row that is being cracked
-    /// * `exit_point_for` - a function to compute the crack point for the region; probably defective XXX remove me
+    /// * `plans` - all the region stitch plans in this candidate
+    /// * `canyon_pre` - the stitch canyon leading to this region
     /// * `tops` - is this crack on the top of the other region?
     /// * `backstitch_row_increasing` - what value of row_increasing for the other region represents a backstitch (as opposed to a tail escape)
+    #[allow(clippy::too_many_arguments)]
     fn cost_for_cracks(
         &self,
         others: &AdjacentRegion<usize>,
