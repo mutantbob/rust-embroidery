@@ -534,10 +534,10 @@ fn stitch_home_run_2(
     for i in 1..(seg_count.ceil().ceil() as i32) {
         let x = x0 + dx * i as f32 / seg_count;
         let y = y0 + dy * i as f32 / seg_count;
-        println!(
+        /*println!(
             "{},{} = {},{} + <{},{}>*{}/{}",
             x, y, x0, y0, dx, dy, i, seg_count
-        );
+        );*/
         point_list.push((x, y));
     }
 }

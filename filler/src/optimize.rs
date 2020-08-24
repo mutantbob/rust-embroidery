@@ -410,16 +410,10 @@ impl SearchContext {
         F: FnMut((Node, Cost)),
     {
         for other_candidate in region_plan_candidates(other_idx).iter() {
-            println!(
-                "candidate.row_increasing={}",
-                other_candidate.row_increasing
-            );
             let parent = things[region].as_ref().unwrap();
-            println!("parent.row_increasing={}", parent.row_increasing);
 
             let already_tail_escape = if let Some(&last_idx_below) = parent.below.last() {
                 let last_below: &RegionPlanCandidate = things[last_idx_below].as_ref().unwrap();
-                println!("last_below.row_increasing={}", last_below.row_increasing);
                 last_below.row_increasing
             } else {
                 false
@@ -430,13 +424,6 @@ impl SearchContext {
                     other_candidate.row_increasing && !parent.row_increasing
                     // if parent is row decreasing, below gets stitched before core, so can't be a tail escape
                 );
-            /*  println!(
-                "forbid_tail_escape={} = {} || ({} && !{})",
-                impossible,
-                already_tail_escape,
-                other_candidate.row_increasing,
-                parent.row_increasing
-            );*/
             if !impossible {
                 for new_below in parent.below.possible_appends(other_idx) {
                     let mut tmp = Vec::from(things); //things.clone();
@@ -607,7 +594,7 @@ impl SearchContext {
                     stitches,
                     geom.first_stitch_point(|row| params.y_for_row(row), params.scale_x),
                 );
-                println!("stitches = {:?}", stitches);
+                //println!("stitches = {:?}", stitches);
                 Self::cost_for_stitches(&stitches)
             }
         };
@@ -635,6 +622,8 @@ impl SearchContext {
         // println!("cost_for_cracks() {{");
 
         let cracks = self.cracks_for(others, plans, tops, backstitch_row_increasing);
+
+        //println!("cracks = {:?}", cracks);
 
         let mut msg = String::from("(");
         let (start_col, end_col) = if left_to_right {
