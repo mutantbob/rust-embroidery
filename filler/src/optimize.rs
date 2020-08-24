@@ -1,11 +1,14 @@
 use canyon_navigator::{CanyonGeometryPlus, CanyonParams};
-use cracked_row::{CrackDirection, CrackedRowBuilder};
+use cracked_row::{Crack, CrackDirection};
 use flood_fill::{FloodStitchRegion, L2};
 use flood_stitch_plan::touching;
+use optimize::AdjacentRegion::{FirstUncracked, Regular};
 use pathfinding::directed::astar::astar;
 use pathfinding::num_traits::Zero;
 use std::cmp::Ordering;
 use std::fmt::Write;
+use std::hash::{Hash, Hasher};
+use std::ops::Index;
 use svg_diag::SVGCanyonDiagram;
 use Narrator;
 
@@ -96,8 +99,8 @@ struct RegionPlanCandidate {
     this_region: usize,
     row_increasing: bool,
     left_to_right0: bool,
-    above: Vec<usize>,
-    below: Vec<usize>,
+    above: AdjacentRegion<usize>,
+    below: AdjacentRegion<usize>,
 }
 
 impl RegionPlanCandidate {
@@ -106,8 +109,8 @@ impl RegionPlanCandidate {
             this_region: idx,
             row_increasing,
             left_to_right0: l2r,
-            above: vec![],
-            below: vec![],
+            above: AdjacentRegion::None,
+            below: AdjacentRegion::None,
         }
     }
 
@@ -118,16 +121,156 @@ impl RegionPlanCandidate {
 
 //
 
+struct TravelAccumulator {
+    cursor: f32,
+    log: Vec<PlanCostLog>,
+}
+
+impl TravelAccumulator {
+    fn new(cursor: f32) -> TravelAccumulator {
+        // println!("TravelAccumulator::new({})", cursor);
+        TravelAccumulator {
+            cursor,
+            log: vec![],
+        }
+    }
+
+    fn check_in(&mut self, location: f32) {
+        // println!("TravelAccumulator::check_in({})", location);
+        self.log
+            .push(PlanCostLog::InterCrack((location - self.cursor).abs()));
+        self.cursor = location;
+    }
+}
+
+//
+
 #[derive(Debug)]
 enum PlanCostLog {
     Canyon(f32),
-    CrackSum(f32),
+    CrackSum(Vec<PlanCostLog>),
+    InterCrack(f32),
+    Rollback(f32), // the value should probably be negative
 }
 
 impl Into<f32> for &PlanCostLog {
     fn into(self) -> f32 {
         match self {
-            PlanCostLog::Canyon(val) | PlanCostLog::CrackSum(val) => *val,
+            PlanCostLog::Canyon(val)
+            | PlanCostLog::InterCrack(val)
+            | PlanCostLog::Rollback(val) => *val,
+            PlanCostLog::CrackSum(list) => list.iter().map(|x| -> f32 { x.into() }).sum(),
+        }
+    }
+}
+
+impl Into<f32> for PlanCostLog {
+    fn into(self) -> f32 {
+        (&self).into()
+    }
+}
+
+//
+
+#[derive(Debug, Clone)]
+pub enum AdjacentRegion<T> {
+    None,
+    FirstUncracked(Vec<T>),
+    Regular(Vec<T>),
+}
+
+impl<T: Eq> Eq for AdjacentRegion<T> {}
+
+impl<T: PartialEq> PartialEq for AdjacentRegion<T> {
+    fn eq(&self, other: &Self) -> bool {
+        match self {
+            AdjacentRegion::None => match other {
+                AdjacentRegion::None => true,
+                _ => false,
+            },
+            FirstUncracked(list1) => match other {
+                AdjacentRegion::FirstUncracked(list2) => list1.eq(list2),
+                _ => false,
+            },
+            Regular(list1) => match other {
+                AdjacentRegion::Regular(list2) => list1.eq(list2),
+                _ => false,
+            },
+        }
+    }
+}
+
+impl<T: Hash> Hash for AdjacentRegion<T> {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        match self {
+            AdjacentRegion::None => state.write_i8(42),
+            FirstUncracked(list) => {
+                state.write_i8(69);
+                list.hash(state);
+            }
+            Regular(list) => {
+                state.write_i8(7);
+                list.hash(state);
+            }
+        }
+    }
+}
+
+impl<T> AdjacentRegion<T>
+where
+    T: Clone,
+{
+    fn possible_appends(&self, val: T) -> Vec<AdjacentRegion<T>> {
+        match self {
+            AdjacentRegion::None => vec![FirstUncracked(vec![val.clone()]), Regular(vec![val])],
+            FirstUncracked(regions) => vec![FirstUncracked(Self::vec_plus_one(regions, val))],
+            Regular(regions) => vec![Regular(Self::vec_plus_one(regions, val))],
+        }
+    }
+
+    fn vec_plus_one(list: &[T], one: T) -> Vec<T> {
+        let mut rval: Vec<T> = Vec::from(list);
+        rval.push(one);
+        rval
+    }
+}
+
+impl<T> AdjacentRegion<T> {
+    fn map<S, F>(&self, f: F) -> AdjacentRegion<S>
+    where
+        S: std::marker::Sized,
+        T: Sized,
+        F: FnMut(&T) -> S,
+    {
+        match self {
+            AdjacentRegion::None => AdjacentRegion::None,
+            FirstUncracked(list) => AdjacentRegion::FirstUncracked(list.iter().map(f).collect()),
+            Regular(list) => AdjacentRegion::Regular(list.iter().map(f).collect()),
+        }
+    }
+
+    fn last(&self) -> Option<&T> {
+        match self {
+            AdjacentRegion::None => None,
+            FirstUncracked(list) | Regular(list) => list.last(),
+        }
+    }
+
+    fn len(&self) -> usize {
+        match self {
+            AdjacentRegion::None => 0,
+            FirstUncracked(list) | Regular(list) => list.len(),
+        }
+    }
+}
+
+impl<T> Index<usize> for AdjacentRegion<T> {
+    type Output = T;
+
+    fn index(&self, index: usize) -> &Self::Output {
+        match self {
+            AdjacentRegion::None => panic!("index out of bounds, there are no elements"),
+            FirstUncracked(list) | Regular(list) => &list[index],
         }
     }
 }
@@ -140,8 +283,8 @@ pub struct FloodStitchPlan2 {
     pub row0_left_to_right: bool, // what direction would a forward stitch of region.min_row go?
     pub row_increasing: bool,
     pub region: FloodStitchRegion,
-    pub above: Vec<FloodStitchPlan2>, // the stuff to stitch after we stitch our core, or maybe before if we're reversed.
-    pub below: Vec<FloodStitchPlan2>, // the stuff to stitch before we stitch our core
+    pub above: AdjacentRegion<FloodStitchPlan2>, // the stuff to stitch after we stitch our core, or maybe before if we're reversed.
+    pub below: AdjacentRegion<FloodStitchPlan2>, // the stuff to stitch before we stitch our core
 }
 
 fn first_neighbor(
@@ -172,21 +315,6 @@ fn region_plan_candidates(idx: usize) -> [RegionPlanCandidate; 4] {
         RegionPlanCandidate::blank(idx, true, false),
         RegionPlanCandidate::blank(idx, true, true),
     ]
-}
-
-/// returns `(col,row)` for the exit point of the specified subrow of the stitch region.
-fn region_exit_col_row(
-    plan: &RegionPlanCandidate,
-    region: &FloodStitchRegion,
-    subrow: usize,
-) -> (i32, i32) {
-    let x_span = region.x_spans[subrow];
-    let x = if plan.left_to_right_for_row(subrow) {
-        x_span.1
-    } else {
-        x_span.0
-    };
-    (x, region.min_row + subrow as i32)
 }
 
 //
@@ -302,24 +430,30 @@ impl SearchContext {
                     other_candidate.row_increasing && !parent.row_increasing
                     // if parent is row decreasing, below gets stitched before core, so can't be a tail escape
                 );
-            println!(
+            /*  println!(
                 "forbid_tail_escape={} = {} || ({} && !{})",
                 impossible,
                 already_tail_escape,
                 other_candidate.row_increasing,
                 parent.row_increasing
-            );
+            );*/
             if !impossible {
-                let mut tmp = Vec::from(things); //things.clone();
-                tmp[other_idx] = Some(other_candidate.clone());
-                let parent = tmp[region].as_mut().unwrap();
-                // XXX what if multiple regions stitch out instead of the final one stitching out?
-                parent.below.push(other_idx);
+                for new_below in parent.below.possible_appends(other_idx) {
+                    let mut tmp = Vec::from(things); //things.clone();
+                    tmp[other_idx] = Some(other_candidate.clone());
+                    let parent = tmp[region].as_mut().unwrap();
+                    // XXX what if multiple regions stitch out instead of the final one stitching out?
+                    parent.below = new_below;
 
-                let cost_orig = self.cost_for(*root_index, CanyonGeometryPlus::None, &things);
-                let cost_new = self.cost_for(*root_index, CanyonGeometryPlus::None, &tmp);
-                let cost = (cost_new - cost_orig).into();
-                sink((Node::A(*root_index, tmp), cost));
+                    let cost_orig: f32 = self
+                        .cost_for(*root_index, CanyonGeometryPlus::None, &things)
+                        .into();
+                    let cost_new: f32 = self
+                        .cost_for(*root_index, CanyonGeometryPlus::None, &tmp)
+                        .into();
+                    let cost = (cost_new - cost_orig).into();
+                    sink((Node::A(*root_index, tmp), cost));
+                }
             }
         }
     }
@@ -349,16 +483,22 @@ impl SearchContext {
                 already_tail_escape || (!other_candidate.row_increasing && parent.row_increasing);
 
             if !impossible {
-                let mut tmp = Vec::from(things); //things.clone();
-                tmp[other_idx] = Some(other_candidate.clone());
-                let parent = tmp[region].as_mut().unwrap();
-                // XXX what if multiple regions stitch out instead of the final one stitching out?
-                parent.above.push(other_idx);
+                for new_above in parent.above.possible_appends(other_idx) {
+                    let mut tmp = Vec::from(things); //things.clone();
+                    tmp[other_idx] = Some(other_candidate.clone());
+                    let parent = tmp[region].as_mut().unwrap();
+                    // XXX what if multiple regions stitch out instead of the final one stitching out?
+                    parent.above = new_above;
 
-                let cost_orig = self.cost_for(*root_index, CanyonGeometryPlus::None, &things);
-                let cost_new = self.cost_for(*root_index, CanyonGeometryPlus::None, &tmp);
-                let cost = (cost_new - cost_orig).into();
-                sink((Node::A(*root_index, tmp), cost));
+                    let cost_orig: f32 = self
+                        .cost_for(*root_index, CanyonGeometryPlus::None, &things)
+                        .into();
+                    let cost_new: f32 = self
+                        .cost_for(*root_index, CanyonGeometryPlus::None, &tmp)
+                        .into();
+                    let cost = (cost_new - cost_orig).into();
+                    sink((Node::A(*root_index, tmp), cost));
+                }
             }
         }
     }
@@ -378,13 +518,12 @@ impl SearchContext {
         start_index: usize,
         mut canyon_pre: CanyonGeometryPlus,
         regions: &[Option<RegionPlanCandidate>],
-    ) -> f32 {
+    ) -> PlanCostLog {
         let curr_region = &self.regions[start_index];
 
         let curr_plan = regions[start_index].as_ref().unwrap();
 
         let narrator = &mut Narrator::stdout();
-        let mut diag = SVGCanyonDiagram::none();
         if curr_plan.row_increasing {
             canyon_pre = canyon_pre.combine_canyon_prelude_forward(
                 narrator,
@@ -403,40 +542,39 @@ impl SearchContext {
 
         let mut cost_log = Vec::new();
 
-        cost_log.push(Self::cost_for_canyon(
-            &canyon_pre,
-            narrator,
-            &mut diag,
-            &self.params,
-        ));
+        let q = canyon_pre;
 
-        cost_log.push(self.cost_for_cracks(
-            &curr_plan.above,
-            curr_plan.left_to_right_for_row(0),
-            curr_region.x_spans[0],
-            &regions,
-            |ctx, plan| {
-                let region = &ctx.regions[plan.this_region];
-                region_exit_col_row(plan, region, region.row_count - 1)
-            },
-            false,
-            true,
-        ));
+        let cost_above = |q, cost_log: &mut Vec<PlanCostLog>| {
+            cost_log.push(self.cost_for_cracks(
+                &curr_plan.above,
+                curr_plan.left_to_right_for_row(0),
+                curr_region.x_spans[0],
+                &regions,
+                q,
+                false,
+                true,
+            ));
+        };
 
-        {
+        let cost_below = |q, cost_log: &mut Vec<PlanCostLog>| {
             let r9 = curr_region.row_count - 1;
             cost_log.push(self.cost_for_cracks(
                 &curr_plan.below,
                 curr_plan.left_to_right_for_row(r9),
                 curr_region.x_spans[r9],
                 &regions,
-                |ctx, plan| {
-                    let region = &ctx.regions[plan.this_region];
-                    region_exit_col_row(plan, region, 0)
-                },
+                q,
                 true,
                 false,
             ));
+        };
+
+        if curr_plan.row_increasing {
+            cost_above(q, &mut cost_log);
+            cost_below(CanyonGeometryPlus::None, &mut cost_log);
+        } else {
+            cost_below(q, &mut cost_log);
+            cost_above(CanyonGeometryPlus::None, &mut cost_log);
         }
 
         //canyon_pre.combine
@@ -447,9 +585,9 @@ impl SearchContext {
         // crack forward track (stitches needed to go from the region exit to the crack location on the parent
         // backstitch (satin push)
 
-        println!("cost = sum( {:?} )", cost_log);
+        //println!("cost = sum( {:?} )", cost_log);
 
-        cost_log.iter().map(|x| -> f32 { x.into() }).sum()
+        PlanCostLog::CrackSum(cost_log)
     }
 
     fn cost_for_canyon(
@@ -484,19 +622,16 @@ impl SearchContext {
     /// * `exit_point_for` - a function to compute the crack point for the region; probably defective XXX remove me
     /// * `tops` - is this crack on the top of the other region?
     /// * `backstitch_row_increasing` - what value of row_increasing for the other region represents a backstitch (as opposed to a tail escape)
-    fn cost_for_cracks<E>(
+    fn cost_for_cracks(
         &self,
-        others: &[usize],
+        others: &AdjacentRegion<usize>,
         left_to_right: bool,
         x_span: (i32, i32),
         plans: &[Option<RegionPlanCandidate>],
-        exit_point_for: E,
+        canyon_pre: CanyonGeometryPlus,
         tops: bool,
         backstitch_row_increasing: bool,
-    ) -> PlanCostLog
-    where
-        E: Fn(&SearchContext, &RegionPlanCandidate) -> (i32, i32),
-    {
+    ) -> PlanCostLog {
         // println!("cost_for_cracks() {{");
 
         let cracks = self.cracks_for(others, plans, tops, backstitch_row_increasing);
@@ -508,64 +643,86 @@ impl SearchContext {
             (x_span.1, x_span.0)
         };
 
-        let mut x_cursor = self.params.x_for_col(start_col);
+        let start_x = self.params.x_for_col(start_col);
+
+        let mut sum = match cracks {
+            AdjacentRegion::None => {
+                let mut sum = TravelAccumulator::new(start_x);
+
+                let narrator = &mut Narrator::stdout();
+                let mut diag = SVGCanyonDiagram::none();
+                sum.log.push(Self::cost_for_canyon(
+                    &canyon_pre,
+                    narrator,
+                    &mut diag,
+                    &self.params,
+                ));
+
+                sum
+            }
+            FirstUncracked(cracks) => {
+                let ((x, _dir), candidate0) = &cracks[0];
+                let mut sum = TravelAccumulator::new(*x);
+                sum.log
+                    .push(self.cost_for(candidate0.this_region, canyon_pre, plans));
+                sum.check_in(start_x);
+
+                self.cost_for_cracks_tail(plans, tops, &cracks[1..], &mut sum);
+                sum
+            }
+            Regular(cracks) => {
+                let mut sum = TravelAccumulator::new(start_x);
+
+                let narrator = &mut Narrator::stdout();
+                let mut diag = SVGCanyonDiagram::none();
+                sum.log.push(Self::cost_for_canyon(
+                    &canyon_pre,
+                    narrator,
+                    &mut diag,
+                    &self.params,
+                ));
+
+                self.cost_for_cracks_tail(plans, tops, &cracks, &mut sum);
+                sum
+            }
+        };
         let scale_x = self.params.scale_x;
         let dc2dx = |dc: i32| -> f32 { dc as f32 * scale_x };
-        let mut sum: f32 = 0.0;
-        for ((x, _dir), plan2) in &cracks.cracks {
-            let other_idx = plan2.this_region;
-            let other_plan = &plans[other_idx].as_ref().unwrap();
 
+        sum.check_in(self.params.x_for_col(end_col));
+
+        let d1 = dc2dx(x_span.1 - x_span.0);
+        write!(msg, " - {} ) ", d1).unwrap();
+        sum.log.push(PlanCostLog::Rollback(-d1));
+
+        //println!("{}\n}}", msg);
+
+        PlanCostLog::CrackSum(sum.log)
+    }
+
+    fn cost_for_cracks_tail(
+        &self,
+        plans: &[Option<RegionPlanCandidate>],
+        tops: bool,
+        cracks: &[((f32, CrackDirection), RegionPlanCandidate)],
+        sum: &mut TravelAccumulator,
+    ) {
+        for ((x, _dir), plan2) in cracks {
             let row = {
-                let other_region = &self.regions[other_idx];
+                let other_region = &self.regions[plan2.this_region];
                 if tops {
                     other_region.min_row - 1
                 } else {
                     other_region.min_row + other_region.row_count as i32
                 }
             };
-            let d2 = self.cost_for(
-                other_idx,
+            sum.log.push(self.cost_for(
+                plan2.this_region,
                 CanyonGeometryPlus::Start((*x, self.params.y_for_row(row))),
                 plans,
-            );
-            write!(msg, "cyn{}+", d2).unwrap();
-            sum += d2;
-
-            let d1 = if true {
-                (x - x_cursor).abs()
-            } else {
-                let (col, _row) = exit_point_for(self, other_plan);
-                // println!("r{} exit = {},{}", other_idx, col, row);
-                (self.params.x_for_col(col) - x_cursor).abs()
-            };
-            write!(msg, "k{} + ", d1).unwrap();
-            sum += d1 as f32;
-            x_cursor = *x;
+            ));
+            sum.check_in(*x);
         }
-        let d1 = (self.params.x_for_col(end_col) - x_cursor).abs();
-        write!(msg, "{}", d1).unwrap();
-        sum += d1 as f32;
-
-        let d1 = dc2dx(x_span.1 - x_span.0);
-        write!(msg, " - {} ) ", d1).unwrap();
-        sum -= d1 as f32;
-
-        if false {
-            let mut x_report = format!("columns for crack estimate {}", start_col);
-            for ((_x, _dir), plan2) in cracks.cracks {
-                let other_idx = plan2.this_region;
-                let other_plan = &plans[other_idx].as_ref().unwrap();
-                let (col, row) = exit_point_for(self, other_plan);
-                write!(x_report, ", r{}={}", other_idx, col).unwrap();
-            }
-            write!(x_report, ", {}", end_col).unwrap();
-            println!("{}", x_report);
-        }
-
-        // println!("{}\n}}", msg);
-
-        PlanCostLog::CrackSum(sum)
     }
 
     fn first_list_and_last<T>(first: T, mut list: Vec<T>, last: T) -> Vec<T> {
@@ -589,36 +746,31 @@ impl SearchContext {
 
     fn cracks_for(
         &self,
-        others: &[usize],
+        others: &AdjacentRegion<usize>,
         plans: &[Option<RegionPlanCandidate>],
         tops: bool,
         backstitch_row_increasing: bool,
-    ) -> CrackedRowBuilder<RegionPlanCandidate> {
-        let cracks = others
-            .iter()
-            .map(|&other_idx| {
-                let other_region = &self.regions[other_idx];
-                let other_plan = plans[other_idx].as_ref().unwrap();
-                let exit = backstitch_row_increasing == other_plan.row_increasing;
-                let subrow = if tops == exit {
-                    0
-                } else {
-                    other_region.row_count - 1
-                };
-                let l2r = other_plan.left_to_right_for_row(subrow);
-                let x_spans = other_region.x_spans[subrow];
-                let col = if l2r { x_spans.1 } else { x_spans.0 };
-                let exit_x = self.params.x_for_col(col);
-                let dir = if l2r {
-                    CrackDirection::OrLesser
-                } else {
-                    CrackDirection::OrGreater
-                };
-                ((exit_x as f32, dir), other_plan.clone())
-            })
-            .collect();
-
-        CrackedRowBuilder { cracks }
+    ) -> AdjacentRegion<(Crack, RegionPlanCandidate)> {
+        others.map(|&other_idx| {
+            let other_region = &self.regions[other_idx];
+            let other_plan = plans[other_idx].as_ref().unwrap();
+            let exit = backstitch_row_increasing == other_plan.row_increasing;
+            let subrow = if tops == exit {
+                0
+            } else {
+                other_region.row_count - 1
+            };
+            let l2r = other_plan.left_to_right_for_row(subrow);
+            let x_spans = other_region.x_spans[subrow];
+            let col = if l2r { x_spans.1 } else { x_spans.0 };
+            let exit_x = self.params.x_for_col(col);
+            let dir = if l2r {
+                CrackDirection::OrLesser
+            } else {
+                CrackDirection::OrGreater
+            };
+            ((exit_x as f32, dir), other_plan.clone())
+        })
     }
 }
 
@@ -658,8 +810,8 @@ fn convert(
         .take()
         .unwrap_or_else(|| panic!("did region {} get converted already?", root_index));
 
-    let above = rpc.above.iter().map(|idx| convert(plan, *idx)).collect();
-    let below = rpc.below.iter().map(|idx| convert(plan, *idx)).collect();
+    let above = rpc.above.map(|idx| convert(plan, *idx));
+    let below = rpc.below.map(|idx| convert(plan, *idx));
 
     FloodStitchPlan2 {
         tag: root_index,
@@ -677,7 +829,9 @@ mod test {
     use canyon_navigator::CanyonGeometryPlus;
     use flood_fill::test::rectangular_pixel_run;
     use flood_fill::FloodStitchRegion;
-    use optimize::{optimize_stitches, Cost, Node, RegionPlanCandidate, SearchContext};
+    use optimize::{
+        optimize_stitches, AdjacentRegion, Cost, Node, RegionPlanCandidate, SearchContext,
+    };
 
     #[test]
     fn test1() {
@@ -706,18 +860,22 @@ mod test {
 
         let plans = vec![Some(RegionPlanCandidate::blank(0, true, true))];
         {
-            let cost = ctx.cost_for(0, CanyonGeometryPlus::None, &plans);
+            let cost: f32 = ctx.cost_for(0, CanyonGeometryPlus::None, &plans).into();
             assert_eq!(cost, 0.0);
         }
 
         {
-            let cost = ctx.cost_for(0, CanyonGeometryPlus::Start((0.5, 1.0)), &plans);
+            let cost: f32 = ctx
+                .cost_for(0, CanyonGeometryPlus::Start((0.5, 1.0)), &plans)
+                .into();
             assert_approx_eq!(cost, 125.0f32.sqrt() * 0.1);
         }
 
         {
-            let cost = ctx.cost_for(0, CanyonGeometryPlus::Start((0.0, -0.1)), &plans);
-            assert_eq!(cost, 0.1);
+            let cost: f32 = ctx
+                .cost_for(0, CanyonGeometryPlus::Start((0.0, -0.1)), &plans)
+                .into();
+            assert_approx_eq!(cost, 0.1);
         }
     }
 
@@ -729,17 +887,21 @@ mod test {
 
         let plans = vec![Some(RegionPlanCandidate::blank(0, false, true))];
         {
-            let cost = ctx.cost_for(0, CanyonGeometryPlus::None, &plans);
+            let cost: f32 = ctx.cost_for(0, CanyonGeometryPlus::None, &plans).into();
             assert_eq!(cost, 0.0);
         }
 
         {
-            let cost = ctx.cost_for(0, CanyonGeometryPlus::Start((0.5, 0.1)), &plans);
+            let cost: f32 = ctx
+                .cost_for(0, CanyonGeometryPlus::Start((0.5, 0.1)), &plans)
+                .into();
             assert_approx_eq!(cost, 125.0f32.sqrt() * 0.1);
         }
 
         {
-            let cost = ctx.cost_for(0, CanyonGeometryPlus::Start((0.0, -1.0)), &plans);
+            let cost: f32 = ctx
+                .cost_for(0, CanyonGeometryPlus::Start((0.0, -1.0)), &plans)
+                .into();
             assert_approx_eq!(cost, 0.10);
         }
     }
@@ -751,7 +913,7 @@ mod test {
     ) {
         for (candidate, _cost) in neighbors {
             match candidate {
-                Node::Void => assert!(false, "dammit"),
+                Node::Void => panic!("dammit"),
                 Node::A(_, plans) => {
                     let row_increasing = plans[region_index].as_ref().unwrap().row_increasing;
                     assert_eq!(row_increasing, expected_row_increasing);
@@ -764,7 +926,7 @@ mod test {
         let mut mask = 0;
         for (candidate, _cost) in neighbors {
             match candidate {
-                Node::Void => assert!(false, "dammit"),
+                Node::Void => panic!("dammit"),
                 Node::A(_, plans) => {
                     let row_increasing = plans[region_index].as_ref().unwrap().row_increasing;
                     mask |= if row_increasing { 1 } else { 2 };
@@ -790,7 +952,7 @@ mod test {
         );
         let neighbors = ctx.neighbors_of(&node1);
 
-        assert_eq!(neighbors.len(), 4);
+        assert_eq!(neighbors.len(), 8);
 
         assert_region_both_directions(&neighbors, 1);
     }
@@ -810,7 +972,7 @@ mod test {
         );
         let neighbors = ctx.neighbors_of(&node1);
 
-        assert_eq!(neighbors.len(), 4);
+        assert_eq!(neighbors.len(), 8);
 
         assert_region_both_directions(&neighbors, 0);
 
@@ -842,7 +1004,7 @@ mod test {
         );
         let neighbors = ctx.neighbors_of(&node1);
 
-        assert_eq!(neighbors.len(), 2);
+        assert_eq!(neighbors.len(), 4);
 
         assert_region_row_direction(&neighbors, 1, false);
     }
@@ -862,7 +1024,7 @@ mod test {
         );
         let neighbors = ctx.neighbors_of(&node1);
 
-        assert_eq!(neighbors.len(), 2);
+        assert_eq!(neighbors.len(), 4);
 
         assert_region_row_direction(&neighbors, 1, true);
     }
@@ -888,8 +1050,8 @@ mod test {
                     this_region: 0,
                     row_increasing: true,
                     left_to_right0: true,
-                    above: vec![],
-                    below: vec![1],
+                    above: AdjacentRegion::None,
+                    below: AdjacentRegion::Regular(vec![1]),
                 }),
                 Some(RegionPlanCandidate::blank(1, true, true)),
                 None,
@@ -923,8 +1085,8 @@ mod test {
                     this_region: 0,
                     row_increasing: true,
                     left_to_right0: true,
-                    above: vec![],
-                    below: vec![1],
+                    above: AdjacentRegion::None,
+                    below: AdjacentRegion::Regular(vec![1]),
                 }),
                 Some(RegionPlanCandidate::blank(1, false, true)),
                 None,
@@ -959,8 +1121,8 @@ mod test {
                     this_region: 1,
                     row_increasing: false,
                     left_to_right0: true,
-                    above: vec![0],
-                    below: vec![],
+                    above: AdjacentRegion::Regular(vec![0]),
+                    below: AdjacentRegion::None,
                 }),
                 None,
             ],
@@ -992,8 +1154,8 @@ mod test {
                     this_region: 1,
                     row_increasing: false,
                     left_to_right0: true,
-                    above: vec![0],
-                    below: vec![],
+                    above: AdjacentRegion::Regular(vec![0]),
+                    below: AdjacentRegion::None,
                 }),
                 None,
             ],
@@ -1022,12 +1184,14 @@ mod test {
                     this_region: 0,
                     row_increasing: true,
                     left_to_right0: true,
-                    above: vec![],
-                    below: vec![1],
+                    above: AdjacentRegion::None,
+                    below: AdjacentRegion::Regular(vec![1]),
                 }),
                 Some(RegionPlanCandidate::blank(1, false, true)),
             ],
         );
+        println!("crack cost 1 is {:#?}", cost);
+        let cost: f32 = cost.into();
 
         assert_eq!(cost, 1.0)
     }
@@ -1049,12 +1213,13 @@ mod test {
                     this_region: 0,
                     row_increasing: true,
                     left_to_right0: true,
-                    above: vec![],
-                    below: vec![1],
+                    above: AdjacentRegion::None,
+                    below: AdjacentRegion::Regular(vec![1]),
                 }),
                 Some(RegionPlanCandidate::blank(1, false, false)),
             ],
         );
+        let cost: f32 = cost.into();
 
         assert_approx_eq!(cost, 1.0 + 1.0)
     }
@@ -1076,18 +1241,19 @@ mod test {
                     this_region: 0,
                     row_increasing: true,
                     left_to_right0: false,
-                    above: vec![],
-                    below: vec![],
+                    above: AdjacentRegion::None,
+                    below: AdjacentRegion::None,
                 }),
                 Some(RegionPlanCandidate {
                     this_region: 1,
                     row_increasing: false,
                     left_to_right0: true,
-                    above: vec![0],
-                    below: vec![],
+                    above: AdjacentRegion::Regular(vec![0]),
+                    below: AdjacentRegion::None,
                 }),
             ],
         );
+        let cost: f32 = cost.into();
 
         assert_eq!(cost, 1.0)
     }
@@ -1109,20 +1275,21 @@ mod test {
                     this_region: 0,
                     row_increasing: true,
                     left_to_right0: true,
-                    above: vec![],
-                    below: vec![],
+                    above: AdjacentRegion::None,
+                    below: AdjacentRegion::None,
                 }),
                 Some(RegionPlanCandidate {
                     this_region: 1,
                     row_increasing: false,
                     left_to_right0: true,
-                    above: vec![0],
-                    below: vec![],
+                    above: AdjacentRegion::Regular(vec![0]),
+                    below: AdjacentRegion::None,
                 }),
             ],
         );
+        let cost: f32 = cost.into();
 
-        assert_eq!(cost, 2.0)
+        assert_approx_eq!(cost, 2.0)
     }
 
     #[test]
@@ -1135,14 +1302,14 @@ mod test {
         let ctx = SearchContext::for_testing(regions);
 
         let cracks = ctx.cracks_for(
-            &[1],
+            &AdjacentRegion::Regular(vec![1]),
             &[
                 Some(RegionPlanCandidate {
                     this_region: 0,
                     row_increasing: true,
                     left_to_right0: false,
-                    above: vec![],
-                    below: vec![1],
+                    above: AdjacentRegion::None,
+                    below: AdjacentRegion::Regular(vec![1]),
                 }),
                 Some(RegionPlanCandidate::blank(1, false, false)),
             ],
@@ -1150,8 +1317,8 @@ mod test {
             false,
         );
 
-        assert_eq!(cracks.cracks.len(), 1);
-        assert_approx_eq!((cracks.cracks[0].0).0, 1.0);
+        assert_eq!(cracks.len(), 1);
+        assert_approx_eq!((cracks[0].0).0, 1.0);
     }
 
     #[test]
@@ -1164,14 +1331,14 @@ mod test {
         let ctx = SearchContext::for_testing(regions);
 
         let cracks = ctx.cracks_for(
-            &[1],
+            &AdjacentRegion::Regular(vec![1]),
             &[
                 Some(RegionPlanCandidate {
                     this_region: 0,
                     row_increasing: true,
                     left_to_right0: false,
-                    above: vec![],
-                    below: vec![1],
+                    above: AdjacentRegion::None,
+                    below: AdjacentRegion::Regular(vec![1]),
                 }),
                 Some(RegionPlanCandidate::blank(1, false, true)),
             ],
@@ -1179,8 +1346,8 @@ mod test {
             false,
         );
 
-        assert_eq!(cracks.cracks.len(), 1);
-        assert_approx_eq!((cracks.cracks[0].0).0, 0.0);
+        assert_eq!(cracks.len(), 1);
+        assert_approx_eq!((cracks[0].0).0, 0.0);
     }
 
     /// this is a stitch-out.  make sure the crack is at the start of the successor region
@@ -1194,14 +1361,14 @@ mod test {
         let ctx = SearchContext::for_testing(regions);
 
         let cracks = ctx.cracks_for(
-            &[1],
+            &AdjacentRegion::Regular(vec![1]),
             &[
                 Some(RegionPlanCandidate {
                     this_region: 0,
                     row_increasing: true,
                     left_to_right0: false,
-                    above: vec![],
-                    below: vec![1],
+                    above: AdjacentRegion::None,
+                    below: AdjacentRegion::Regular(vec![1]),
                 }),
                 Some(RegionPlanCandidate::blank(1, true, false)),
             ],
@@ -1209,8 +1376,8 @@ mod test {
             false,
         );
 
-        assert_eq!(cracks.cracks.len(), 1);
-        assert_approx_eq!((cracks.cracks[0].0).0, 1.0);
+        assert_eq!(cracks.len(), 1);
+        assert_approx_eq!((cracks[0].0).0, 1.0);
     }
 
     /// this is a stitch-out.  make sure the crack is at the start of the successor region
@@ -1224,14 +1391,14 @@ mod test {
         let ctx = SearchContext::for_testing(regions);
 
         let cracks = ctx.cracks_for(
-            &[1],
+            &AdjacentRegion::Regular(vec![1]),
             &[
                 Some(RegionPlanCandidate {
                     this_region: 0,
                     row_increasing: true,
                     left_to_right0: false,
-                    above: vec![],
-                    below: vec![1],
+                    above: AdjacentRegion::None,
+                    below: AdjacentRegion::Regular(vec![1]),
                 }),
                 Some(RegionPlanCandidate::blank(1, true, true)),
             ],
@@ -1239,8 +1406,8 @@ mod test {
             false,
         );
 
-        assert_eq!(cracks.cracks.len(), 1);
-        assert_approx_eq!((cracks.cracks[0].0).0, 0.0);
+        assert_eq!(cracks.len(), 1);
+        assert_approx_eq!((cracks[0].0).0, 0.0);
     }
 
     #[test]
@@ -1253,23 +1420,23 @@ mod test {
         let ctx = SearchContext::for_testing(regions);
 
         let cracks = ctx.cracks_for(
-            &[0],
+            &AdjacentRegion::Regular(vec![0]),
             &[
                 Some(RegionPlanCandidate::blank(0, true, true)),
                 Some(RegionPlanCandidate {
                     this_region: 1,
                     row_increasing: false,
                     left_to_right0: false,
-                    above: vec![0],
-                    below: vec![],
+                    above: AdjacentRegion::Regular(vec![0]),
+                    below: AdjacentRegion::None,
                 }),
             ],
             false,
             true,
         );
 
-        assert_eq!(cracks.cracks.len(), 1);
-        assert_approx_eq!((cracks.cracks[0].0).0, 0.0);
+        assert_eq!(cracks.len(), 1);
+        assert_approx_eq!((cracks[0].0).0, 0.0);
     }
 
     #[test]
@@ -1282,23 +1449,23 @@ mod test {
         let ctx = SearchContext::for_testing(regions);
 
         let cracks = ctx.cracks_for(
-            &[0],
+            &AdjacentRegion::Regular(vec![0]),
             &[
                 Some(RegionPlanCandidate::blank(0, true, false)),
                 Some(RegionPlanCandidate {
                     this_region: 1,
                     row_increasing: false,
                     left_to_right0: false,
-                    above: vec![0],
-                    below: vec![],
+                    above: AdjacentRegion::Regular(vec![0]),
+                    below: AdjacentRegion::None,
                 }),
             ],
             false,
             true,
         );
 
-        assert_eq!(cracks.cracks.len(), 1);
-        assert_approx_eq!((cracks.cracks[0].0).0, 1.0);
+        assert_eq!(cracks.len(), 1);
+        assert_approx_eq!((cracks[0].0).0, 1.0);
     }
 
     #[test]
@@ -1311,23 +1478,23 @@ mod test {
         let ctx = SearchContext::for_testing(regions);
 
         let cracks = ctx.cracks_for(
-            &[0],
+            &AdjacentRegion::Regular(vec![0]),
             &[
                 Some(RegionPlanCandidate::blank(0, false, true)),
                 Some(RegionPlanCandidate {
                     this_region: 1,
                     row_increasing: false,
                     left_to_right0: false,
-                    above: vec![0],
-                    below: vec![],
+                    above: AdjacentRegion::Regular(vec![0]),
+                    below: AdjacentRegion::None,
                 }),
             ],
             false,
             true,
         );
 
-        assert_eq!(cracks.cracks.len(), 1);
-        assert_approx_eq!((cracks.cracks[0].0).0, 0.0);
+        assert_eq!(cracks.len(), 1);
+        assert_approx_eq!((cracks[0].0).0, 0.0);
     }
 
     #[test]
@@ -1340,23 +1507,23 @@ mod test {
         let ctx = SearchContext::for_testing(regions);
 
         let cracks = ctx.cracks_for(
-            &[0],
+            &AdjacentRegion::Regular(vec![0]),
             &[
                 Some(RegionPlanCandidate::blank(0, false, false)),
                 Some(RegionPlanCandidate {
                     this_region: 1,
                     row_increasing: false,
                     left_to_right0: false,
-                    above: vec![0],
-                    below: vec![],
+                    above: AdjacentRegion::Regular(vec![0]),
+                    below: AdjacentRegion::None,
                 }),
             ],
             false,
             true,
         );
 
-        assert_eq!(cracks.cracks.len(), 1);
-        assert_approx_eq!((cracks.cracks[0].0).0, 1.0);
+        assert_eq!(cracks.len(), 1);
+        assert_approx_eq!((cracks[0].0).0, 1.0);
     }
 
     #[test]
@@ -1376,14 +1543,52 @@ mod test {
                     this_region: 0,
                     row_increasing: true,
                     left_to_right0: false,
-                    above: vec![],
-                    below: vec![1],
+                    above: AdjacentRegion::None,
+                    below: AdjacentRegion::Regular(vec![1]),
                 }),
                 Some(RegionPlanCandidate::blank(1, true, false)),
             ],
         );
+        let cost: f32 = cost.into();
 
         assert_approx_eq!(cost, 0.1);
+    }
+
+    #[test]
+    fn test_canyon_chain_1() {
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 0, 10)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 10, 14)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 12, 14, 19)),
+        ];
+
+        let ctx = SearchContext::for_testing(regions);
+
+        let cost = ctx.cost_for(
+            0,
+            CanyonGeometryPlus::None,
+            &[
+                Some(RegionPlanCandidate {
+                    this_region: 0,
+                    row_increasing: true,
+                    left_to_right0: true,
+                    above: AdjacentRegion::None,
+                    below: AdjacentRegion::Regular(vec![1]),
+                }),
+                Some(RegionPlanCandidate {
+                    this_region: 1,
+                    row_increasing: false,
+                    left_to_right0: true,
+                    above: AdjacentRegion::None,
+                    below: AdjacentRegion::FirstUncracked(vec![2]),
+                }),
+                Some(RegionPlanCandidate::blank(2, false, true)),
+            ],
+        );
+        println!("canyon chain 1 cost is {:#?}", cost);
+        let cost: f32 = cost.into();
+
+        assert_approx_eq!(cost, 1.5);
     }
 
     #[test]
@@ -1446,13 +1651,14 @@ mod test {
                     this_region: 0,
                     row_increasing: true,
                     left_to_right0: true,
-                    above: vec![],
-                    below: vec![1, 2],
+                    above: AdjacentRegion::None,
+                    below: AdjacentRegion::Regular(vec![1, 2]),
                 }),
                 Some(RegionPlanCandidate::blank(1, false, true)),
                 Some(RegionPlanCandidate::blank(2, false, false)),
             ],
         );
+        let c1: f32 = c1.into();
 
         println!("\n\n#\n#\n#\n\n\n");
         let c2 = ctx.cost_for(
@@ -1463,13 +1669,14 @@ mod test {
                     this_region: 0,
                     row_increasing: true,
                     left_to_right0: false,
-                    above: vec![],
-                    below: vec![1, 2],
+                    above: AdjacentRegion::None,
+                    below: AdjacentRegion::Regular(vec![1, 2]),
                 }),
                 Some(RegionPlanCandidate::blank(1, false, true)),
                 Some(RegionPlanCandidate::blank(2, false, false)),
             ],
         );
+        let c2: f32 = c2.into();
         println!("\n\n#\n#\n#\n\n\n");
 
         let c3 = ctx.cost_for(
@@ -1480,13 +1687,14 @@ mod test {
                     this_region: 0,
                     row_increasing: true,
                     left_to_right0: false,
-                    above: vec![],
-                    below: vec![2, 1],
+                    above: AdjacentRegion::None,
+                    below: AdjacentRegion::Regular(vec![2, 1]),
                 }),
                 Some(RegionPlanCandidate::blank(1, false, true)),
                 Some(RegionPlanCandidate::blank(2, false, false)),
             ],
         );
+        let c3: f32 = c3.into();
 
         println!("\n\n#\n#\n#\n\n\n");
 
