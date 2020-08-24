@@ -8,10 +8,17 @@ use image::ImageDecoder;
 use embroidery_stitcher::{EmbroideryStitcher,ThreadColor};
 use filler::*;
 use std::io::Error;
-use filler::flood_fill::{FloodStitchRegion, PixelRun};
+use filler::flood_fill::FloodStitchRegion;
 use filler::svg_diag::SVGCanyonDiagram;
+use filler::cracked_row::{crack_stitch_points, CrackDirection};
+use filler::pixel_run::PixelRun;
+use tatami::{tatami_split_rect, tatami_rect, tatami_jiggy_rect, tatami_rect_fancy};
+use filler::canyon_navigator::CanyonGeometryPlus;
+
+mod tatami;
 
 fn main()
+-> Result<(), Error>
 {
     if let Err(e) = mission_rect_holes("/tmp/rects.csv", "/tmp/rects.svg") {
         println!("malfunction during mission_rect_holes\n{:?}", e);
@@ -28,6 +35,18 @@ fn main()
     if let Err(e) = mission_backfill_test_3("/tmp/backfill3.csv", "/tmp/backfill3.svg") {
         println!("malfunction during mission_backfill_test_3\n{:?}", e);
     }
+
+    if false {
+        mission1();
+
+        mission2("/tmp/mission2.csv", "/tmp/mission2.svg")?;
+
+        mission3("/tmp/mission3.csv", "/tmp/mission3.svg")?;
+
+        mission4("/tmp/mission4.csv", "/tmp/mission4.svg")?;
+    }
+
+    Ok(())
 }
 
 fn mission1() {
@@ -270,12 +289,14 @@ fn mission_backfill_test_1(csv_fname: &str, svg_fname: &str)
 
     let regions = backfill_regions_1();
 
-    let region_sequence = flood_fill::sequence_regions(&regions, &None).unwrap();
+    let (idea, _orphans) = flood_fill::sequence_regions(regions, &None, &mut None).unwrap();
+
+    let region_sequence = idea.into_plan(true, true);
 
     let plan = StitchFillPlan::new(0.0, pitch, StitchFillPattern::tatami(4.), 0.);
 
 
-    let tree = region_sequence.stitch_(None, &plan, true, pitch, None, &mut SVGCanyonDiagram::none());
+    let tree = region_sequence.stitch_(&plan, pitch, CanyonGeometryPlus::None, &mut SVGCanyonDiagram::none());
     println!("stitch tree {:#?}", tree);
 
     let mut stitch_points = Vec::<(f32, f32)>::new();
@@ -290,24 +311,24 @@ fn mission_backfill_test_1(csv_fname: &str, svg_fname: &str)
 fn backfill_regions_1()
 ->Vec<FloodStitchRegion>
 {
+    let tmp:Vec<PixelRun> = (15..18).map(|y| PixelRun {
+        row: y,
+        min_x: 10,
+        max_x: 30,
+    })
+        .chain((18..20)
+            .map(|y| PixelRun {
+                row: y,
+                min_x: 10,
+                max_x: 18,
+            }))
+        .collect();
     vec![
         FloodStitchRegion::new(&rectangular_pixel_run(-5, 5, 10, 20)),
         FloodStitchRegion::new(&rectangular_pixel_run(-20, -10, 15, 20)),
-        FloodStitchRegion::new(&
+        FloodStitchRegion::new(
             //rectangular_pixel_run(10,20, 15,20)
-            &((15..18).map(|y| PixelRun {
-                row: y,
-                min_x: 10,
-                max_x: 30,
-            })
-                .chain((18..20)
-                    .map(|y| PixelRun {
-                        row: y,
-                        min_x: 10,
-                        max_x: 18,
-                    }))
-                .collect()
-            )
+            &tmp
         ),
         FloodStitchRegion::new(&rectangular_pixel_run(-30, 30, 20, 30)),
         FloodStitchRegion::new(&rectangular_pixel_run(-15, -5, 30, 35)),
@@ -329,12 +350,13 @@ fn mission_backfill_test_2(csv_fname: &str, svg_fname: &str)
 
     let regions = backfill_regions_2();
 
-    let region_sequence = flood_fill::sequence_regions(&regions, &None).unwrap();
+    let (idea, _orphans) = flood_fill::sequence_regions(regions, &None, &mut None).unwrap();
+    let region_sequence = idea.into_plan(true, true);
 
     let plan = StitchFillPlan::new(0.0, pitch, StitchFillPattern::tatami(4.), 0.);
 
 
-    let tree = region_sequence.stitch_(None, &plan, true, pitch, None, &mut SVGCanyonDiagram::none());
+    let tree = region_sequence.stitch_(&plan, pitch, CanyonGeometryPlus::None, &mut SVGCanyonDiagram::none());
     println!("stitch tree {:#?}", tree);
 
     let mut stitch_points = Vec::<(f32, f32)>::new();
@@ -349,19 +371,23 @@ fn mission_backfill_test_2(csv_fname: &str, svg_fname: &str)
 fn backfill_regions_2()
     ->Vec<FloodStitchRegion>
 {
+    let region3:Vec<PixelRun> = (-40..20).map(|y| PixelRun {
+        row: y,
+        min_x: 10,
+        max_x: 100 -
+            ({
+                let dy = y - 30;
+                (75 * 75 - dy * dy) as f32
+            }).sqrt() as i32
+    })
+        .collect()
+    ;
     vec![
         FloodStitchRegion::new(&rectangular_pixel_run(-5, 5, -50, 20)),
         FloodStitchRegion::new(&rectangular_pixel_run(-20, -10, 15, 20)),
         FloodStitchRegion::new(&
             //rectangular_pixel_run(10,20, 15,20)
-            &((-40..20).map(|y| PixelRun {
-                row: y,
-                min_x: 10,
-                max_x: 100-
-                    ( { let dy = y-30; (75*75-dy*dy) as f32}).sqrt() as i32
-            })
-                .collect()
-            )
+            &region3
         ),
         FloodStitchRegion::new(&rectangular_pixel_run(-30, 30, 20, 30)),
         FloodStitchRegion::new(&rectangular_pixel_run(-15, -5, 30, 35)),
@@ -383,12 +409,12 @@ fn mission_backfill_test_3(csv_fname: &str, svg_fname: &str)
 
     let regions = backfill_regions_3();
 
-    let region_sequence = flood_fill::sequence_regions(&regions, &None).unwrap();
+    let (idea, _orphans) = flood_fill::sequence_regions(regions, &None, &mut None).unwrap();
+    let region_sequence = idea.into_plan(true, true);
 
     let plan = StitchFillPlan::new(0.0, pitch, StitchFillPattern::tatami(4.), 0.);
 
-
-    let tree = region_sequence.stitch_(None, &plan, true, pitch, None, &mut SVGCanyonDiagram::none());
+    let tree = region_sequence.stitch_(&plan, pitch, CanyonGeometryPlus::None, &mut SVGCanyonDiagram::none());
     println!("stitch tree {:#?}", tree);
 
     let mut stitch_points = Vec::<(f32, f32)>::new();
