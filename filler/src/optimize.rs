@@ -636,6 +636,7 @@ impl SearchContext {
         };
 
         let start_x = self.params.x_for_col(start_col);
+        let end_x = self.params.x_for_col(end_col);
 
         let mut sum = match cracks {
             AdjacentRegion::None => {
@@ -650,6 +651,8 @@ impl SearchContext {
                     &self.params,
                 ));
 
+                sum.check_in(end_x);
+
                 sum
             }
             FirstUncracked(cracks) => {
@@ -659,7 +662,7 @@ impl SearchContext {
                     .push(self.cost_for(candidate0.this_region, canyon_pre, plans));
                 sum.check_in(start_x);
 
-                self.cost_for_cracks_tail(plans, tops, &cracks[1..], &mut sum);
+                self.cost_for_cracks_tail(plans, tops, &cracks[1..], end_x, &mut sum);
                 sum
             }
             Regular(cracks) => {
@@ -674,14 +677,12 @@ impl SearchContext {
                     &self.params,
                 ));
 
-                self.cost_for_cracks_tail(plans, tops, &cracks, &mut sum);
+                self.cost_for_cracks_tail(plans, tops, &cracks, end_x, &mut sum);
                 sum
             }
         };
         let scale_x = self.params.scale_x;
         let dc2dx = |dc: i32| -> f32 { dc as f32 * scale_x };
-
-        sum.check_in(self.params.x_for_col(end_col));
 
         let d1 = dc2dx(x_span.1 - x_span.0);
         write!(msg, " - {} ) ", d1).unwrap();
@@ -696,24 +697,50 @@ impl SearchContext {
         &self,
         plans: &[Option<RegionPlanCandidate>],
         tops: bool,
-        cracks: &[((f32, CrackDirection), RegionPlanCandidate)],
+        cracks: &[(Crack, RegionPlanCandidate)],
+        end_x: f32,
         sum: &mut TravelAccumulator,
     ) {
-        for ((x, _dir), plan2) in cracks {
-            let row = {
-                let other_region = &self.regions[plan2.this_region];
-                if tops {
-                    other_region.min_row - 1
-                } else {
-                    other_region.min_row + other_region.row_count as i32
-                }
+        let (tail, cracks) = if let Some(last) = cracks.last() {
+            let ((_x9, _dir9), plan9) = last;
+            if plan9.row_increasing == tops {
+                let (last, tmp) = cracks.split_last().unwrap();
+                (Some(last), tmp)
+            } else {
+                (None, cracks)
+            }
+        } else {
+            (None, cracks)
+        };
+
+        let push_subregion_cost =
+            |x: f32, plan2: &RegionPlanCandidate, sum: &mut TravelAccumulator| {
+                let row = {
+                    let other_region = &self.regions[plan2.this_region];
+                    if tops {
+                        other_region.min_row - 1
+                    } else {
+                        other_region.min_row + other_region.row_count as i32
+                    }
+                };
+                sum.log.push(self.cost_for(
+                    plan2.this_region,
+                    CanyonGeometryPlus::Start((x, self.params.y_for_row(row))),
+                    plans,
+                ));
             };
-            sum.log.push(self.cost_for(
-                plan2.this_region,
-                CanyonGeometryPlus::Start((*x, self.params.y_for_row(row))),
-                plans,
-            ));
+
+        for ((x, _dir), plan2) in cracks {
+            push_subregion_cost(*x, plan2, sum);
             sum.check_in(*x);
+        }
+
+        sum.check_in(end_x);
+
+        if let Some(((x9, _dir), plan9)) = tail {
+            println!("tail escape r{} at {} ", plan9.this_region, x9);
+            sum.check_in(*x9);
+            push_subregion_cost(*x9, plan9, sum);
         }
     }
 
@@ -1544,6 +1571,64 @@ mod test {
         let cost: f32 = cost.into();
 
         assert_approx_eq!(cost, 0.1);
+    }
+
+    #[test]
+    fn test_escape_cost_2() {
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 0, 10)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 8, 10, 20)),
+        ];
+
+        let ctx = SearchContext::for_testing(regions);
+
+        let cost = ctx.cost_for(
+            0,
+            CanyonGeometryPlus::None,
+            &[
+                Some(RegionPlanCandidate {
+                    this_region: 0,
+                    row_increasing: true,
+                    left_to_right0: false,
+                    above: AdjacentRegion::None,
+                    below: AdjacentRegion::Regular(vec![1]),
+                }),
+                Some(RegionPlanCandidate::blank(1, true, false)),
+            ],
+        );
+        println!("cost {:#?}", cost);
+        let cost: f32 = cost.into();
+
+        assert_approx_eq!(cost, 0.3);
+    }
+
+    #[test]
+    fn test_escape_cost_3() {
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 0, 10)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 8, 10, 20)),
+        ];
+
+        let ctx = SearchContext::for_testing(regions);
+
+        let cost = ctx.cost_for(
+            0,
+            CanyonGeometryPlus::None,
+            &[
+                Some(RegionPlanCandidate {
+                    this_region: 0,
+                    row_increasing: true,
+                    left_to_right0: true,
+                    above: AdjacentRegion::None,
+                    below: AdjacentRegion::Regular(vec![1]),
+                }),
+                Some(RegionPlanCandidate::blank(1, true, false)),
+            ],
+        );
+        println!("cost {:#?}", cost);
+        let cost: f32 = cost.into();
+
+        assert_approx_eq!(cost, 0.9);
     }
 
     #[test]
