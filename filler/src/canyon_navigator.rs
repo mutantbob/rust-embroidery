@@ -120,7 +120,7 @@ impl CanyonGeometry {
         x_spans.extend_from_slice(&self.x_spans);
 
         CanyonGeometry {
-            min_row: self.min_row,
+            min_row: region.min_row,
             row_count,
             x_spans,
             row_increasing: self.row_increasing,
@@ -956,6 +956,25 @@ mod test {
             println!("{},{}", dx, dy);
             assert_eq!(dx, -3.0);
             assert_eq!(dy, -4.0);
+        }
+    }
+
+    #[test]
+    fn test_preconcatenated()
+    {
+        let r1 = FloodStitchRegion::new(&rectangular_pixel_run(1,9,0,10));
+        let r2 = FloodStitchRegion::new(&rectangular_pixel_run(0,10,10,20));
+
+        let cg2 = CanyonGeometry::from_single_region(&r2, true, true);
+
+        let cg = cg2.preconcatenated(&r1, true);
+
+        assert_eq!(cg.min_row, 0);
+        assert_eq!(cg.row_count, 20);
+
+        for r0 in 0..cg.row_count {
+            assert_eq!(cg.x_spans[r0].0, if r0<10 { 1} else {0});
+            assert_eq!(cg.x_spans[r0].1, if r0<10 { 9} else {10});
         }
     }
 }
