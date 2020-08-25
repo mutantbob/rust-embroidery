@@ -8,6 +8,7 @@ import javafx.scene.transform.*;
 import javafx.stage.*;
 
 import java.io.*;
+import java.util.*;
 
 /**
  * Hello world!
@@ -24,11 +25,18 @@ public class StitchVisualizer
     public void start(Stage stage)
         throws Exception
     {
+        List<String> argv = this.getParameters().getRaw();
+        String fname;
+        if (argv.size()>0) {
+            fname = argv.get(0);
+        } else {
+            fname = "/tmp/dai2.csv";
+        }
         stage.setTitle("thread visualizer");
 
         StackPane root = new StackPane();
 
-        StitchCanvas canvas = new StitchCanvas(EmbroideryPattern.parseCSV(new FileReader("/tmp/dai2.csv")));
+        StitchCanvas canvas = new StitchCanvas(EmbroideryPattern.parseCSV(new FileReader(fname)));
         root.getChildren().add(canvas);
 
         StitchControls controls = new StitchControls(canvas);
