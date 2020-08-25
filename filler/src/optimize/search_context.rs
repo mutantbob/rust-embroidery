@@ -118,7 +118,10 @@ impl SearchContext {
                     // if parent is row decreasing, below gets stitched before core, so can't be a tail escape
                 );
             if !impossible {
-                for new_below in parent.below.possible_appends(other_idx) {
+                for new_below in parent
+                    .below
+                    .possible_appends(other_idx, !parent.row_increasing)
+                {
                     let mut tmp = Vec::from(things); //things.clone();
                     tmp[other_idx] = Some(other_candidate.clone());
                     let parent = tmp[region].as_mut().unwrap();
@@ -163,7 +166,10 @@ impl SearchContext {
                 already_tail_escape || (!other_candidate.row_increasing && parent.row_increasing);
 
             if !impossible {
-                for new_above in parent.above.possible_appends(other_idx) {
+                for new_above in parent
+                    .above
+                    .possible_appends(other_idx, parent.row_increasing)
+                {
                     let mut tmp = Vec::from(things); //things.clone();
                     tmp[other_idx] = Some(other_candidate.clone());
                     let parent = tmp[region].as_mut().unwrap();

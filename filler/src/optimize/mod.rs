@@ -226,9 +226,15 @@ impl<T> AdjacentRegion<T>
 where
     T: Clone,
 {
-    fn possible_appends(&self, val: T) -> Vec<AdjacentRegion<T>> {
+    fn possible_appends(&self, val: T, first_may_uncrack: bool) -> Vec<AdjacentRegion<T>> {
         match self {
-            AdjacentRegion::None => vec![FirstUncracked(vec![val.clone()]), Regular(vec![val])],
+            AdjacentRegion::None => {
+                if first_may_uncrack {
+                    vec![FirstUncracked(vec![val.clone()]), Regular(vec![val])]
+                } else {
+                    vec![Regular(vec![val])]
+                }
+            }
             FirstUncracked(regions) => vec![FirstUncracked(Self::vec_plus_one(regions, val))],
             Regular(regions) => vec![Regular(Self::vec_plus_one(regions, val))],
         }
@@ -312,7 +318,7 @@ impl FloodStitchPlan2 {
                     &self.above,
                     0,
                     true,
-                    false,
+                    true,
                     canyon_pre,
                     params,
                     plan,
@@ -324,7 +330,7 @@ impl FloodStitchPlan2 {
                     &self.below,
                     self.region.row_count - 1,
                     false,
-                    true,
+                    false,
                     CanyonGeometryPlus::None,
                     params,
                     plan,
@@ -374,12 +380,14 @@ impl FloodStitchPlan2 {
         children: &AdjacentRegion<FloodStitchPlan2>,
         row: usize,
         backstitch_row_increasing: bool,
-        tops: bool,
+        first_crack: bool,
         canyon_pre: CanyonGeometryPlus,
         params: &CanyonParams,
         stitch_plan: &StitchFillPlan,
         narrator: &mut Narrator,
     ) {
+        let tops = !backstitch_row_increasing;
+
         let cracks = children.map(|plan2| {
             SearchContext::crack_for(
                 &plan2.region,
@@ -413,6 +421,11 @@ impl FloodStitchPlan2 {
                 sink.push(StitchTreeNode::Plain(first_row_points))
             }
             FirstUncracked(cracks) => {
+                if !first_crack {
+                    panic!(
+                        "invalid state: cracks are FirstUncracked, but this is not the first crack"
+                    );
+                }
                 let (_x, _dir) = &cracks[0];
                 sink.push(children[0].stitch(canyon_pre, stitch_plan, params));
 
@@ -758,7 +771,7 @@ mod test {
         );
         let neighbors = ctx.neighbors_of(&node1);
 
-        assert_eq!(neighbors.len(), 8);
+        assert_eq!(neighbors.len(), 4);
 
         assert_region_both_directions(&neighbors, 1);
     }
@@ -778,7 +791,7 @@ mod test {
         );
         let neighbors = ctx.neighbors_of(&node1);
 
-        assert_eq!(neighbors.len(), 8);
+        assert_eq!(neighbors.len(), 4);
 
         assert_region_both_directions(&neighbors, 0);
 
@@ -1481,6 +1494,134 @@ mod test {
             assert_eq!(plan4.left_to_right_for_row(1), false);
             assert_eq!(plan4.left_to_right_for_row(3), false);
         }
+    }
+
+    #[test]
+    fn test_exclusive_first_uncracked_1() {
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 0, 10)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 10, 20)),
+        ];
+
+        let ctx = SearchContext::for_testing(regions);
+
+        let ns = ctx.neighbors_of(&Node::A(
+            0,
+            vec![Some(RegionPlanCandidate::blank(0, true, true)), None],
+        ));
+
+        let mut mask = 0;
+        for (node, _cost) in ns {
+            let uncracked = if let Node::A(_, plans) = node {
+                match plans[0].as_ref().unwrap().below {
+                    AdjacentRegion::None => panic!("there should be at least one neighbor"),
+                    AdjacentRegion::FirstUncracked(_) => true,
+                    AdjacentRegion::Regular(_) => false,
+                }
+            } else {
+                panic!("not A Node");
+            };
+
+            mask = mask | if uncracked { 1 } else { 2 };
+        }
+
+        assert_eq!(mask, 2);
+    }
+
+    #[test]
+    fn test_exclusive_first_uncracked_2() {
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 0, 10)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 10, 20)),
+        ];
+
+        let ctx = SearchContext::for_testing(regions);
+
+        let ns = ctx.neighbors_of(&Node::A(
+            0,
+            vec![Some(RegionPlanCandidate::blank(0, false, true)), None],
+        ));
+
+        let mut mask = 0;
+        for (node, _cost) in ns {
+            let uncracked = if let Node::A(_, plans) = node {
+                match plans[0].as_ref().unwrap().below {
+                    AdjacentRegion::None => panic!("there should be at least one neighbor"),
+                    AdjacentRegion::FirstUncracked(_) => true,
+                    AdjacentRegion::Regular(_) => false,
+                }
+            } else {
+                panic!("not A Node");
+            };
+
+            mask = mask | if uncracked { 1 } else { 2 };
+        }
+
+        assert_eq!(mask, 3);
+    }
+
+    #[test]
+    fn test_exclusive_first_uncracked_3() {
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 0, 10)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 10, 20)),
+        ];
+
+        let ctx = SearchContext::for_testing(regions);
+
+        let ns = ctx.neighbors_of(&Node::A(
+            1,
+            vec![None, Some(RegionPlanCandidate::blank(1, true, true))],
+        ));
+
+        let mut mask = 0;
+        for (node, _cost) in ns {
+            let uncracked = if let Node::A(_, plans) = node {
+                match plans[1].as_ref().unwrap().above {
+                    AdjacentRegion::None => panic!("there should be at least one neighbor"),
+                    AdjacentRegion::FirstUncracked(_) => true,
+                    AdjacentRegion::Regular(_) => false,
+                }
+            } else {
+                panic!("not A Node");
+            };
+
+            mask = mask | if uncracked { 1 } else { 2 };
+        }
+
+        assert_eq!(mask, 3);
+    }
+
+    #[test]
+    fn test_exclusive_first_uncracked_4() {
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 0, 10)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 10, 20)),
+        ];
+
+        let ctx = SearchContext::for_testing(regions);
+
+        let ns = ctx.neighbors_of(&Node::A(
+            1,
+            vec![None, Some(RegionPlanCandidate::blank(1, false, true))],
+        ));
+
+        let mut mask = 0;
+        for (node, _cost) in ns {
+            let uncracked = if let Node::A(_, plans) = node {
+                match plans[1].as_ref().unwrap().above {
+                    AdjacentRegion::None => panic!("there should be at least one neighbor"),
+                    AdjacentRegion::FirstUncracked(_) => true,
+                    AdjacentRegion::Regular(_) => false,
+                }
+            } else {
+                panic!("not A Node");
+            };
+
+            mask = mask | if uncracked { 1 } else { 2 };
+        }
+
+        assert_eq!(mask, 2);
     }
 
     #[test]
