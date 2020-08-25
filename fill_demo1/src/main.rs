@@ -3,9 +3,10 @@ extern crate filler;
 extern crate image;
 
 use embroidery_stitcher::{EmbroideryStitcher, ThreadColor};
-use filler::canyon_navigator::CanyonGeometryPlus;
+use filler::canyon_navigator::{CanyonGeometryPlus, CanyonParams};
 use filler::cracked_row::{crack_stitch_points, CrackDirection};
 use filler::flood_fill::FloodStitchRegion;
+use filler::optimize::optimize_stitches;
 use filler::pixel_run::PixelRun;
 use filler::svg_diag::SVGCanyonDiagram;
 use filler::*;
@@ -42,6 +43,10 @@ fn main() -> Result<(), Error> {
         mission3("/tmp/mission3.csv", "/tmp/mission3.svg")?;
 
         mission4("/tmp/mission4.csv", "/tmp/mission4.svg")?;
+    }
+
+    if let Err(e) = mission_backfill_test_3b("/tmp/backfill3b.csv", "/tmp/backfill3b.svg") {
+        println!("malfunction during mission_backfill_test_3\n{:?}", e);
     }
 
     Ok(())
@@ -492,6 +497,41 @@ fn backfill_regions_3() -> Vec<FloodStitchRegion> {
         FloodStitchRegion::new(&rectangular_pixel_run(30, 40, 10, 30)),
         FloodStitchRegion::new(&rectangular_pixel_run(0, 40, 30, 40)),
     ]
+}
+
+fn mission_backfill_test_3b(csv_fname: &str, svg_fname: &str) -> Result<(), Error> {
+    let mut es: EmbroideryStitcher = EmbroideryStitcher::new(
+        vec![
+            ThreadColor::new(1, 255, 0, 0, "red"),
+            ThreadColor::new(1, 0, 255, 0, "green"),
+        ],
+        csv_fname,
+    )?;
+
+    es.set_svg(svg_fname)?;
+    es.stroke_width = 0.1;
+
+    let regions = backfill_regions_3();
+
+    let x = optimize_stitches(regions);
+
+    println!("backfill 3 b stitch plan {:#?}", x);
+
+    let pitch = 0.27;
+    let plan = StitchFillPlan::new(0.0, pitch, StitchFillPattern::tatami(4.), 0.);
+
+    let param = CanyonParams {
+        scale_x: pitch,
+        scale_y: plan.pitch,
+        run_quantum: 4.0,
+    };
+    let node = x.stitch(CanyonGeometryPlus::None, &plan, &param);
+
+    let mut stitch_points = node.into_point_list();
+
+    stitch_point_list(&mut es, &mut stitch_points)?;
+
+    Ok(())
 }
 
 fn rectangular_pixel_run(x1: i32, x2: i32, y1: i32, y2: i32) -> Vec<PixelRun> {

@@ -1,4 +1,7 @@
+use canyon_navigator::{calculate_run, CanyonGeometryPlus, CanyonParams};
+use cracked_row::index_to_crack;
 use flood_fill::FloodStitchRegion;
+use flood_stitch_plan::{StitchTree, StitchTreeNode};
 use optimize::search_context::SearchContext;
 use optimize::AdjacentRegion::{FirstUncracked, Regular};
 use pathfinding::directed::astar::astar;
@@ -6,6 +9,8 @@ use pathfinding::num_traits::Zero;
 use std::cmp::Ordering;
 use std::hash::{Hash, Hasher};
 use std::ops::Index;
+use svg_diag::SVGCanyonDiagram;
+use {Narrator, StitchFillPlan};
 
 mod search_context;
 
@@ -98,6 +103,10 @@ struct RegionPlanCandidate {
     left_to_right0: bool,
     above: AdjacentRegion<usize>,
     below: AdjacentRegion<usize>,
+}
+
+pub fn left_to_right_for_row(subrow: usize, row_increasing: bool, left_to_right0: bool) -> bool {
+    ((subrow % 2 == 0) == row_increasing) == left_to_right0
 }
 
 impl RegionPlanCandidate {
@@ -285,6 +294,243 @@ pub struct FloodStitchPlan2 {
     pub below: AdjacentRegion<FloodStitchPlan2>, // the stuff to stitch before we stitch our core
 }
 
+impl FloodStitchPlan2 {
+    pub fn stitch(
+        &self,
+        canyon_pre: CanyonGeometryPlus,
+        plan: &StitchFillPlan,
+        params: &CanyonParams,
+    ) -> StitchTreeNode {
+        let mut pieces: Vec<StitchTreeNode> = vec![];
+
+        let mut narrator = Narrator::new(&format!("/tmp/narrator{}.svg", self.tag));
+
+        if self.region.row_count > 1 {
+            if self.row_increasing {
+                self.stitch_cracks(
+                    &mut pieces,
+                    &self.above,
+                    0,
+                    true,
+                    false,
+                    canyon_pre,
+                    params,
+                    plan,
+                    &mut narrator,
+                );
+                pieces.push(self.stitch_core(plan, params.scale_x, 1..self.region.row_count - 1));
+                self.stitch_cracks(
+                    &mut pieces,
+                    &self.below,
+                    self.region.row_count - 1,
+                    false,
+                    true,
+                    CanyonGeometryPlus::None,
+                    params,
+                    plan,
+                    &mut narrator,
+                );
+            } else {
+                self.stitch_cracks(
+                    &mut pieces,
+                    &self.below,
+                    self.region.row_count - 1,
+                    false,
+                    true,
+                    canyon_pre,
+                    params,
+                    plan,
+                    &mut narrator,
+                );
+                pieces.push(self.stitch_core(
+                    plan,
+                    params.scale_x,
+                    (1..self.region.row_count - 1).rev(),
+                ));
+                self.stitch_cracks(
+                    &mut pieces,
+                    &self.above,
+                    0,
+                    true,
+                    false,
+                    CanyonGeometryPlus::None,
+                    params,
+                    plan,
+                    &mut narrator,
+                );
+            }
+        } else {
+            unimplemented!();
+            //self.stitch_cracks(&mut pieces, &self.above, 0, canyon_pre, params, plan)
+        }
+
+        StitchTreeNode::SubRegion(self.tag, StitchTree { nodes: pieces })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn stitch_cracks(
+        &self,
+        sink: &mut Vec<StitchTreeNode>,
+        children: &AdjacentRegion<FloodStitchPlan2>,
+        row: usize,
+        backstitch_row_increasing: bool,
+        tops: bool,
+        canyon_pre: CanyonGeometryPlus,
+        params: &CanyonParams,
+        stitch_plan: &StitchFillPlan,
+        narrator: &mut Narrator,
+    ) {
+        let cracks = children.map(|plan2| {
+            SearchContext::crack_for(
+                &plan2.region,
+                plan2.row_increasing,
+                plan2.row0_left_to_right,
+                backstitch_row_increasing,
+                tops,
+                params,
+            )
+        });
+
+        let mut first_row_points: Vec<(f32, f32)> = Vec::new();
+        self.stitch_a_row(row, stitch_plan, params.scale_x, &mut first_row_points);
+
+        let diag = &mut SVGCanyonDiagram::none();
+
+        match cracks {
+            AdjacentRegion::None => {
+                if let CanyonGeometryPlus::Complex(start_xy, geom) = canyon_pre {
+                    sink.push(calculate_run(
+                        start_xy,
+                        params.scale_x,
+                        params.scale_y,
+                        &geom,
+                        params.run_quantum,
+                        narrator,
+                        diag,
+                    ));
+                }
+
+                sink.push(StitchTreeNode::Plain(first_row_points))
+            }
+            FirstUncracked(cracks) => {
+                let (_x, _dir) = &cracks[0];
+                sink.push(children[0].stitch(canyon_pre, stitch_plan, params));
+
+                let mut prev_cursor: usize = 0;
+                for (i, crack) in (&cracks[1..]).iter().enumerate() {
+                    let plan2 = &children[i];
+                    let cursor = index_to_crack(&first_row_points, *crack);
+                    let cursor = if cursor < 0 {
+                        panic!("negative?!")
+                    } else {
+                        cursor as usize
+                    };
+                    sink.push(StitchTreeNode::Plain(FloodStitchPlan2::stitch_subset(
+                        &first_row_points,
+                        prev_cursor,
+                        cursor,
+                    )));
+
+                    sink.push(plan2.stitch(CanyonGeometryPlus::None, stitch_plan, params));
+
+                    prev_cursor = cursor
+                }
+                sink.push(StitchTreeNode::Plain(Vec::from(
+                    &first_row_points[prev_cursor..],
+                )))
+            }
+            Regular(cracks) => {
+                if let CanyonGeometryPlus::Complex(start_xy, geom) = canyon_pre {
+                    sink.push(calculate_run(
+                        start_xy,
+                        params.scale_x,
+                        params.scale_y,
+                        &geom,
+                        params.run_quantum,
+                        narrator,
+                        diag,
+                    ))
+                }
+
+                let mut prev_cursor = 0;
+                let rest = &cracks[1..];
+                for (i, crack) in (rest).iter().enumerate() {
+                    let plan2 = &children[i];
+                    let cursor = index_to_crack(&first_row_points, *crack);
+                    let cursor = if cursor < 0 {
+                        panic!("negative?!")
+                    } else {
+                        cursor as usize
+                    };
+                    sink.push(StitchTreeNode::Plain(FloodStitchPlan2::stitch_subset(
+                        &first_row_points,
+                        prev_cursor,
+                        cursor,
+                    )));
+
+                    sink.push(plan2.stitch(CanyonGeometryPlus::None, stitch_plan, params));
+
+                    prev_cursor = cursor
+                }
+                sink.push(StitchTreeNode::Plain(Vec::from(
+                    &first_row_points[prev_cursor..],
+                )))
+            }
+        }
+    }
+
+    fn stitch_subset(points: &[(f32, f32)], start: usize, end_inclusive: usize) -> Vec<(f32, f32)> {
+        match end_inclusive.cmp(&start) {
+            Ordering::Less => {
+                let mut rval = Vec::from(&points[end_inclusive..start + 1]);
+                rval.reverse();
+                rval
+            }
+            Ordering::Equal => vec![],
+            Ordering::Greater => Vec::from(&points[start..end_inclusive + 1]),
+        }
+    }
+
+    pub fn stitch_core<I>(&self, plan: &StitchFillPlan, x_scale: f32, range: I) -> StitchTreeNode
+    where
+        I: Iterator<Item = usize>,
+    {
+        let mut point_list = Vec::new();
+        for i in range {
+            self.stitch_a_row(i, plan, x_scale, &mut point_list);
+        }
+
+        StitchTreeNode::Plain(point_list)
+    }
+
+    pub fn stitch_a_row(
+        &self,
+        subrow: usize,
+        plan: &StitchFillPlan,
+        x_scale: f32,
+        mut point_list: &mut Vec<(f32, f32)>,
+    ) {
+        use super::stitch_horiz_run2;
+
+        let xspan = self.region.x_spans[subrow];
+
+        let mut x1 = xspan.0 as f32 * x_scale;
+        let mut x2 = (xspan.1 + 1) as f32 * x_scale;
+        let left_to_right = self.row_left_to_right(subrow) == self.row_increasing;
+        if !left_to_right {
+            std::mem::swap(&mut x1, &mut x2);
+        }
+        let row = subrow as i32 + self.region.min_row;
+        stitch_horiz_run2(&mut point_list, x1, x2, -row, plan, true, true);
+    }
+
+    pub fn row_left_to_right(&self, row: usize) -> bool {
+        self.row0_left_to_right == (row % 2 == 0)
+    }
+}
+
+//
+
 fn first_neighbor(
     region: usize,
     region_count: usize,
@@ -369,11 +615,14 @@ fn convert(
 #[cfg(test)]
 mod test {
     use assert_approx_eq::assert_approx_eq;
-    use canyon_navigator::CanyonGeometryPlus;
+    use canyon_navigator::{CanyonGeometryPlus, CanyonParams};
     use flood_fill::test::rectangular_pixel_run;
     use flood_fill::FloodStitchRegion;
     use optimize::search_context::SearchContext;
-    use optimize::{optimize_stitches, AdjacentRegion, Cost, Node, RegionPlanCandidate};
+    use optimize::{
+        optimize_stitches, AdjacentRegion, Cost, FloodStitchPlan2, Node, RegionPlanCandidate,
+    };
+    use {StitchFillPattern, StitchFillPlan};
 
     #[test]
     fn test1() {
@@ -381,6 +630,21 @@ mod test {
 
         let x = optimize_stitches(regions);
         println!("{:#?}", x);
+
+        let pitch = 0.27;
+        let x_scale = pitch;
+        let stitch_plan = StitchFillPlan::new(0.0, pitch, StitchFillPattern::tatami(4.0), 0.0);
+        let node = x.stitch(
+            CanyonGeometryPlus::None,
+            &stitch_plan,
+            &CanyonParams {
+                scale_x: x_scale,
+                scale_y: pitch,
+                run_quantum: 4.0,
+            },
+        );
+
+        println!("stitches: {:#?}", node);
     }
 
     #[test]
@@ -1299,5 +1563,33 @@ mod test {
         println!("\n\n#\n#\n#\n\n\n");
 
         println!("costs {} , {} , {}", c1, c2, c3);
+    }
+
+    #[test]
+    fn test_stitch_subset() {
+        let points: Vec<(f32, f32)> = (0..8)
+            .map(|i| ((i * 2) as f32, (i * 2 + 1) as f32))
+            .collect();
+        {
+            let x = FloodStitchPlan2::stitch_subset(&points, 2, 4);
+
+            assert_eq!(x.len(), 3);
+            assert_eq!(x[0], (4.0, 5.0));
+            assert_eq!(x[1], (6.0, 7.0));
+            assert_eq!(x[2], (8.0, 9.0));
+        }
+        {
+            let x = FloodStitchPlan2::stitch_subset(&points, 3, 1);
+
+            assert_eq!(x.len(), 3);
+            assert_eq!(x[0], (6.0, 7.0));
+            assert_eq!(x[1], (4.0, 5.0));
+            assert_eq!(x[2], (2.0, 3.0));
+        }
+        {
+            let x = FloodStitchPlan2::stitch_subset(&points, 3, 3);
+
+            assert_eq!(x.len(), 0);
+        }
     }
 }

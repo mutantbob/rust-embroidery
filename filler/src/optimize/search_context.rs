@@ -4,8 +4,8 @@ use flood_fill::{FloodStitchRegion, L2};
 use flood_stitch_plan::touching;
 use optimize::AdjacentRegion::{FirstUncracked, Regular};
 use optimize::{
-    first_neighbor, region_plan_candidates, AdjacentRegion, Cost, Node, PlanCostLog,
-    RegionPlanCandidate, TravelAccumulator,
+    first_neighbor, left_to_right_for_row, region_plan_candidates, AdjacentRegion, Cost, Node,
+    PlanCostLog, RegionPlanCandidate, TravelAccumulator,
 };
 use pathfinding::num_traits::Zero;
 use std::fmt::Write;
@@ -465,22 +465,44 @@ impl SearchContext {
         others.map(|&other_idx| {
             let other_region = &self.regions[other_idx];
             let other_plan = plans[other_idx].as_ref().unwrap();
-            let exit = backstitch_row_increasing == other_plan.row_increasing;
-            let subrow = if tops == exit {
-                0
-            } else {
-                other_region.row_count - 1
-            };
-            let l2r = other_plan.left_to_right_for_row(subrow);
-            let x_spans = other_region.x_spans[subrow];
-            let col = if l2r { x_spans.1 } else { x_spans.0 };
-            let exit_x = self.params.x_for_col(col);
-            let dir = if l2r {
-                CrackDirection::OrLesser
-            } else {
-                CrackDirection::OrGreater
-            };
-            ((exit_x as f32, dir), other_plan.clone())
+
+            (
+                Self::crack_for(
+                    other_region,
+                    other_plan.row_increasing,
+                    other_plan.left_to_right0,
+                    backstitch_row_increasing,
+                    tops,
+                    &self.params,
+                ),
+                other_plan.clone(),
+            )
         })
+    }
+
+    pub fn crack_for(
+        other_region: &FloodStitchRegion,
+        row_increasing: bool,
+        left_to_right_0: bool,
+        backstitch_row_increasing: bool,
+        tops: bool,
+        params: &CanyonParams,
+    ) -> Crack {
+        let exit = backstitch_row_increasing == row_increasing;
+        let subrow = if tops == exit {
+            0
+        } else {
+            other_region.row_count - 1
+        };
+        let l2r = left_to_right_for_row(subrow, row_increasing, left_to_right_0);
+        let x_spans = other_region.x_spans[subrow];
+        let col = if l2r { x_spans.1 } else { x_spans.0 };
+        let exit_x = params.x_for_col(col);
+        let dir = if l2r {
+            CrackDirection::OrLesser
+        } else {
+            CrackDirection::OrGreater
+        };
+        (exit_x, dir)
     }
 }

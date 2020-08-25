@@ -524,10 +524,10 @@ impl StitchFillPattern {
 
 #[derive(Debug)]
 pub struct StitchFillPlan {
-    y0: f32,
-    pitch: f32,
-    pattern: StitchFillPattern,
-    pattern_anchor_x: f32,
+    pub y0: f32,
+    pub pitch: f32,
+    pub pattern: StitchFillPattern,
+    pub pattern_anchor_x: f32,
 }
 
 impl StitchFillPlan {
