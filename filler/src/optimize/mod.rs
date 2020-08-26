@@ -597,22 +597,15 @@ fn region_plan_candidates(idx: usize) -> [RegionPlanCandidate; 4] {
 pub fn optimize_stitches(regions: Vec<FloodStitchRegion>) -> FloodStitchPlan2 {
     let ctx = SearchContext::for_testing(regions);
 
-    let x = astar(
-        &Node::Void,
-        |n| ctx.neighbors_of(n),
-        |_| 0.0.into(),
-        |n| ctx.finished(n),
-    );
-
-    let (mut nodes, x) = x.unwrap();
-    println!("{:?}", x.val());
+    let (mut nodes, cost) = ctx.astar().unwrap();
+    println!("{:?}", cost.val());
     let win = nodes.pop().unwrap();
 
     match win {
         Node::A(root_idx, plans) => {
             let mut tmp: Vec<Option<(RegionPlanCandidate, FloodStitchRegion)>> = plans
                 .into_iter()
-                .map(|o| o.unwrap())
+                .map(|o| o.unwrap_or(RegionPlanCandidate::blank(0, true, true)))
                 .zip(ctx.regions.iter().cloned())
                 .map(Some)
                 .collect();
@@ -1835,4 +1828,24 @@ mod test {
 
         Ok(())
     }
+
+    #[test]
+    fn test_unconnected_1()
+    {
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0,10, 0, 10)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0,10, 14, 20)),
+        ];
+
+        let ctx = SearchContext::for_testing(regions);
+
+        let x = ctx.astar();
+
+        if let Some(a) = x {
+
+        } else {
+            panic!("did not find a solution");
+        }
+    }
+
 }

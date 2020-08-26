@@ -11,6 +11,7 @@ use pathfinding::num_traits::Zero;
 use std::fmt::Write;
 use svg_diag::SVGCanyonDiagram;
 use Narrator;
+use pathfinding::directed::astar::astar;
 
 pub struct SearchContext {
     pub(crate) regions: Vec<FloodStitchRegion>,
@@ -27,6 +28,16 @@ impl SearchContext {
                 run_quantum: 0.4,
             },
         }
+    }
+
+    pub(super) fn astar(&self) -> Option<(Vec<Node>, Cost)>
+    {
+        astar(
+            &Node::Void,
+            |n| self.neighbors_of(n),
+            |_| 0.0.into(),
+            |n| self.finished(n),
+        )
     }
 
     pub(super) fn neighbors_of(&self, node: &Node) -> Vec<(Node, Cost)> {
@@ -192,8 +203,13 @@ impl SearchContext {
     pub(super) fn finished(&self, node: &Node) -> bool {
         match node {
             Node::A(_, regions) => {
-                let unfinished = regions.iter().any(|r| r.is_none());
-                !unfinished
+                if false {
+                    let unfinished = regions.iter().any(|r| r.is_none());
+                    !unfinished
+                } else {
+                    let n = self.neighbors_of(node);
+                    n.is_empty()
+                }
             }
             Node::Void => self.regions.is_empty(),
         }

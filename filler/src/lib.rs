@@ -19,10 +19,11 @@ pub mod pixel_run;
 pub mod svg_diag;
 
 pub use baste_maze::baste_maze;
-use canyon_navigator::{CanyonGeometry, CanyonGeometryPlus};
+use canyon_navigator::{CanyonGeometry, CanyonGeometryPlus, CanyonParams};
 use flood_fill::{ScaleInfo, L2};
 use flood_stitch_plan::{assemble_contiguous_regions, FloodStitchPlan, StitchTreeNode};
 use svg_diag::{SVGCanyonDiagram, SVGRegionDebug};
+use optimize::optimize_stitches;
 
 pub fn stitch_point_list(
     es: &mut EmbroideryStitcher,
@@ -300,6 +301,56 @@ pub fn image_to_stitches(
         node.transfer(stitch_points);
         //mission.stitch(stitch_points, plan, x_scale, None, &mut SVGCanyonDiagram::none());
     }
+}
+
+pub fn image_to_stitches2(
+    stitch_points: &mut Vec<(f32, f32)>,
+    img: RGBImage,
+    color: (u8, u8, u8),
+    plan: &StitchFillPlan,
+    x_scale: f32,
+    do_baste_maze: bool,
+) {
+    println!("regionize");
+    let mut regions = flood_fill::regionize(&img, color);
+    println!("{:?}", regions);
+
+    let mut region_debug = SVGRegionDebug::new("/tmp/sequence.svg").ok();
+
+    let mut tack = if do_baste_maze {
+        let tack: Vec<(f32, f32)> =
+            baste_maze(&img, (0, 0, 255), (plan.pitch / x_scale * 8.) as usize, 8);
+        let tack: Vec<(f32, f32)> = tack
+            .iter()
+            .map(|xy| (xy.0 * x_scale, -xy.1 * plan.pitch))
+            .collect();
+        Some(tack)
+    } else {
+        None
+    };
+
+    let flood_plan = optimize_stitches(regions);
+
+    let node = flood_plan.stitch(CanyonGeometryPlus::None, plan, &CanyonParams {
+        scale_x: x_scale,
+        scale_y: plan.pitch,
+        run_quantum: 4.0
+    });
+
+    /*if let Some(tack) = tack.take() {
+        let (x0,y0) = node.first().unwrap();
+
+        let run = bridge_from_baste_maze_to_flood_start(
+            x_scale,
+            plan.pitch,
+            &tack,
+            &mission,
+            (x0, y0),
+        );
+        run.transfer(stitch_points);
+    }*/
+
+    node.transfer(stitch_points);
 }
 
 pub fn stitch_baste_ending_near(
