@@ -131,7 +131,7 @@ fn test_crackings_1() {
         let plan: FloodStitchPlan =
             FloodStitchIdea::new(region0.clone(), vec![], vec![], 0).into_plan(true, true);
 
-        let x = plan.cracks_for_row(0, 0.1, &mut Narrator::stdout());
+        let x = plan.cracks_for_row(0, 0.1, &mut Narrator::none());
         assert_eq!(0, x.cracks.len());
     }
 
@@ -146,7 +146,7 @@ fn test_crackings_1() {
         .unwrap();
 
         let plan = idea.into_plan(true, true);
-        let x = plan.cracks_for_row(plan.region.row_count - 1, 0.1, &mut Narrator::stdout());
+        let x = plan.cracks_for_row(plan.region.row_count - 1, 0.1, &mut Narrator::none());
         assert_eq!(1, x.cracks.len());
     }
 }

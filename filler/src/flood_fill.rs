@@ -655,7 +655,7 @@ pub mod test {
 
     #[test]
     fn test_crack_generation1() {
-        let mut narrator = Narrator::stdout();
+        let mut narrator = Narrator::none();
 
         let plan = plan_1().into_plan(true, true);
 
@@ -673,7 +673,7 @@ pub mod test {
 
     #[test]
     fn test_crack_generation2() {
-        let mut narrator = Narrator::stdout();
+        let mut narrator = Narrator::none();
 
         let row_increasing = false;
         let plan = plan_1().into_plan(true, row_increasing);

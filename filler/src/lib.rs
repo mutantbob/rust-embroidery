@@ -5,7 +5,7 @@ extern crate rand;
 extern crate assert_approx_eq;
 
 use std::fs::File;
-use std::io::Write;
+use std::io::{ErrorKind, Write};
 
 use embroidery_stitcher::EmbroideryStitcher;
 
@@ -600,6 +600,12 @@ impl<'c> Narrator<'c> {
     pub fn stdout() -> Narrator<'static> {
         Narrator {
             file_handle: Ok(Box::new(std::io::stdout())),
+        }
+    }
+
+    pub fn none() -> Narrator<'static> {
+        Narrator {
+            file_handle: Err(std::io::Error::new(ErrorKind::Other, "never mind")),
         }
     }
 

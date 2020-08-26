@@ -849,7 +849,7 @@ mod test {
             pitch,
             &canyon,
             4.,
-            &mut super::Narrator::stdout(),
+            &mut super::Narrator::none(),
             &mut SVGCanyonDiagram::new("/tmp/canyon_test1.svg"),
         );
         node.transfer(&mut point_list);
@@ -872,7 +872,7 @@ mod test {
             1.0,
             &canyon,
             4.,
-            &mut Narrator::stdout(),
+            &mut Narrator::none(),
             &mut SVGCanyonDiagram::none(),
         );
         println!("{:?}", node);
@@ -939,23 +939,23 @@ mod test {
     #[test]
     fn test_calc_clamped_dx_dy_for_length() {
         {
-            let (dx, dy) = calc_clamped_dx_dy_for_length(5., 0.75, 10., &mut Narrator::stdout());
+            let (dx, dy) = calc_clamped_dx_dy_for_length(5., 0.75, 10., &mut Narrator::none());
             assert_eq!(dx, 3.0);
             assert_eq!(dy, 4.0);
         }
         {
-            let (dx, dy) = calc_clamped_dx_dy_for_length(7., 0.75, 4., &mut Narrator::stdout());
+            let (dx, dy) = calc_clamped_dx_dy_for_length(7., 0.75, 4., &mut Narrator::none());
             println!("{},{}", dx, dy);
             assert_eq!(dx, 3.0);
             assert_eq!(dy, 4.0);
         }
         {
-            let (dx, dy) = calc_clamped_dx_dy_for_length(5., 0.75, -10., &mut Narrator::stdout());
+            let (dx, dy) = calc_clamped_dx_dy_for_length(5., 0.75, -10., &mut Narrator::none());
             assert_eq!(dx, -3.0);
             assert_eq!(dy, -4.0);
         }
         {
-            let (dx, dy) = calc_clamped_dx_dy_for_length(7., 0.75, -4., &mut Narrator::stdout());
+            let (dx, dy) = calc_clamped_dx_dy_for_length(7., 0.75, -4., &mut Narrator::none());
             println!("{},{}", dx, dy);
             assert_eq!(dx, -3.0);
             assert_eq!(dy, -4.0);
@@ -1016,7 +1016,7 @@ mod test {
             run_quantum: 4.0 / pitch,
         };
 
-        let mut narrator = Narrator::stdout();
+        let mut narrator = Narrator::none();
         narrator.maybe_log("test");
         let x = params.calculate_run(
             (2.0 / 0.27, -2.43 / 0.27),

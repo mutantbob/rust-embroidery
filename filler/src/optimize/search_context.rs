@@ -209,7 +209,7 @@ impl SearchContext {
 
         let curr_plan = regions[start_index].as_ref().unwrap();
 
-        let narrator = &mut Narrator::stdout();
+        let narrator = &mut Narrator::none();
         if curr_plan.row_increasing {
             canyon_pre = canyon_pre.combine_canyon_prelude_forward(
                 narrator,
@@ -230,7 +230,7 @@ impl SearchContext {
 
         let q = canyon_pre;
 
-        let cost_above = |q, cost_log: &mut Vec<PlanCostLog>| {
+        let cost_above = |q, cost_log: &mut Vec<PlanCostLog>, narrator| {
             cost_log.push(self.cost_for_cracks(
                 &curr_plan.above,
                 curr_plan.left_to_right_for_row(0),
@@ -239,10 +239,11 @@ impl SearchContext {
                 q,
                 false,
                 true,
+                narrator,
             ));
         };
 
-        let cost_below = |q, cost_log: &mut Vec<PlanCostLog>| {
+        let cost_below = |q, cost_log: &mut Vec<PlanCostLog>, narrator| {
             let r9 = curr_region.row_count - 1;
             cost_log.push(self.cost_for_cracks(
                 &curr_plan.below,
@@ -252,15 +253,16 @@ impl SearchContext {
                 q,
                 true,
                 false,
+                narrator,
             ));
         };
 
         if curr_plan.row_increasing {
-            cost_above(q, &mut cost_log);
-            cost_below(CanyonGeometryPlus::None, &mut cost_log);
+            cost_above(q, &mut cost_log, narrator);
+            cost_below(CanyonGeometryPlus::None, &mut cost_log, narrator);
         } else {
-            cost_below(q, &mut cost_log);
-            cost_above(CanyonGeometryPlus::None, &mut cost_log);
+            cost_below(q, &mut cost_log, narrator);
+            cost_above(CanyonGeometryPlus::None, &mut cost_log, narrator);
         }
 
         //canyon_pre.combine
@@ -319,6 +321,7 @@ impl SearchContext {
         canyon_pre: CanyonGeometryPlus,
         tops: bool,
         backstitch_row_increasing: bool,
+        narrator: &mut Narrator,
     ) -> PlanCostLog {
         // println!("cost_for_cracks() {{");
 
@@ -340,7 +343,7 @@ impl SearchContext {
             AdjacentRegion::None => {
                 let mut sum = TravelAccumulator::new(start_x);
 
-                let narrator = &mut Narrator::stdout();
+                let narrator = &mut Narrator::none();
                 let mut diag = SVGCanyonDiagram::none();
                 sum.log.push(Self::cost_for_canyon(
                     &canyon_pre,
@@ -366,7 +369,6 @@ impl SearchContext {
             Regular(cracks) => {
                 let mut sum = TravelAccumulator::new(start_x);
 
-                let narrator = &mut Narrator::stdout();
                 let mut diag = SVGCanyonDiagram::none();
                 sum.log.push(Self::cost_for_canyon(
                     &canyon_pre,
@@ -436,7 +438,7 @@ impl SearchContext {
         sum.check_in(end_x);
 
         if let Some(((x9, _dir), plan9)) = tail {
-            println!("tail escape r{} at {} ", plan9.this_region, x9);
+            //println!("tail escape r{} at {} ", plan9.this_region, x9);
             sum.check_in(*x9);
             push_subregion_cost(*x9, plan9, sum);
         }
