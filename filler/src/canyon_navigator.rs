@@ -271,10 +271,10 @@ impl CanyonParams {
         ));
 
         let y1 = y_for_subrow(0);
-        let row0 = max(0, 1 + ((y1 - y0) / self.scale_y + 0.00001).ceil() as i32) as usize;
+        let row0 = max(0, 1 + ((y1 - y0) / self.scale_y + 0.00001).floor() as i32) as usize;
         narrator.maybe_log(&format!(
-            "row for {} = {} *{} +{} ",
-            y0, row0, self.scale_y, y1
+            "row for {}-{} = ({}-1) *{}  ",
+            y1, y0, row0, self.scale_y
         ));
         if row0 < plan.row_count {
             let (mut min_dxdy, mut max_dxdy) =
@@ -286,12 +286,14 @@ impl CanyonParams {
                     narrator.maybe_log(&format!("dx/dy in [{} .. {}]", min, max));
 
                     if max < min_dxdy {
-                        let y2 = y_for_subrow(i as i32);
-                        narrator
-                            .maybe_log(&format!("hit corner max={}<{} ; row={}", max, min_dxdy, i));
+                        let y2 = y_for_subrow(i as i32 - 1);
+                        narrator.maybe_log(&format!(
+                            "hit corner max={}<{} ; y2={}; row={}+{}",
+                            max, min_dxdy, y2, plan.min_row, i
+                        ));
                         return CanyonResult::HitCorner(min_dxdy, y2);
                     } else if min > max_dxdy {
-                        let y2 = y_for_subrow(i as i32);
+                        let y2 = y_for_subrow(i as i32 - 1);
                         narrator
                             .maybe_log(&format!("hit corner min={}>{} ; row={}", min, max_dxdy, i));
                         return CanyonResult::HitCorner(max_dxdy, y2);
@@ -570,6 +572,7 @@ fn calc_dxdys(
     let a_dxdy = (x1 - x0) / dy;
     //println!("{} = ({}-{})/({}-{})", a_dxdy, x1, x0, y1, y0);
     let b_dxdy = (x2 - x0) / dy;
+    //println!("{} = ({}-{})/({}-{})", b_dxdy, x2, x0, y1, y0);
 
     //println!("from {},{} ;\trow={}; y1={};\tdx/dy in [{},{}]", x0,y0, row, y1, a_dxdy, b_dxdy);
 
@@ -818,7 +821,7 @@ impl CanyonPrelude {
 mod test {
     use canyon_navigator::{
         calc_clamped_dx_dy_for_length, calculate_run, CanyonGeometry, CanyonGeometryPlus,
-        CanyonPrelude,
+        CanyonParams, CanyonPrelude,
     };
     use flood_fill::FloodStitchRegion;
     use flood_stitch_plan::FloodStitchIdea;
@@ -960,10 +963,9 @@ mod test {
     }
 
     #[test]
-    fn test_preconcatenated()
-    {
-        let r1 = FloodStitchRegion::new(&rectangular_pixel_run(1,9,0,10));
-        let r2 = FloodStitchRegion::new(&rectangular_pixel_run(0,10,10,20));
+    fn test_preconcatenated() {
+        let r1 = FloodStitchRegion::new(&rectangular_pixel_run(1, 9, 0, 10));
+        let r2 = FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 10, 20));
 
         let cg2 = CanyonGeometry::from_single_region(&r2, true, true);
 
@@ -973,8 +975,71 @@ mod test {
         assert_eq!(cg.row_count, 20);
 
         for r0 in 0..cg.row_count {
-            assert_eq!(cg.x_spans[r0].0, if r0<10 { 1} else {0});
-            assert_eq!(cg.x_spans[r0].1, if r0<10 { 9} else {10});
+            assert_eq!(cg.x_spans[r0].0, if r0 < 10 { 1 } else { 0 });
+            assert_eq!(cg.x_spans[r0].1, if r0 < 10 { 9 } else { 10 });
+        }
+    }
+
+    pub fn cramped_region_1() -> FloodStitchRegion {
+        FloodStitchRegion {
+            min_row: 10,
+            row_count: 15,
+            x_spans: vec![
+                (0, 10),
+                (0, 10),
+                (0, 10),
+                (0, 10),
+                (0, 10),
+                (0, 25),
+                (0, 25),
+                (0, 25),
+                (0, 25),
+                (0, 25),
+                (20, 25),
+                (20, 25),
+                (20, 25),
+                (20, 25),
+                (20, 25),
+            ],
+        }
+    }
+
+    #[test]
+    fn test_cramped_stitch_1() {
+        let cg = CanyonGeometry::from_single_region(&cramped_region_1(), false, false);
+
+        let pitch = 0.27;
+
+        let params = CanyonParams {
+            scale_x: 1.0,
+            scale_y: 1.0,
+            run_quantum: 4.0 / pitch,
+        };
+
+        let mut narrator = Narrator::stdout();
+        narrator.maybe_log("test");
+        let x = params.calculate_run(
+            (2.0 / 0.27, -2.43 / 0.27),
+            &cg,
+            &mut narrator,
+            &mut SVGCanyonDiagram::none(),
+        );
+
+        println!("stitches = {:?}", x);
+
+        for (x, y) in x.into_point_list() {
+            let row = (-y / params.scale_y).floor() as i32 - cg.min_row;
+            let col = x / params.scale_x;
+            assert!(
+                row >= 0 && row < cg.row_count as i32,
+                format!(
+                    "y={} maps to row {} which is out of bounds [0..{})",
+                    y, row, cg.row_count
+                )
+            );
+            let (col1, col2) = cg.x_spans[row as usize];
+            assert!(col1 as f32 <= col, format!("x={} too low < {}", col, col1));
+            assert!(col <= col2 as f32, format!("x={} too high > {}", col, col2));
         }
     }
 }

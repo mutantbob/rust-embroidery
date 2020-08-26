@@ -3,10 +3,10 @@ extern crate filler;
 extern crate image;
 
 use embroidery_stitcher::{EmbroideryStitcher, ThreadColor};
-use filler::canyon_navigator::{CanyonGeometryPlus, CanyonParams};
+use filler::canyon_navigator::{CanyonGeometry, CanyonGeometryPlus, CanyonParams};
 use filler::cracked_row::{crack_stitch_points, CrackDirection};
 use filler::flood_fill::FloodStitchRegion;
-use filler::optimize::optimize_stitches;
+use filler::optimize::{optimize_stitches, AdjacentRegion, FloodStitchPlan2};
 use filler::pixel_run::PixelRun;
 use filler::svg_diag::SVGCanyonDiagram;
 use filler::*;
@@ -18,7 +18,16 @@ use tatami::{tatami_jiggy_rect, tatami_rect, tatami_rect_fancy, tatami_split_rec
 
 mod tatami;
 
+macro_rules! go {
+    ($fname:ident ( $csv:expr, $svg:expr) ) => {
+        if let Err(e) = $fname($csv, $svg) {
+            println!("malfunction during {}\n{:?}", stringify!($fname), e);
+        }
+    };
+}
+
 fn main() -> Result<(), Error> {
+
     if let Err(e) = mission_rect_holes("/tmp/rects.csv", "/tmp/rects.svg") {
         println!("malfunction during mission_rect_holes\n{:?}", e);
     }
@@ -48,6 +57,11 @@ fn main() -> Result<(), Error> {
     if let Err(e) = mission_backfill_test_3b("/tmp/backfill3b.csv", "/tmp/backfill3b.svg") {
         println!("malfunction during mission_backfill_test_3\n{:?}", e);
     }
+
+    go!(mission_canyon_test_1(
+        "/tmp/canyon1.csv",
+        "/tmp/canyon1.svg"
+    ));
 
     Ok(())
 }
@@ -531,6 +545,94 @@ fn mission_backfill_test_3b(csv_fname: &str, svg_fname: &str) -> Result<(), Erro
 
     stitch_point_list(&mut es, &mut stitch_points)?;
 
+    Ok(())
+}
+
+pub fn cramped_region_1() -> FloodStitchRegion {
+    FloodStitchRegion {
+        min_row: 10,
+        row_count: 15,
+        x_spans: vec![
+            (0, 10),
+            (0, 10),
+            (0, 10),
+            (0, 10),
+            (0, 10),
+            (0, 25),
+            (0, 25),
+            (0, 25),
+            (0, 25),
+            (0, 25),
+            (20, 25),
+            (20, 25),
+            (20, 25),
+            (20, 25),
+            (20, 25),
+        ],
+    }
+}
+
+fn mission_canyon_test_1(csv_fname: &str, svg_fname: &str) -> Result<(), Error> {
+    let mut es: EmbroideryStitcher = EmbroideryStitcher::new(
+        vec![
+            ThreadColor::new(1, 255, 0, 0, "red"),
+            ThreadColor::new(1, 0, 255, 0, "green"),
+        ],
+        csv_fname,
+    )?;
+
+    es.set_svg(svg_fname)?;
+    es.stroke_width = 0.1;
+
+    let r1 = cramped_region_1();
+    let pitch = 0.27;
+
+    if false {
+        let cg = CanyonGeometry::from_single_region(&r1, false, false);
+
+        let params = CanyonParams {
+            scale_x: pitch,
+            scale_y: pitch,
+            run_quantum: 4.0,
+        };
+
+        let mut narrator = Narrator::stdout();
+        narrator.maybe_log("test");
+        let node = params.calculate_run(
+            (2.0, -2.43),
+            &cg,
+            &mut narrator,
+            &mut SVGCanyonDiagram::none(),
+        );
+
+        for xy in node.into_point_list() {
+            es.stitch(xy)?;
+        }
+    } else {
+        let plan = FloodStitchPlan2 {
+            tag: 0,
+            row0_left_to_right: false,
+            row_increasing: false,
+            region: r1,
+            above: AdjacentRegion::None,
+            below: AdjacentRegion::None,
+        };
+
+        let stitch_plan = StitchFillPlan::new(0.0, pitch, StitchFillPattern::tatami(4.0), 0.0);
+        let params = CanyonParams {
+            scale_x: pitch,
+            scale_y: pitch,
+            run_quantum: 4.0,
+        };
+
+        let xy0 = (2.0, -2.43);
+        es.stitch(xy0)?;
+        let node = plan.stitch(CanyonGeometryPlus::Start(xy0), &stitch_plan, &params);
+
+        for xy in node.into_point_list() {
+            es.stitch(xy)?;
+        }
+    }
     Ok(())
 }
 

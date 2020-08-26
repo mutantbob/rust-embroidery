@@ -629,11 +629,14 @@ fn convert(
 mod test {
     use assert_approx_eq::assert_approx_eq;
     use canyon_navigator::{CanyonGeometryPlus, CanyonParams};
+    use embroidery_stitcher::{EmbroideryStitcher, ThreadColor};
     use flood_fill::test::rectangular_pixel_run;
     use flood_fill::FloodStitchRegion;
+    use flood_stitch_plan::StitchTreeNode;
     use optimize::search_context::SearchContext;
     use optimize::{
-        optimize_stitches, AdjacentRegion, Cost, FloodStitchPlan2, Node, RegionPlanCandidate,
+        convert, optimize_stitches, AdjacentRegion, Cost, FloodStitchPlan2, Node,
+        RegionPlanCandidate,
     };
     use {StitchFillPattern, StitchFillPlan};
 
@@ -1732,5 +1735,86 @@ mod test {
 
             assert_eq!(x.len(), 0);
         }
+    }
+
+    #[test]
+    fn mission_backfill_exp_4() -> Result<(), std::io::Error> {
+        let csv_fname = "/tmp/backfill4.csv";
+        let svg_fname = "/tmp/backfill4.svg";
+        let mut es: EmbroideryStitcher = EmbroideryStitcher::new(
+            vec![
+                ThreadColor::new(1, 255, 0, 0, "red"),
+                ThreadColor::new(1, 0, 255, 0, "green"),
+            ],
+            csv_fname,
+        )?;
+
+        es.set_svg(svg_fname)?;
+        es.stroke_width = 0.1;
+
+        let r0 = FloodStitchRegion::new(&rectangular_pixel_run(20, 30, 0, 10));
+        let r1 = FloodStitchRegion::new(&rectangular_pixel_run(0, 30, 10, 20));
+        let r2 = FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 0, 10));
+
+        let plan = convert(
+            &mut vec![
+                Some((
+                    RegionPlanCandidate {
+                        this_region: 0,
+                        row_increasing: false,
+                        left_to_right0: false,
+                        above: AdjacentRegion::None,
+                        below: AdjacentRegion::FirstUncracked(vec![1]),
+                    },
+                    r0,
+                )),
+                Some((
+                    RegionPlanCandidate {
+                        this_region: 1,
+                        row_increasing: false,
+                        left_to_right0: false,
+                        above: AdjacentRegion::Regular(vec![2]),
+                        below: AdjacentRegion::None,
+                    },
+                    r1,
+                )),
+                Some((RegionPlanCandidate::blank(2, true, true), r2)),
+            ],
+            0,
+        );
+
+        let pitch = 0.27;
+        let stitch_plan = StitchFillPlan::new(0.0, pitch, StitchFillPattern::tatami(4.), 0.);
+
+        let param = CanyonParams {
+            scale_x: pitch,
+            scale_y: stitch_plan.pitch,
+            run_quantum: 4.0,
+        };
+
+        let node = plan.stitch(CanyonGeometryPlus::None, &stitch_plan, &param);
+
+        println!("node = {:#?}", node);
+
+        if let StitchTreeNode::SubRegion(tag0, tree0) = &node {
+            assert_eq!(*tag0, 0);
+
+            if let StitchTreeNode::SubRegion(tag1, tree1) = &tree0.nodes[0] {
+                assert_eq!(*tag1, 1);
+                if let StitchTreeNode::SubRegion(tag2, _tree2) = &tree1.nodes[3] {
+                    assert_eq!(*tag2, 2);
+                }
+            } else {
+                panic!("was not a SubRegion");
+            }
+        } else {
+            panic!("was not a SubRegion");
+        }
+
+        for xy in node.into_point_list() {
+            es.stitch(xy)?;
+        }
+
+        Ok(())
     }
 }
