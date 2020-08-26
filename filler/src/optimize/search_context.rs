@@ -129,15 +129,19 @@ impl SearchContext {
                     // if parent is row decreasing, below gets stitched before core, so can't be a tail escape
                 );
             if !impossible {
-                for new_below in parent
-                    .below
+                let sliver = self.regions[parent.this_region].row_count <2;
+                for new_chain in if !sliver { &parent.below } else { &parent.above }
                     .possible_appends(other_idx, !parent.row_increasing)
                 {
                     let mut tmp = Vec::from(things); //things.clone();
                     tmp[other_idx] = Some(other_candidate.clone());
                     let parent = tmp[region].as_mut().unwrap();
-                    // XXX what if multiple regions stitch out instead of the final one stitching out?
-                    parent.below = new_below;
+
+                    if !sliver {
+                        parent.below = new_chain;
+                    } else {
+                        parent.above = new_chain; // this is for a sliver
+                    }
 
                     let cost_orig: f32 = self
                         .cost_for(*root_index, CanyonGeometryPlus::None, &things)
@@ -253,8 +257,7 @@ impl SearchContext {
                 curr_region.x_spans[0],
                 &regions,
                 q,
-                false,
-                true,
+                curr_region.min_row,
                 narrator,
             ));
         };
@@ -267,8 +270,7 @@ impl SearchContext {
                 curr_region.x_spans[r9],
                 &regions,
                 q,
-                true,
-                false,
+                curr_region.min_row + r9 as i32,
                 narrator,
             ));
         };
@@ -335,13 +337,12 @@ impl SearchContext {
         x_span: (i32, i32),
         plans: &[Option<RegionPlanCandidate>],
         canyon_pre: CanyonGeometryPlus,
-        tops: bool,
-        backstitch_row_increasing: bool,
+        world_row: i32,
         narrator: &mut Narrator,
     ) -> PlanCostLog {
         // println!("cost_for_cracks() {{");
 
-        let cracks = self.cracks_for(others, plans, tops, backstitch_row_increasing);
+        let cracks = self.cracks_for(others, plans, world_row);
 
         //println!("cracks = {:?}", cracks);
 
@@ -379,7 +380,7 @@ impl SearchContext {
                     .push(self.cost_for(candidate0.this_region, canyon_pre, plans));
                 sum.check_in(start_x);
 
-                self.cost_for_cracks_tail(plans, tops, &cracks[1..], end_x, &mut sum);
+                self.cost_for_cracks_tail(plans, world_row, &cracks[1..], end_x, &mut sum);
                 sum
             }
             Regular(cracks) => {
@@ -393,7 +394,7 @@ impl SearchContext {
                     &self.params,
                 ));
 
-                self.cost_for_cracks_tail(plans, tops, &cracks, end_x, &mut sum);
+                self.cost_for_cracks_tail(plans, world_row, &cracks, end_x, &mut sum);
                 sum
             }
         };
@@ -412,13 +413,14 @@ impl SearchContext {
     fn cost_for_cracks_tail(
         &self,
         plans: &[Option<RegionPlanCandidate>],
-        tops: bool,
+        world_row: i32,
         cracks: &[(Crack, RegionPlanCandidate)],
         end_x: f32,
         sum: &mut TravelAccumulator,
     ) {
         let (tail, cracks) = if let Some(last) = cracks.last() {
             let ((_x9, _dir9), plan9) = last;
+            let tops = world_row < self.regions[plan9.this_region].min_row;
             if plan9.row_increasing == tops {
                 let (last, tmp) = cracks.split_last().unwrap();
                 (Some(last), tmp)
@@ -433,6 +435,9 @@ impl SearchContext {
             |x: f32, plan2: &RegionPlanCandidate, sum: &mut TravelAccumulator| {
                 let row = {
                     let other_region = &self.regions[plan2.this_region];
+                    let tops = world_row < other_region.min_row;
+                    println!("subregion canyon setup world_row={}; other_region row={}+{}; tops={}",
+                    world_row, other_region.min_row, other_region.row_count, tops);
                     if tops {
                         other_region.min_row - 1
                     } else {
@@ -483,13 +488,13 @@ impl SearchContext {
         &self,
         others: &AdjacentRegion<usize>,
         plans: &[Option<RegionPlanCandidate>],
-        tops: bool,
-        backstitch_row_increasing: bool,
+        world_row: i32,
     ) -> AdjacentRegion<(Crack, RegionPlanCandidate)> {
         others.map(|&other_idx| {
             let other_region = &self.regions[other_idx];
             let other_plan = plans[other_idx].as_ref().unwrap();
-
+            let backstitch_row_increasing = world_row > other_region.min_row;
+            let tops = !backstitch_row_increasing;
             (
                 Self::crack_for(
                     other_region,

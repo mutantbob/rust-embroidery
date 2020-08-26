@@ -311,20 +311,30 @@ impl FloodStitchPlan2 {
 
         let mut narrator = Narrator::new(&format!("/tmp/narrator{}.svg", self.tag));
 
+        let canyon_pre2 = if self.row_increasing {
+            canyon_pre.combine_canyon_prelude_forward(
+                &mut narrator,
+                &self.region,
+                self.row_increasing,
+                self.row0_left_to_right,
+            )
+        } else {
+            canyon_pre.combine_canyon_prelude_backward(
+                &mut narrator,
+                &self.region,
+                self.row_increasing,
+                self.row0_left_to_right,
+            )
+        };
+
         if self.region.row_count > 1 {
             if self.row_increasing {
                 self.stitch_cracks(
                     &mut pieces,
                     &self.above,
-                    0,
+                    self.region.min_row,
                     true,
-                    true,
-                    canyon_pre.combine_canyon_prelude_forward(
-                        &mut narrator,
-                        &self.region,
-                        self.row_increasing,
-                        self.row0_left_to_right,
-                    ),
+                    canyon_pre2,
                     params,
                     plan,
                     &mut narrator,
@@ -333,8 +343,7 @@ impl FloodStitchPlan2 {
                 self.stitch_cracks(
                     &mut pieces,
                     &self.below,
-                    self.region.row_count - 1,
-                    false,
+                    self.region.min_row+self.region.row_count as i32 - 1,
                     false,
                     CanyonGeometryPlus::None,
                     params,
@@ -345,15 +354,9 @@ impl FloodStitchPlan2 {
                 self.stitch_cracks(
                     &mut pieces,
                     &self.below,
-                    self.region.row_count - 1,
-                    false,
+                    self.region.min_row + self.region.row_count as i32 - 1,
                     true,
-                    canyon_pre.combine_canyon_prelude_backward(
-                        &mut narrator,
-                        &self.region,
-                        self.row_increasing,
-                        self.row0_left_to_right,
-                    ),
+                    canyon_pre2,
                     params,
                     plan,
                     &mut narrator,
@@ -366,8 +369,7 @@ impl FloodStitchPlan2 {
                 self.stitch_cracks(
                     &mut pieces,
                     &self.above,
-                    0,
-                    true,
+                    self.region.min_row,
                     false,
                     CanyonGeometryPlus::None,
                     params,
@@ -376,8 +378,13 @@ impl FloodStitchPlan2 {
                 );
             }
         } else {
-            unimplemented!();
-            //self.stitch_cracks(&mut pieces, &self.above, 0, canyon_pre, params, plan)
+            self.stitch_cracks(&mut pieces,
+            &self.above,
+            self.region.min_row,
+            true, canyon_pre2,
+            params,
+            plan,
+            &mut narrator);
         }
 
         StitchTreeNode::SubRegion(self.tag, StitchTree { nodes: pieces })
@@ -388,17 +395,16 @@ impl FloodStitchPlan2 {
         &self,
         sink: &mut Vec<StitchTreeNode>,
         children: &AdjacentRegion<FloodStitchPlan2>,
-        row: usize,
-        backstitch_row_increasing: bool,
+        world_row: i32,
         first_crack: bool,
         canyon_pre: CanyonGeometryPlus,
         params: &CanyonParams,
         stitch_plan: &StitchFillPlan,
         narrator: &mut Narrator,
     ) {
-        let tops = !backstitch_row_increasing;
-
         let cracks = children.map(|plan2| {
+            let backstitch_row_increasing= world_row > plan2.region.min_row;
+            let tops = !backstitch_row_increasing;
             SearchContext::crack_for(
                 &plan2.region,
                 plan2.row_increasing,
@@ -410,7 +416,7 @@ impl FloodStitchPlan2 {
         });
 
         let mut first_row_points: Vec<(f32, f32)> = Vec::new();
-        self.stitch_a_row(row, stitch_plan, params.scale_x, &mut first_row_points);
+        self.stitch_a_row((world_row - self.region.min_row) as usize, stitch_plan, params.scale_x, &mut first_row_points);
 
         let diag = &mut SVGCanyonDiagram::none();
 
@@ -603,16 +609,21 @@ pub fn optimize_stitches(regions: Vec<FloodStitchRegion>) -> FloodStitchPlan2 {
 
     match win {
         Node::A(root_idx, plans) => {
-            let mut tmp: Vec<Option<(RegionPlanCandidate, FloodStitchRegion)>> = plans
-                .into_iter()
-                .map(|o| o.unwrap_or(RegionPlanCandidate::blank(0, true, true)))
-                .zip(ctx.regions.iter().cloned())
-                .map(Some)
-                .collect();
+            let mut tmp = zip_weirdly(&ctx.regions, plans);
             convert(&mut tmp, root_idx)
         }
         _ => panic!("stitch optimize result is void ?"),
     }
+}
+
+fn zip_weirdly(regions: &[FloodStitchRegion], plans: Vec<Option<RegionPlanCandidate>>)
+->Vec<Option<(RegionPlanCandidate, FloodStitchRegion)>>{
+    plans
+        .into_iter()
+        .map(|o| o.unwrap_or(RegionPlanCandidate::blank(0, true, true)))
+        .zip(regions.iter().cloned())
+        .map(Some)
+        .collect()
 }
 
 fn convert(
@@ -645,10 +656,7 @@ mod test {
     use flood_fill::FloodStitchRegion;
     use flood_stitch_plan::StitchTreeNode;
     use optimize::search_context::SearchContext;
-    use optimize::{
-        convert, optimize_stitches, AdjacentRegion, Cost, FloodStitchPlan2, Node,
-        RegionPlanCandidate,
-    };
+    use optimize::{convert, optimize_stitches, AdjacentRegion, Cost, FloodStitchPlan2, Node, RegionPlanCandidate, zip_weirdly};
     use {StitchFillPattern, StitchFillPlan};
 
     #[test]
@@ -1146,8 +1154,7 @@ mod test {
                 }),
                 Some(RegionPlanCandidate::blank(1, false, false)),
             ],
-            true,
-            false,
+            9
         );
 
         assert_eq!(cracks.len(), 1);
@@ -1175,8 +1182,7 @@ mod test {
                 }),
                 Some(RegionPlanCandidate::blank(1, false, true)),
             ],
-            true,
-            false,
+            9
         );
 
         assert_eq!(cracks.len(), 1);
@@ -1205,8 +1211,7 @@ mod test {
                 }),
                 Some(RegionPlanCandidate::blank(1, true, false)),
             ],
-            true,
-            false,
+            9
         );
 
         assert_eq!(cracks.len(), 1);
@@ -1235,8 +1240,7 @@ mod test {
                 }),
                 Some(RegionPlanCandidate::blank(1, true, true)),
             ],
-            true,
-            false,
+            9
         );
 
         assert_eq!(cracks.len(), 1);
@@ -1264,8 +1268,7 @@ mod test {
                     below: AdjacentRegion::None,
                 }),
             ],
-            false,
-            true,
+            10,
         );
 
         assert_eq!(cracks.len(), 1);
@@ -1293,8 +1296,7 @@ mod test {
                     below: AdjacentRegion::None,
                 }),
             ],
-            false,
-            true,
+            10,
         );
 
         assert_eq!(cracks.len(), 1);
@@ -1322,8 +1324,7 @@ mod test {
                     below: AdjacentRegion::None,
                 }),
             ],
-            false,
-            true,
+            10,
         );
 
         assert_eq!(cracks.len(), 1);
@@ -1351,8 +1352,7 @@ mod test {
                     below: AdjacentRegion::None,
                 }),
             ],
-            false,
-            true,
+            10,
         );
 
         assert_eq!(cracks.len(), 1);
@@ -1848,4 +1848,84 @@ mod test {
         }
     }
 
+    #[test]
+    fn test_sliver_1()
+    {
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0,10, 0, 10)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0,10, 10, 11)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0,10, 11, 21)),
+        ];
+
+        let ctx = SearchContext::for_testing(regions);
+
+        let plans = vec![
+            Some(RegionPlanCandidate::blank(0, true, true)),
+            Some(RegionPlanCandidate {
+                this_region: 1,
+                row_increasing: true,
+                left_to_right0: true,
+                above: AdjacentRegion::Regular(vec![0, 2]),
+                below: AdjacentRegion::None
+            }),
+            Some(RegionPlanCandidate::blank(2, false, true)),
+        ];
+        let cost = ctx.cost_for(1, CanyonGeometryPlus::None, &plans);
+
+        println!("cost {:#?}", cost);
+
+        let cost:f32 = cost.into();
+        assert_approx_eq!(cost, 2.0);
+
+        let mut x:Vec<Option<(RegionPlanCandidate,FloodStitchRegion)>> = zip_weirdly(&ctx.regions, plans);
+
+        let stitch_plan = convert(&mut x, 1);
+        println!("stitch plan {:#?}", stitch_plan);
+    }
+
+    #[test]
+    fn test_sliver_neighbor_1()
+    {
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0,10, 0, 10)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0,10, 10, 11)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0,10, 11, 21)),
+        ];
+
+
+        let ctx = SearchContext::for_testing(regions);
+
+
+        let node1 = vec![
+                    None,
+                    Some(RegionPlanCandidate {
+                        this_region: 1,
+                        row_increasing: true,
+                        left_to_right0: true,
+                        above: AdjacentRegion::None,
+                        below: AdjacentRegion::None
+                    }),
+                    None,
+                ];
+
+        let neighbors = ctx.neighbors_of(&Node::A(1, node1));
+
+        let mut mask = 0;
+
+        for (n2, _c2) in neighbors {
+            if let Node::A(root_idx, node2) = n2 {
+                assert_eq!( node2[1].as_ref().unwrap().below, AdjacentRegion::None);
+
+                for n3 in node2 {
+                    if let Some(candidate) = n3 {
+                        mask |= 1<<candidate.this_region;
+                    }
+                }
+            } else {
+                panic!("not Node::A")
+            }
+        }
+
+        assert_eq!(mask, 7);// all the regions were detected as connecting to 1
+    }
 }
