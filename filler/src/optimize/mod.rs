@@ -319,7 +319,12 @@ impl FloodStitchPlan2 {
                     0,
                     true,
                     true,
-                    canyon_pre,
+                    canyon_pre.combine_canyon_prelude_forward(
+                        &mut narrator,
+                        &self.region,
+                        self.row_increasing,
+                        self.row0_left_to_right,
+                    ),
                     params,
                     plan,
                     &mut narrator,
@@ -343,7 +348,12 @@ impl FloodStitchPlan2 {
                     self.region.row_count - 1,
                     false,
                     true,
-                    canyon_pre,
+                    canyon_pre.combine_canyon_prelude_backward(
+                        &mut narrator,
+                        &self.region,
+                        self.row_increasing,
+                        self.row0_left_to_right,
+                    ),
                     params,
                     plan,
                     &mut narrator,
@@ -430,7 +440,8 @@ impl FloodStitchPlan2 {
                 sink.push(children[0].stitch(canyon_pre, stitch_plan, params));
 
                 let mut prev_cursor: usize = 0;
-                for (i, crack) in (&cracks[1..]).iter().enumerate() {
+                for i in 1..cracks.len() {
+                    let crack = &cracks[i];
                     let plan2 = &children[i];
                     let cursor = index_to_crack(&first_row_points, *crack);
                     let cursor = if cursor < 0 {
@@ -444,7 +455,11 @@ impl FloodStitchPlan2 {
                         cursor,
                     )));
 
-                    sink.push(plan2.stitch(CanyonGeometryPlus::None, stitch_plan, params));
+                    sink.push(plan2.stitch(
+                        CanyonGeometryPlus::Start(first_row_points[cursor]),
+                        stitch_plan,
+                        params,
+                    ));
 
                     prev_cursor = cursor
                 }
@@ -466,8 +481,7 @@ impl FloodStitchPlan2 {
                 }
 
                 let mut prev_cursor = 0;
-                let rest = &cracks[1..];
-                for (i, crack) in (rest).iter().enumerate() {
+                for (i, crack) in cracks.iter().enumerate() {
                     let plan2 = &children[i];
                     let cursor = index_to_crack(&first_row_points, *crack);
                     let cursor = if cursor < 0 {
@@ -481,7 +495,11 @@ impl FloodStitchPlan2 {
                         cursor,
                     )));
 
-                    sink.push(plan2.stitch(CanyonGeometryPlus::None, stitch_plan, params));
+                    sink.push(plan2.stitch(
+                        CanyonGeometryPlus::Start(first_row_points[cursor]),
+                        stitch_plan,
+                        params,
+                    ));
 
                     prev_cursor = cursor
                 }
