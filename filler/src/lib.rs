@@ -22,8 +22,8 @@ pub use baste_maze::baste_maze;
 use canyon_navigator::{CanyonGeometry, CanyonGeometryPlus, CanyonParams};
 use flood_fill::{ScaleInfo, L2};
 use flood_stitch_plan::{assemble_contiguous_regions, FloodStitchPlan, StitchTreeNode};
-use svg_diag::{SVGCanyonDiagram, SVGRegionDebug};
 use optimize::optimize_stitches;
+use svg_diag::{SVGCanyonDiagram, SVGRegionDebug};
 
 pub fn stitch_point_list(
     es: &mut EmbroideryStitcher,
@@ -309,15 +309,15 @@ pub fn image_to_stitches2(
     color: (u8, u8, u8),
     plan: &StitchFillPlan,
     x_scale: f32,
-    do_baste_maze: bool,
+    _do_baste_maze: bool,
 ) {
     println!("regionize");
-    let mut regions = flood_fill::regionize(&img, color);
+    let regions = flood_fill::regionize(&img, color);
     println!("{:?}", regions);
 
-    let mut region_debug = SVGRegionDebug::new("/tmp/sequence.svg").ok();
+    //let region_debug = SVGRegionDebug::new("/tmp/sequence.svg").ok();
 
-    let mut tack = if do_baste_maze {
+    /* let mut tack = if do_baste_maze {
         let tack: Vec<(f32, f32)> =
             baste_maze(&img, (0, 0, 255), (plan.pitch / x_scale * 8.) as usize, 8);
         let tack: Vec<(f32, f32)> = tack
@@ -327,30 +327,39 @@ pub fn image_to_stitches2(
         Some(tack)
     } else {
         None
-    };
+    };*/
 
-    let flood_plan = optimize_stitches(regions);
+    let flood_plans = optimize_stitches(regions);
 
-    let node = flood_plan.stitch(CanyonGeometryPlus::None, plan, &CanyonParams {
-        scale_x: x_scale,
-        scale_y: plan.pitch,
-        run_quantum: 4.0
-    });
-
-    /*if let Some(tack) = tack.take() {
-        let (x0,y0) = node.first().unwrap();
-
-        let run = bridge_from_baste_maze_to_flood_start(
-            x_scale,
-            plan.pitch,
-            &tack,
-            &mission,
-            (x0, y0),
+    for flood_plan in flood_plans {
+        let node = flood_plan.stitch(
+            CanyonGeometryPlus::None,
+            plan,
+            &CanyonParams {
+                scale_x: x_scale,
+                scale_y: plan.pitch,
+                run_quantum: 4.0,
+            },
         );
-        run.transfer(stitch_points);
-    }*/
 
-    node.transfer(stitch_points);
+        println!("stitches {:#?}", node);
+        /*
+            if let Some(tack) = tack.take() {
+                let (x0, y0) = node.first().unwrap();
+
+                let run = bridge_from_baste_maze_to_flood_start(
+                    x_scale,
+                    plan.pitch,
+                    &tack,
+                    &mission,
+                    (x0, y0),
+                );
+                run.transfer(stitch_points);
+            }
+        */
+
+        node.transfer(stitch_points);
+    }
 }
 
 pub fn stitch_baste_ending_near(
