@@ -111,6 +111,7 @@ impl SearchContext {
 
                 rval
             }
+            Node::Illegal => vec![],
         };
         if false {
             println!("}}");
@@ -169,6 +170,8 @@ impl SearchContext {
                     let cost = (cost_new - cost_orig).into();
                     sink((Node::A(Vec::from(roots), tmp), cost));
                 }
+            } else if already_tail_escape {
+                sink((Node::Illegal, Cost::new(0.0)))
             }
         }
     }
@@ -216,6 +219,8 @@ impl SearchContext {
 
                     sink((Node::A(roots.to_owned(), tmp), cost));
                 }
+            } else if already_tail_escape {
+                sink((Node::Illegal, Cost::new(0.0)))
             }
         }
     }
@@ -232,6 +237,7 @@ impl SearchContext {
                 }
             }
             Node::Void => self.regions.is_empty(),
+            Node::Illegal => false,
         }
     }
 

@@ -91,6 +91,8 @@ enum Node {
     Void,
     // the first element is the index of the stitch root
     A(Vec<usize>, Vec<Option<RegionPlanCandidate>>),
+    /// this represents a situation where a contiguous region was excluded due to a stitch-out condition,
+    Illegal,
 }
 
 //
@@ -808,11 +810,11 @@ mod test {
     ) {
         for (candidate, _cost) in neighbors {
             match candidate {
-                Node::Void => panic!("dammit"),
                 Node::A(_, plans) => {
                     let row_increasing = plans[region_index].as_ref().unwrap().row_increasing;
                     assert_eq!(row_increasing, expected_row_increasing);
                 }
+                _ => panic!("dammit"),
             }
         }
     }
@@ -821,12 +823,12 @@ mod test {
         let mut mask = 0;
         for (candidate, _cost) in neighbors {
             match candidate {
-                Node::Void => panic!("dammit"),
                 Node::A(_, plans) => {
                     let row_increasing = plans[region_index].as_ref().unwrap().row_increasing;
                     mask |= if row_increasing { 1 } else { 2 };
                     //assert_eq!(row_increasing, false);
                 }
+                _ => panic!("dammit"),
             }
         }
         assert_eq!(mask, 3);
@@ -874,11 +876,11 @@ mod test {
         let mut mask = 0;
         for (candidate, _cost) in neighbors {
             match candidate {
-                Node::Void => assert!(false, "dammit"),
                 Node::A(_, plans) => {
                     let row_increasing = plans[0].as_ref().unwrap().row_increasing;
                     mask |= if row_increasing { 1 } else { 2 };
                 }
+                _ => panic!("dammit"),
             }
         }
         assert_eq!(mask, 3);
@@ -957,8 +959,10 @@ mod test {
         // region 2 counts as discontiguous, this is going to cause problems
 
         for (node, _cost) in neighbors {
-            if let Node::A(roots, _plans) = node {
-                assert_eq!(roots, vec![0, 2])
+            if let Node::Illegal = node {
+                // hooray
+            } else {
+                panic!("was not Node::Illegal")
             }
         }
     }
@@ -1031,8 +1035,10 @@ mod test {
         // region 2 counts as discontiguous, this is going to cause problems
 
         for (node, _cost) in neighbors {
-            if let Node::A(roots, _plans) = node {
-                assert_eq!(roots, vec![0, 2])
+            if let Node::Illegal = node {
+                // hooray
+            } else {
+                panic!("was not Node::Illegal")
             }
         }
     }
