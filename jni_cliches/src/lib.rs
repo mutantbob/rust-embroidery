@@ -38,6 +38,7 @@ pub fn jvm8_args_with_classpath(classpath: &&str) -> InitArgs {
         .version(JNIVersion::V8)
         .option("-Xcheck:jni")
         .option(&format!("-Djava.class.path={}", classpath))
+        .option("-Djava.awt.headless=true")
         .build()
         .expect("impossible, failed to construct JVM initialization args");
     jvm_args
