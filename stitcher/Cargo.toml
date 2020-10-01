@@ -1,0 +1,6 @@
+[package]
+name = "embroidery-stitcher"
+version = "0.1.0"
+authors = ["Robert Forsman <git@thoth.purplefrog.com>"]
+
+[dependencies]

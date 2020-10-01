@@ -94,14 +94,14 @@ version = "1.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 
 [[package]]
-name = "embroidery_stitcher"
+name = "embroidery-stitcher"
 version = "0.1.0"
 
 [[package]]
 name = "fill_demo1"
 version = "0.1.0"
 dependencies = [
- "embroidery_stitcher 0.1.0",
+ "embroidery-stitcher 0.1.0",
  "filler 0.1.0",
  "image 0.21.3 (registry+https://github.com/rust-lang/crates.io-index)",
 ]
@@ -111,7 +111,7 @@ name = "filler"
 version = "0.1.0"
 dependencies = [
  "assert_approx_eq 1.1.0 (registry+https://github.com/rust-lang/crates.io-index)",
- "embroidery_stitcher 0.1.0",
+ "embroidery-stitcher 0.1.0",
  "image 0.21.3 (registry+https://github.com/rust-lang/crates.io-index)",
  "pathfinding 2.0.4 (registry+https://github.com/rust-lang/crates.io-index)",
  "rand 0.7.3 (registry+https://github.com/rust-lang/crates.io-index)",
