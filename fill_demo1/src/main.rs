@@ -27,7 +27,6 @@ macro_rules! go {
 }
 
 fn main() -> Result<(), Error> {
-
     if let Err(e) = mission_rect_holes("/tmp/rects.csv", "/tmp/rects.svg") {
         println!("malfunction during mission_rect_holes\n{:?}", e);
     }
@@ -527,7 +526,7 @@ fn mission_backfill_test_3b(csv_fname: &str, svg_fname: &str) -> Result<(), Erro
 
     let regions = backfill_regions_3();
 
-    let x = optimize_stitches(regions);
+    let x = optimize_stitches(regions).pop().unwrap();
 
     println!("backfill 3 b stitch plan {:#?}", x);
 
