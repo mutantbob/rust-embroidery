@@ -1,14 +1,14 @@
 use std::fs::File;
+use std::io::Error;
+use std::io::ErrorKind::*;
 use std::io::Write;
 use svg_parser::SVGParser;
-use std::io::ErrorKind::*;
-use std::io::Error;
 
 pub mod svg_parser;
 
-pub fn svg_header(w: i32, h: i32) -> String
-{
-    let header = format!(r#"<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+pub fn svg_header(w: i32, h: i32) -> String {
+    let header = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="no"?>
     <svg
    xmlns:dc="http://purl.org/dc/elements/1.1/"
    xmlns:cc="http://creativecommons.org/ns#"
@@ -21,9 +21,12 @@ pub fn svg_header(w: i32, h: i32) -> String
    height="{}mm"
    viewBox="0 0 {} {}"
    version="1.1">
-"#, w, h, w, h);
+"#,
+        w, h, w, h
+    );
 
-    let named_view = format!(r##"<sodipodi:namedview
+    let named_view = format!(
+        r##"<sodipodi:namedview
      id="base"
      pagecolor="#ffffff"
      bordercolor="#666666"
@@ -43,53 +46,59 @@ pub fn svg_header(w: i32, h: i32) -> String
      inkscape:window-maximized="0" >
      <inkscape:grid type="xygrid"/>
      </sodipodi:namedview>
-"##, 800.0 / 2.0 / w as f32, w as f32 / 2.0, h as f32 / 2.0);
+"##,
+        800.0 / 2.0 / w as f32,
+        w as f32 / 2.0,
+        h as f32 / 2.0
+    );
 
     [header, named_view].concat()
 }
 
 #[derive(Clone)]
-pub struct ThreadColor
-{
-    idx:i32,
-    r:u8,
-    g:u8,
-    b:u8,
-    label:String,
+pub struct ThreadColor {
+    idx: i32,
+    r: u8,
+    g: u8,
+    b: u8,
+    label: String,
 }
 
-impl ThreadColor
-{
-    pub fn new(idx:i32, r:u8, g:u8, b:u8, label:&str) ->ThreadColor {
-        ThreadColor{
+impl ThreadColor {
+    pub fn new(idx: i32, r: u8, g: u8, b: u8, label: &str) -> ThreadColor {
+        ThreadColor {
             idx,
-            r, g, b,
-            label:String::from(label),
+            r,
+            g,
+            b,
+            label: String::from(label),
         }
     }
 
-    pub fn csv_vec(&self, i:i32) -> Vec<String>
-    {
-        return vec!(String::from("$"), (1+i).to_string(),
-                    self.r.to_string(), self.g.to_string(), self.b.to_string(),
-                    self.label.clone(),
-                    String::from(""));
+    pub fn csv_vec(&self, i: i32) -> Vec<String> {
+        return vec![
+            String::from("$"),
+            (1 + i).to_string(),
+            self.r.to_string(),
+            self.g.to_string(),
+            self.b.to_string(),
+            self.label.clone(),
+            String::from(""),
+        ];
     }
 
-    pub fn as_hex(&self) -> String
-    {
+    pub fn as_hex(&self) -> String {
         return format!("#{:02x}{:02x}{:02x}", self.r, self.g, self.b);
     }
 }
 
 //
 
-pub struct EmbroideryStitcher
-{
+pub struct EmbroideryStitcher {
     colors: Vec<ThreadColor>,
 
     csv_fname: String,
-    csv_stream:File,
+    csv_stream: File,
     color_index: usize,
 
     svg_fname: Option<String>,
@@ -97,14 +106,15 @@ pub struct EmbroideryStitcher
     svg_path: String,
     pub stroke_width: f32,
 
-    last_xy: (f32,f32),
-    finished:bool,
+    last_xy: (f32, f32),
+    finished: bool,
 }
 
-impl EmbroideryStitcher
-{
-    pub fn new(colors: Vec<ThreadColor>, csv_fname: &str) ->Result<EmbroideryStitcher,std::io::Error>
-    {
+impl EmbroideryStitcher {
+    pub fn new(
+        colors: Vec<ThreadColor>,
+        csv_fname: &str,
+    ) -> Result<EmbroideryStitcher, std::io::Error> {
         let mut f = File::create(csv_fname)?;
 
         f.write_all(EmbroideryStitcher::csv_header().as_bytes())?;
@@ -115,31 +125,31 @@ impl EmbroideryStitcher
         let svg_error = std::io::Error::new(kind, "svg file not specified");
         let mut rval = EmbroideryStitcher {
             colors,
-            csv_fname:String::from(csv_fname),
-            csv_stream:f,
-            finished:false,
-            svg_fname:None,
+            csv_fname: String::from(csv_fname),
+            csv_stream: f,
+            finished: false,
+            svg_fname: None,
             svg_stream: Err(svg_error),
-            svg_path:String::new(),
-            stroke_width:0.3,
-            last_xy:(0.,0.),
-            color_index:0,
+            svg_path: String::new(),
+            stroke_width: 0.3,
+            last_xy: (0., 0.),
+            color_index: 0,
         };
 
         for i in 0..rval.colors.len() {
             let vec = rval.colors[i].csv_vec(i as i32);
             rval.output_csv_(vec)?;
-
         }
-        rval.output_csv_(vec!(String::from("#"),
-                         String::from("[COMMAND]"),
-                         String::from("[X]"),
-                         String::from("[Y]")))?;
+        rval.output_csv_(vec![
+            String::from("#"),
+            String::from("[COMMAND]"),
+            String::from("[X]"),
+            String::from("[Y]"),
+        ])?;
         Ok(rval)
     }
 
-    pub fn csv_header()->&'static str
-    {
+    pub fn csv_header() -> &'static str {
         r##""#","Embroidermodder 2 CSV Embroidery File"
 "#","http://embroidermodder.github.io"
 
@@ -161,8 +171,7 @@ impl EmbroideryStitcher
 "##
     }
 
-    pub fn set_svg(&mut self, fname:&str) -> Result<(), Error>
-    {
+    pub fn set_svg(&mut self, fname: &str) -> Result<(), Error> {
         self.svg_fname = Some(String::from(fname));
         let mut fh = File::create(fname)?;
 
@@ -174,15 +183,14 @@ impl EmbroideryStitcher
         Ok(())
     }
 
-    pub fn maybe_close_svg(&mut self) -> Result<(), Error>
-    {
+    pub fn maybe_close_svg(&mut self) -> Result<(), Error> {
         self.maybe_emit_svg_path()?;
 
         let mut wipe = false;
         if let Ok(ref mut fh) = self.svg_stream {
             fh.write_all(b"</g>\n</svg>\n")?;
             println!("wrote {}", self.svg_fname.as_ref().unwrap());
-            wipe=true;
+            wipe = true;
         }
         if wipe {
             self.svg_stream = Err(std::io::Error::new(NotConnected, "was closed"));
@@ -191,10 +199,9 @@ impl EmbroideryStitcher
         Ok(())
     }
 
-    pub fn maybe_emit_svg_path(&mut self) -> Result<(), Error>
-    {
+    pub fn maybe_emit_svg_path(&mut self) -> Result<(), Error> {
         if let Ok(ref mut fh) = self.svg_stream {
-            let color = & self.colors[self.color_index];
+            let color = &self.colors[self.color_index];
             let cspec = color.as_hex();
             let svg = format!("<path d=\"{}\" style=\"stroke:{}; stroke-width: {}px; fill:none; stroke-linejoin:round\"/>\n",
                               self.svg_path, cspec, self.stroke_width);
@@ -205,23 +212,21 @@ impl EmbroideryStitcher
         Ok(())
     }
 
-    pub fn stitch(& mut self, (x,y):(f32,f32)) -> Result<(), Error>
-    {
-        self.last_xy = (x,y);
-        self.output_csv("*", "STITCH", x,y)?;
+    pub fn stitch(&mut self, (x, y): (f32, f32)) -> Result<(), Error> {
+        self.last_xy = (x, y);
+        self.output_csv("*", "STITCH", x, y)?;
 
         if self.svg_stream.is_ok() {
             if self.svg_path.is_empty() {
                 self.svg_path = String::from("M")
             }
-            self.svg_path.push_str( & format!(" {},{}", x,-y));
+            self.svg_path.push_str(&format!(" {},{}", x, -y));
         }
 
         Ok(())
     }
 
-    pub fn stitch_multi(&mut self, stitches: &[(f32,f32)]) -> Result<(), Error>
-    {
+    pub fn stitch_multi(&mut self, stitches: &[(f32, f32)]) -> Result<(), Error> {
         for xy in stitches {
             self.stitch(*xy)?;
         }
@@ -230,7 +235,8 @@ impl EmbroideryStitcher
     }
 
     pub fn stitch_multi_iter<I>(&mut self, mut stitches: I, trim_first: bool) -> Result<(), Error>
-        where I: Iterator<Item=(f32,f32)>
+    where
+        I: Iterator<Item = (f32, f32)>,
     {
         if trim_first {
             if let Some(xy) = stitches.next() {
@@ -245,48 +251,48 @@ impl EmbroideryStitcher
         Ok(())
     }
 
-    pub fn jump(& mut self, (x,y):(f32,f32)) -> Result<(), Error>
-    {
-        self.last_xy = (x,y);
-        self.output_csv("*", "JUMP", x,y)?;
+    pub fn jump(&mut self, (x, y): (f32, f32)) -> Result<(), Error> {
+        self.last_xy = (x, y);
+        self.output_csv("*", "JUMP", x, y)?;
 
         if self.svg_stream.is_ok() {
-            self.svg_path.push_str( & format!(" M {}, {}", x,-y));
+            self.svg_path.push_str(&format!(" M {}, {}", x, -y));
         }
 
         Ok(())
     }
 
-    pub fn trim(& mut self, (x,y):(f32,f32)) -> Result<(), Error>
-    {
-        self.last_xy = (x,y);
-        self.output_csv("*", "TRIM", x,y)?;
+    pub fn trim(&mut self, (x, y): (f32, f32)) -> Result<(), Error> {
+        self.last_xy = (x, y);
+        self.output_csv("*", "TRIM", x, y)?;
 
         if self.svg_stream.is_ok() {
-            self.svg_path.push_str( & format!(" M {}, {}", x,-y));
+            self.svg_path.push_str(&format!(" M {}, {}", x, -y));
         }
 
         Ok(())
     }
 
-    pub fn next_color(&mut self) -> Result<(), Error>
-    {
-        let (x,y) = self.last_xy;
+    pub fn next_color(&mut self) -> Result<(), Error> {
+        let (x, y) = self.last_xy;
         self.output_csv("*", "COLOR", x, y)?;
 
         self.maybe_emit_svg_path()?;
         self.color_index += 1;
 
         if self.color_index >= self.colors.len() {
-            panic!("not enough thread colors {} >= {}", self.color_index, self.colors.len());
+            panic!(
+                "not enough thread colors {} >= {}",
+                self.color_index,
+                self.colors.len()
+            );
         }
         println!("color {} < {}", self.color_index, self.colors.len());
 
         Ok(())
     }
 
-    pub fn finish(& mut self) -> Result<(), Error>
-    {
+    pub fn finish(&mut self) -> Result<(), Error> {
         self.output_csv("*", "END", 0.0, 0.0)?;
         println!("wrote {}", self.csv_fname);
 
@@ -297,8 +303,13 @@ impl EmbroideryStitcher
         Ok(())
     }
 
-    pub fn output_csv(& mut self, cmd:&str, stitch_type:&str, x:f32, y:f32) ->Result<(), Error>
-    {
+    pub fn output_csv(
+        &mut self,
+        cmd: &str,
+        stitch_type: &str,
+        x: f32,
+        y: f32,
+    ) -> Result<(), Error> {
         let line = format!("\"{}\", \"{}\", \"{}\", \"{}\"", cmd, stitch_type, x, y);
 
         self.csv_stream.write_all(line.as_bytes())?;
@@ -307,8 +318,7 @@ impl EmbroideryStitcher
         Ok(())
     }
 
-    pub fn output_csv_(&mut self, elements: Vec<String>) -> Result<(), Error>
-    {
+    pub fn output_csv_(&mut self, elements: Vec<String>) -> Result<(), Error> {
         let mut quoted = Vec::new();
         for s in elements {
             quoted.push(format!("\"{}\"", s));
@@ -320,30 +330,32 @@ impl EmbroideryStitcher
         Ok(())
     }
 
-    pub fn stitch_svg_path(&mut self, map: &dyn Fn( (f32,f32) )->(f32,f32) , path : String) -> Result<(), Error>
-    {
+    pub fn stitch_svg_path(
+        &mut self,
+        map: &dyn Fn((f32, f32)) -> (f32, f32),
+        path: String,
+    ) -> Result<(), Error> {
         use svg_parser::SVGPathOp::*;
         let sp = SVGParser::new(path);
 
         for op in sp {
             match op {
-                Move(x,y) => {
-                    self.jump( map((x,-y)) )?;
-                },
-                LineTo(x,y) => {
-                    self.stitch( map((x,-y)) )?;
-                },
-                ClosePath(x,y) => {
-                    self.stitch( map((x,-y)) )?;
-                },
+                Move(x, y) => {
+                    self.jump(map((x, -y)))?;
+                }
+                LineTo(x, y) => {
+                    self.stitch(map((x, -y)))?;
+                }
+                ClosePath(x, y) => {
+                    self.stitch(map((x, -y)))?;
+                }
             }
         }
         Ok(())
     }
 }
 
-impl Drop for EmbroideryStitcher
-{
+impl Drop for EmbroideryStitcher {
     fn drop(&mut self) {
         if !self.finished {
             if let Err(_e) = self.finish() {
@@ -353,16 +365,10 @@ impl Drop for EmbroideryStitcher
     }
 }
 
-
-
-
 #[cfg(test)]
 pub mod tests {
 
-    use svg_parser::{
-        SVGParser,
-        SVGPathOp::*,
-    };
+    use svg_parser::{SVGParser, SVGPathOp::*};
     //use std::io::stdout;
     //use std::io::Write;
 
@@ -373,7 +379,7 @@ pub mod tests {
         let mut sp = SVGParser::new(String::from("m 2.5,-1.75 3,2.5 L 4,2 2.5,0.75 5.5,-1.75 4,-3 Z M 1,-2.5 1.5,-3 v 5 m -2,-0.5 V 2 H 0 V 1.5 Z m -3,-4.5 -1,1 v 3 l 1,1 h 1 l 1,-1 v -3 l -1,-1.000003 z"));
 
         assert_eq!(sp.next().unwrap(), Move(2.5, -1.75));
-        assert_eq!(sp.next().unwrap(), LineTo(2.5+3.0, -1.75+2.5));
+        assert_eq!(sp.next().unwrap(), LineTo(2.5 + 3.0, -1.75 + 2.5));
         assert_eq!(sp.next().unwrap(), LineTo(4.0, 2.0));
         assert_eq!(sp.next().unwrap(), LineTo(2.5, 0.75));
         assert_eq!(sp.next().unwrap(), LineTo(5.5, -1.75));
@@ -381,8 +387,8 @@ pub mod tests {
         assert_eq!(sp.next().unwrap(), ClosePath(2.5, -1.75));
         assert_eq!(sp.next().unwrap(), Move(1.0, -2.5));
         assert_eq!(sp.next().unwrap(), LineTo(1.5, -3.0));
-        assert_eq!(sp.next().unwrap(), LineTo(1.5, -3.0+5.0));
-        assert_eq!(sp.next().unwrap(), Move(1.5-2.0, -3.0+5.0-0.5));
+        assert_eq!(sp.next().unwrap(), LineTo(1.5, -3.0 + 5.0));
+        assert_eq!(sp.next().unwrap(), Move(1.5 - 2.0, -3.0 + 5.0 - 0.5));
         assert_eq!(sp.next().unwrap(), LineTo(-0.5, 2.0));
         assert_eq!(sp.next().unwrap(), LineTo(0.0, 2.0));
         assert_eq!(sp.next().unwrap(), LineTo(0.0, 1.5));
@@ -391,6 +397,6 @@ pub mod tests {
 
     pub fn check_parse2() {
         print!("bacon");
-        assert_eq!(2,2);
+        assert_eq!(2, 2);
     }
 }
