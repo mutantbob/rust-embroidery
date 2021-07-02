@@ -244,6 +244,7 @@ impl EmbroideryStitcher {
 
     pub fn maybe_emit_svg_path(&mut self) -> Result<(), Error> {
         if let Ok(ref mut fh) = self.svg_stream {
+            assert!(self.color_index < self.colors.len(), "not enough colors in EmbroideryStitch ( {} >= {} )", self.color_index, self.colors.len());
             let color = &self.colors[self.color_index];
             let cspec = color.as_hex();
             let svg = format!("<path d=\"{}\" style=\"stroke:{}; stroke-width: {}px; fill:none; stroke-linejoin:round\"/>\n",
