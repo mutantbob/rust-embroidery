@@ -301,17 +301,17 @@ impl SearchContext {
 
         let curr_plan = regions[start_index].as_ref().unwrap();
 
-        let narrator = &mut Narrator::none();
+        let mut narrator = if true { Narrator::none() } else { Narrator::new("/tmp/cost-for-one.txt")};
         if curr_plan.row_increasing {
             canyon_pre = canyon_pre.combine_canyon_prelude_forward(
-                narrator,
+                &mut narrator,
                 curr_region,
                 curr_plan.row_increasing,
                 curr_plan.left_to_right0,
             )
         } else {
             canyon_pre = canyon_pre.combine_canyon_prelude_backward(
-                narrator,
+                &mut narrator,
                 curr_region,
                 curr_plan.row_increasing,
                 curr_plan.left_to_right0,
@@ -352,11 +352,11 @@ impl SearchContext {
         };
 
         let end_xy = if curr_plan.row_increasing {
-            cost_above(q, &mut cost_log, narrator);
-            cost_below(CanyonGeometryPlus::None, &mut cost_log, narrator)
+            cost_above(q, &mut cost_log, &mut narrator);
+            cost_below(CanyonGeometryPlus::None, &mut cost_log, &mut narrator)
         } else {
-            cost_below(q, &mut cost_log, narrator);
-            cost_above(CanyonGeometryPlus::None, &mut cost_log, narrator)
+            cost_below(q, &mut cost_log, &mut narrator);
+            cost_above(CanyonGeometryPlus::None, &mut cost_log, &mut narrator)
         };
 
         //canyon_pre.combine
