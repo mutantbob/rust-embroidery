@@ -1,13 +1,14 @@
 extern crate embroidery_stitcher;
 extern crate pathfinding;
 extern crate rand;
+#[cfg(test)]
 #[macro_use]
 extern crate assert_approx_eq;
 
 use std::fs::File;
 use std::io::{ErrorKind, Write};
 
-use embroidery_stitcher::EmbroideryStitcher;
+use embroidery_stitcher::{EmbroideryStitcher, StitchSink};
 
 pub mod baste_maze;
 pub mod canyon_navigator;

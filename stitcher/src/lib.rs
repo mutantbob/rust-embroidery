@@ -93,6 +93,49 @@ impl ThreadColor {
 }
 
 //
+//
+
+pub trait StitchSink
+{
+    fn stitch(&mut self, xy: (f32, f32)) -> Result<(), Error>;
+
+
+    fn stitch_multi(&mut self, stitches: &[(f32, f32)]) -> Result<(), Error> {
+        for xy in stitches {
+            self.stitch(*xy)?;
+        }
+
+        Ok(())
+    }
+
+    fn stitch_multi_iter<I>(&mut self, mut stitches: I, trim_first: bool) -> Result<(), Error>
+        where
+            I: Iterator<Item=(f32, f32)>,
+    {
+        if trim_first {
+            if let Some(xy) = stitches.next() {
+                self.trim(xy)?;
+                self.stitch(xy)?;
+            }
+        }
+        for xy in stitches {
+            self.stitch(xy)?;
+        }
+
+        Ok(())
+    }
+
+    fn jump(&mut self, xy: (f32, f32)) -> Result<(), Error>;
+
+    fn trim(&mut self, xy: (f32, f32)) -> Result<(), Error>;
+
+    fn next_color(&mut self) -> Result<(), Error>;
+
+    fn finish(&mut self) -> Result<(), Error>;
+}
+
+//
+//
 
 pub struct EmbroideryStitcher {
     colors: Vec<ThreadColor>,
@@ -212,96 +255,6 @@ impl EmbroideryStitcher {
         Ok(())
     }
 
-    pub fn stitch(&mut self, (x, y): (f32, f32)) -> Result<(), Error> {
-        self.last_xy = (x, y);
-        self.output_csv("*", "STITCH", x, y)?;
-
-        if self.svg_stream.is_ok() {
-            if self.svg_path.is_empty() {
-                self.svg_path = String::from("M")
-            }
-            self.svg_path.push_str(&format!(" {},{}", x, -y));
-        }
-
-        Ok(())
-    }
-
-    pub fn stitch_multi(&mut self, stitches: &[(f32, f32)]) -> Result<(), Error> {
-        for xy in stitches {
-            self.stitch(*xy)?;
-        }
-
-        Ok(())
-    }
-
-    pub fn stitch_multi_iter<I>(&mut self, mut stitches: I, trim_first: bool) -> Result<(), Error>
-    where
-        I: Iterator<Item = (f32, f32)>,
-    {
-        if trim_first {
-            if let Some(xy) = stitches.next() {
-                self.trim(xy)?;
-                self.stitch(xy)?;
-            }
-        }
-        for xy in stitches {
-            self.stitch(xy)?;
-        }
-
-        Ok(())
-    }
-
-    pub fn jump(&mut self, (x, y): (f32, f32)) -> Result<(), Error> {
-        self.last_xy = (x, y);
-        self.output_csv("*", "JUMP", x, y)?;
-
-        if self.svg_stream.is_ok() {
-            self.svg_path.push_str(&format!(" M {}, {}", x, -y));
-        }
-
-        Ok(())
-    }
-
-    pub fn trim(&mut self, (x, y): (f32, f32)) -> Result<(), Error> {
-        self.last_xy = (x, y);
-        self.output_csv("*", "TRIM", x, y)?;
-
-        if self.svg_stream.is_ok() {
-            self.svg_path.push_str(&format!(" M {}, {}", x, -y));
-        }
-
-        Ok(())
-    }
-
-    pub fn next_color(&mut self) -> Result<(), Error> {
-        let (x, y) = self.last_xy;
-        self.output_csv("*", "COLOR", x, y)?;
-
-        self.maybe_emit_svg_path()?;
-        self.color_index += 1;
-
-        if self.color_index >= self.colors.len() {
-            panic!(
-                "not enough thread colors {} >= {}",
-                self.color_index,
-                self.colors.len()
-            );
-        }
-        println!("color {} < {}", self.color_index, self.colors.len());
-
-        Ok(())
-    }
-
-    pub fn finish(&mut self) -> Result<(), Error> {
-        self.output_csv("*", "END", 0.0, 0.0)?;
-        println!("wrote {}", self.csv_fname);
-
-        self.maybe_close_svg()?;
-
-        self.finished = true;
-
-        Ok(())
-    }
 
     pub fn output_csv(
         &mut self,
@@ -353,6 +306,76 @@ impl EmbroideryStitcher {
         }
         Ok(())
     }
+}
+
+impl StitchSink for EmbroideryStitcher {
+
+    fn stitch(&mut self, (x, y): (f32, f32)) -> Result<(), Error> {
+        self.last_xy = (x, y);
+        self.output_csv("*", "STITCH", x, y)?;
+
+        if self.svg_stream.is_ok() {
+            if self.svg_path.is_empty() {
+                self.svg_path = String::from("M")
+            }
+            self.svg_path.push_str(&format!(" {},{}", x, -y));
+        }
+
+        Ok(())
+    }
+
+    fn jump(&mut self, (x, y): (f32, f32)) -> Result<(), Error> {
+        self.last_xy = (x, y);
+        self.output_csv("*", "JUMP", x, y)?;
+
+        if self.svg_stream.is_ok() {
+            self.svg_path.push_str(&format!(" M {}, {}", x, -y));
+        }
+
+        Ok(())
+    }
+
+    fn trim(&mut self, (x, y): (f32, f32)) -> Result<(), Error> {
+        self.last_xy = (x, y);
+        self.output_csv("*", "TRIM", x, y)?;
+
+        if self.svg_stream.is_ok() {
+            self.svg_path.push_str(&format!(" M {}, {}", x, -y));
+        }
+
+        Ok(())
+    }
+
+    fn next_color(&mut self) -> Result<(), Error> {
+        let (x, y) = self.last_xy;
+        self.output_csv("*", "COLOR", x, y)?;
+
+        self.maybe_emit_svg_path()?;
+        self.color_index += 1;
+
+        if self.color_index >= self.colors.len() {
+            panic!(
+                "not enough thread colors {} >= {}",
+                self.color_index,
+                self.colors.len()
+            );
+        }
+        println!("color {} < {}", self.color_index, self.colors.len());
+
+        Ok(())
+    }
+
+    fn finish(&mut self) -> Result<(), Error> {
+        self.output_csv("*", "END", 0.0, 0.0)?;
+        println!("wrote {}", self.csv_fname);
+
+        self.maybe_close_svg()?;
+
+        self.finished = true;
+
+        Ok(())
+    }
+
 }
 
 impl Drop for EmbroideryStitcher {
