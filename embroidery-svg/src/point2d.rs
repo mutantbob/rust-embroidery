@@ -1,0 +1,51 @@
+use jni::objects::JValue;
+use jni::JNIEnv;
+use jni_boilerplate_helper::{ConvertJValueToRust, JValueNonScalar, JavaSignatureFor};
+
+#[derive(Debug)]
+pub struct Point2D {
+    pub x: f32,
+    pub y: f32,
+}
+
+impl From<&Point2D> for (f32,f32) {
+    fn from(arg: &Point2D) -> Self {
+        (arg.x, arg.y)
+    }
+}
+
+/*
+impl Into<(f32, f32)> for &Point2D {
+    fn into(self) -> (f32, f32) {
+        (self.x, self.y)
+    }
+}
+*/
+
+impl JValueNonScalar for Point2D {}
+
+impl JavaSignatureFor for Point2D {
+    fn signature_for() -> String {
+        String::from("Ljava/awt/geom/Point2D$Double;")
+    }
+}
+
+impl<'a, 'b> ConvertJValueToRust<'a, 'b> for Point2D {
+    fn to_rust(je: &'b JNIEnv<'a>, val: &JValue<'a>) -> Result<Self, jni::errors::Error> {
+        let object = val.l()?;
+        let x = je.get_field(object, "x", f64::signature_for())?.d()? as f32;
+        let y = je.get_field(object, "y", f64::signature_for())?.d()? as f32;
+
+        je.delete_local_ref(object)?;
+
+        Ok(Point2D { x, y })
+    }
+}
+
+pub fn pointaa_to_pointaa(tmp: Vec<Vec<Point2D>>) -> Vec<Vec<(f32, f32)>> {
+    tmp.iter().map(|run| pointa_to_pointa(run)).collect()
+}
+
+pub fn pointa_to_pointa(vec: &[Point2D]) -> Vec<(f32, f32)> {
+    vec.iter().map(|xy| xy.into()).collect()
+}
