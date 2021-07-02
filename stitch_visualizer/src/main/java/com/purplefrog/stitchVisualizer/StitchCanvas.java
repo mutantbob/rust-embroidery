@@ -59,11 +59,13 @@ public class StitchCanvas
         List<Polyline> color = new ArrayList<>();
         List<Polyline> grey = new ArrayList<>();
         for (EmbroideryPattern.PerThread perThread : perThread) {
+            if (perThread.coordinates.length<=0)
+                continue;
             Polyline[] parts = polylineFor(perThread, strokeThickness, limit);
-            if (null != parts[0])
-                color.add(parts[0]);
-            if (null != parts[1])
-                grey.add(parts[1]);
+            for (int i=0; i<parts.length; i++) {
+                if (null != parts[i])
+                    ((i + 1 < parts.length) ? color : grey).add(parts[i]);
+            }
             limit -= perThread.stitchCount();
         }
 
@@ -151,6 +153,8 @@ public class StitchCanvas
     {
         Polyline testLine = new Polyline();
         testLine.getPoints().addAll(coordinates);
+        if (0==testLine.getPoints().size())
+            throw new IllegalStateException();
         testLine.setStrokeWidth(strokeThickness);
         testLine.setStroke(color);
         testLine.setStrokeLineJoin(StrokeLineJoin.ROUND);
@@ -161,13 +165,14 @@ public class StitchCanvas
     public static Polyline[] polylineFor(EmbroideryPattern.PerThread perThread, double strokeThickness, int limit)
     {
         Color gray = Color.gray(0.6);
+        Color highlight = Color.rgb(255, 0,0);
         double half = strokeThickness*0.5;
         if (limit <=0) {
             return new Polyline[] {
                 null,
                 simpleColoredPolyline(perThread.coordinates, gray, half),
             };
-        } else if (perThread.coordinates.length <= limit) {
+        } else if (perThread.coordinates.length <= 2*limit) {
             return new Polyline[] {
                 simpleColoredPolyline(perThread.coordinates, perThread.color, strokeThickness),
                 null
@@ -176,8 +181,10 @@ public class StitchCanvas
             int end = Math.min( 2 * limit, perThread.coordinates.length);
             Double[] alpha = Arrays.copyOfRange(perThread.coordinates, 0, end, Double[].class);
             Double[] dos = Arrays.copyOfRange(perThread.coordinates, end, perThread.coordinates.length, Double[].class);
+            Double[] mid = Arrays.copyOfRange(perThread.coordinates, end-2, end+2, Double[].class);
             return new Polyline[] {
                 simpleColoredPolyline(alpha, perThread.color, strokeThickness),
+                simpleColoredPolyline(mid, highlight, strokeThickness*1.5),
                 simpleColoredPolyline(dos, gray, half),
             };
 
