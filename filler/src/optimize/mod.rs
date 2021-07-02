@@ -534,9 +534,24 @@ impl FloodStitchPlan2 {
 
                     prev_cursor = cursor
                 }
-                sink.push(StitchTreeNode::Plain(Vec::from(
-                    &first_row_points[prev_cursor..],
-                )))
+
+                let ignore_tail = !first_crack
+                    && prev_cursor+1 >= first_row_points.len()
+                    && match children.last() {
+                    None => false,
+                    Some(last) => {
+                        last.row_increasing == self.row_increasing
+                    }
+                };
+
+                if ignore_tail {
+                    println!("ignoring final redundant stitch of last crack for {}", self.tag);
+                } else {
+                    println!("crack final stitches [{}..] of {}", prev_cursor, first_row_points.len());
+                    sink.push(StitchTreeNode::Plain(Vec::from(
+                        &first_row_points[prev_cursor..],
+                    )))
+                }
             }
         }
     }
@@ -2093,5 +2108,83 @@ mod test {
             let node = stitch_plan.stitch(CanyonGeometryPlus::None, &pattern, &params);
             println!("contiguous #{} {:#?}", i, node);
         }
+    }
+
+    #[test]
+    fn test_problem_1()
+    {
+        let regions = vec![
+            FloodStitchRegion {
+                min_row: 150,
+                row_count: 19,
+                x_spans: vec![(183, 187), (176, 193), (173, 196), (170, 199), (169, 201), (167, 202), (166, 204), (164, 205), (163, 207), (162, 208), (160, 209), (159, 211), (158, 211), (158, 212), (157, 213), (156, 213), (155, 214), (155, 215), (154, 215)],
+            },
+            FloodStitchRegion {
+                min_row: 169,
+                row_count: 37,
+                x_spans: vec![(153, 180), (153, 177), (152, 176), (151, 174), (151, 173), (151, 171), (150, 171), (150, 170), (150, 169), (149, 169), (149, 168), (149, 167), (149, 167), (149, 167), (149, 166), (149, 166), (148, 166), (148, 166), (148, 166), (148, 166), (148, 166), (149, 166), (149, 167), (149, 167), (149, 167), (149, 168), (149, 168), (150, 169), (150, 170), (150, 170), (151, 171), (151, 172), (151, 173), (152, 175), (152, 176), (153, 178), (154, 183)],
+            },
+            FloodStitchRegion {
+                min_row: 206,
+                row_count: 18,
+                x_spans: vec![(154, 215), (155, 214), (156, 214), (156, 213), (157, 212), (158, 212), (159, 211), (159, 210), (161, 209), (162, 207), (164, 206), (165, 204), (167, 203), (168, 201), (170, 200), (171, 198), (175, 195), (178, 192)],
+            },
+            FloodStitchRegion {
+                min_row: 169,
+                row_count: 37,
+                x_spans: vec![(189, 216), (192, 217), (194, 217), (195, 218), (197, 219), (198, 219), (199, 219), (200, 219), (200, 220), (201, 220), (202, 220), (202, 221), (203, 221), (203, 221), (203, 221), (203, 221), (203, 221), (204, 221), (204, 221), (204, 221), (203, 221), (203, 221), (203, 221), (203, 221), (203, 221), (202, 221), (201, 220), (201, 220), (200, 220), (199, 219), (199, 219), (198, 219), (196, 218), (195, 218), (193, 217), (192, 216), (187, 216)],
+            },
+        ];
+
+        let ctx = SearchContext::for_testing(regions);
+
+        let (mut nodes, _cost) = ctx.astar().unwrap();
+
+        let win = nodes.pop().unwrap();
+
+        let scale_x = 0.27;
+        let scale_y = 0.27;
+        let stitch_fill_plan:StitchFillPlan =tatami4(scale_y);
+
+        match win {
+            Node::A(roots, plans)=> {
+                // println!("candidates {:#?}", &plans);
+                let mut tmp = zip_weirdly(&ctx.regions, plans);
+                let answer = convert(&mut tmp, &roots);
+
+                // println!("plan2s {:#?}", answer);
+
+                assert_eq!(1, answer.len());
+
+                let plan = &answer[0];
+
+                let node = plan.stitch(CanyonGeometryPlus::None, &stitch_fill_plan, &CanyonParams {
+                    scale_x, scale_y,
+                    run_quantum: 4.0,
+                });
+                println!(" stitches {:#?}", node);
+
+                match node {
+                    StitchTreeNode::SubRegion(root, tree) => {
+                        assert_eq!(3, root);
+                        //assert_eq!(6, tree.nodes.len());
+                        let tail = tree.nodes.last().unwrap();
+
+                        match tail {
+                            StitchTreeNode::SubRegion(root2, tree2) => {
+                                assert_eq!(2, *root2);
+                            },
+                            _ => {
+                                println!("BAD stitch tree tail is {:#?}", tail);
+                                panic!("should have been a SubRegion")
+                            }
+                        }
+                    }
+                    _ => panic!("should have been a SubRegion")
+                }
+            }
+            _ => panic!("stitch optimize result is void?"),
+        };
+
     }
 }
