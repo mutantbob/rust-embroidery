@@ -8,7 +8,7 @@ pub struct Point2D {
     pub y: f32,
 }
 
-impl From<&Point2D> for (f32,f32) {
+impl From<&Point2D> for (f32, f32) {
     fn from(arg: &Point2D) -> Self {
         (arg.x, arg.y)
     }

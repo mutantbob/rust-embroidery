@@ -1,7 +1,6 @@
 use crate::rotated;
 use jni::objects::JObject;
 use jni_boilerplate_helper::jni_wrapper_cliche_impl;
-use jni_boilerplate_helper::JavaSignatureFor;
 use std::fmt::{Debug, Formatter};
 
 use crate::AffineTransform;

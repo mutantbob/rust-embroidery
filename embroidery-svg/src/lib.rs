@@ -18,9 +18,9 @@ use jni::JNIEnv;
 pub use point2d::*;
 pub use render_target_rect::RenderTargetRect;
 // use std::sync::{Arc, Mutex};
+use jni::errors::Error;
 use jni::objects::{JClass, JValue};
 use std::marker::PhantomData;
-use jni::errors::Error;
 
 //
 //
@@ -37,10 +37,10 @@ impl<'a: 'b, 'b> ParsedSVGThingy<'a, 'b> {
     jni_static_method! { 'a, 'b,  toSVGDoc(&str)-> DocumentWrapper<'a,'b>}
     jni_instance_method! {'a, 'b, pixelsWhatever100x100(&RenderTargetRect, &str, i32) -> Vec<i8> }
     jni_instance_method! {'a, 'b, pixelsWhatever(&RenderTargetRect, &str, i32, &AffineTransform) -> Vec<i8> }
-//    public List<List<Point2D.Double>> stitchAlongPath(String elementId, StitchContext ctx)
+    //    public List<List<Point2D.Double>> stitchAlongPath(String elementId, StitchContext ctx)
     jni_instance_method! {'a, 'b, stitchAlongPath(&str, &StitchContext) -> ListWrapper<'a, 'b>}
-//    public List<SpineAndSatin> satinPowerStrokeElement(String id, AffineTransform xform, double pitch, double spineJump)
-    jni_instance_method! {'a, 'b, satinPowerStrokeElement(&str, &AffineTransform, f64, f64) -> JavaList<'a, 'b, SpineAndSatin<'a,'b>>}
+    //    public List<SpineAndSatin> satinPowerStrokeElement(String id, AffineTransform xform, double pitch, double spineJump)
+    jni_instance_method! {'a, 'b, satinPowerStrokeElement(&str, &AffineTransform, f64, f64) ->  JavaList<'a, 'b, SpineAndSatin<'a,'b>>}
     //    public List<Point2D.Double> polySatinBridge(String elementId, int breakIdx1, boolean open1, int breakIdx2, boolean open2, boolean reversed, StitchContext ctx)
     jni_instance_method! {'a, 'b, polySatinBridge(&str, i32, bool, i32, bool, bool, &StitchContext) -> ThingAndTransform<'a, 'b, JavaList<'a, 'b, Point2D>> }
     jni_instance_method! {'a, 'b, getUseElement(&str) -> UseData<'a,'b> }
@@ -48,9 +48,9 @@ impl<'a: 'b, 'b> ParsedSVGThingy<'a, 'b> {
 
 jni_wrapper_cliche_impl! { StitchContext, "com/purplefrog/batikExperiment/ParsedSVGThingy$StitchContext"}
 
-impl<'a:'b, 'b> StitchContext<'a,'b> {
+impl<'a: 'b, 'b> StitchContext<'a, 'b> {
     //public StitchContext(AffineTransform xform, double satinPitch, double spineJump)
-     jni_constructor! {'a, 'b, com.purplefrog.batikExperiment.ParsedSVGThingy$StitchContext(&AffineTransform, f64,f64)}
+    jni_constructor! {'a, 'b, com.purplefrog.batikExperiment.ParsedSVGThingy$StitchContext(&AffineTransform, f64,f64)}
 }
 
 //
@@ -109,8 +109,7 @@ pub struct JavaList<'a, 'b, T: ConvertJValueToRust<'a, 'b>> {
     phantom: PhantomData<T>,
 }
 
-impl<'a, 'b, T:ConvertJValueToRust<'a, 'b>> IntoIterator for JavaList<'a, 'b, T>
-{
+impl<'a, 'b, T: ConvertJValueToRust<'a, 'b>> IntoIterator for JavaList<'a, 'b, T> {
     type Item = T;
     type IntoIter = std::vec::IntoIter<T>;
 
@@ -119,35 +118,31 @@ impl<'a, 'b, T:ConvertJValueToRust<'a, 'b>> IntoIterator for JavaList<'a, 'b, T>
     }
 }
 
-impl<'a, 'b, T:ConvertJValueToRust<'a, 'b>> From<JavaList<'a, 'b, T>> for Result<Vec<T>,jni::errors::Error>
+impl<'a, 'b, T: ConvertJValueToRust<'a, 'b>> From<JavaList<'a, 'b, T>>
+    for Result<Vec<T>, jni::errors::Error>
 {
-    fn from(x:JavaList<'a, 'b, T>) -> Self
-    {
+    fn from(x: JavaList<'a, 'b, T>) -> Self {
         x.core.to_vec::<T>()
     }
 }
 
-impl<'a, 'b, T:ConvertJValueToRust<'a, 'b>> JavaSignatureFor for JavaList<'a, 'b, T>
-{
+impl<'a, 'b, T: ConvertJValueToRust<'a, 'b>> JavaSignatureFor for JavaList<'a, 'b, T> {
     fn signature_for() -> String {
         "Ljava/util/List;".to_string()
     }
 }
 
-impl<'a, 'b, T:ConvertJValueToRust<'a, 'b>> ConvertJValueToRust<'a,'b> for JavaList<'a, 'b, T>
-{
+impl<'a, 'b, T: ConvertJValueToRust<'a, 'b>> ConvertJValueToRust<'a, 'b> for JavaList<'a, 'b, T> {
     fn to_rust(je: &'b JNIEnv<'a>, val: &JValue<'a>) -> Result<Self, Error> {
-        Ok( JavaList {
+        Ok(JavaList {
             core: ConvertJValueToRust::to_rust(je, val)?,
-            phantom:PhantomData,
-        } )
+            phantom: PhantomData,
+        })
     }
 }
 
-impl <'a, 'b, T:ConvertJValueToRust<'a, 'b>> JavaList<'a, 'b, T>
-{
-    pub fn to_vec(&self) -> Result<Vec<T>, jni::errors::Error>
-    {
+impl<'a, 'b, T: ConvertJValueToRust<'a, 'b>> JavaList<'a, 'b, T> {
+    pub fn to_vec(&self) -> Result<Vec<T>, jni::errors::Error> {
         self.core.to_vec::<T>()
     }
 }
@@ -230,20 +225,19 @@ pub static ByteJarsClassLoader_class:Option<JClass> = None;
 
 jni_wrapper_cliche_impl! { ByteJarsClassLoader, "com/purplefrog/batikExperiment/ByteJarsClassLoader" }
 
-impl<'a:'b, 'b> ByteJarsClassLoader<'a, 'b> {
+impl<'a: 'b, 'b> ByteJarsClassLoader<'a, 'b> {
     jni_static_method! {'a, 'b, setThreadContextLoader(&[&[i8]]) }
 
-    fn fabricate_bjcl_class(je: &'b JNIEnv<'a>)
-    ->Result<JClass<'a>, jni::errors::Error> {
+    fn fabricate_bjcl_class(je: &'b JNIEnv<'a>) -> Result<JClass<'a>, jni::errors::Error> {
         let loader = jni::objects::JObject::null();
-        Ok( je.define_class(//"com.purplefrog.batikExperiment.ByteJarsClassLoader"
-                            "com/purplefrog/batikExperiment/ByteJarsClassLoader"
-                            ,
-                        loader,
-                        include_bytes!("/home/thoth/src/batik-experiment/target/classes/com/purplefrog/batikExperiment/ByteJarsClassLoader.class"))? )
+        je.define_class(//"com.purplefrog.batikExperiment.ByteJarsClassLoader"
+                                    "com/purplefrog/batikExperiment/ByteJarsClassLoader"
+                                    ,
+                                loader,
+                                include_bytes!("/home/thoth/src/batik-experiment/target/classes/com/purplefrog/batikExperiment/ByteJarsClassLoader.class"))
     }
 
-   /* fn get_bjcl_class(je: &JNIEnv) -> Result<f32, jni::errors::Error> {
+    /* fn get_bjcl_class(je: &JNIEnv) -> Result<f32, jni::errors::Error> {
         let mut guard = ByteJarsClassLoader_class.lock().unwrap();
         if guard.is_none() {
             let loader = jni::objects::JObject::null();
@@ -275,8 +269,7 @@ impl<'a:'b, 'b> ByteJarsClassLoader<'a, 'b> {
             cls,
             "setThreadContextLoader",
             "([[B)V",
-            &[
-                <&[&[i8]]>::temporary_into_jvalue(&arg1)],
+            &[<&[&[i8]]>::temporary_into_jvalue(&arg1)],
         )?;
 
         Ok(())
