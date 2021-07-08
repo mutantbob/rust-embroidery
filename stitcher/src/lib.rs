@@ -95,10 +95,8 @@ impl ThreadColor {
 //
 //
 
-pub trait StitchSink
-{
+pub trait StitchSink {
     fn stitch(&mut self, xy: (f32, f32)) -> Result<(), Error>;
-
 
     fn stitch_multi(&mut self, stitches: &[(f32, f32)]) -> Result<(), Error> {
         for xy in stitches {
@@ -109,8 +107,8 @@ pub trait StitchSink
     }
 
     fn stitch_multi_iter<I>(&mut self, mut stitches: I, trim_first: bool) -> Result<(), Error>
-        where
-            I: Iterator<Item=(f32, f32)>,
+    where
+        I: Iterator<Item = (f32, f32)>,
     {
         if trim_first {
             if let Some(xy) = stitches.next() {
@@ -244,7 +242,12 @@ impl EmbroideryStitcher {
 
     pub fn maybe_emit_svg_path(&mut self) -> Result<(), Error> {
         if let Ok(ref mut fh) = self.svg_stream {
-            assert!(self.color_index < self.colors.len(), "not enough colors in EmbroideryStitch ( {} >= {} )", self.color_index, self.colors.len());
+            assert!(
+                self.color_index < self.colors.len(),
+                "not enough colors in EmbroideryStitch ( {} >= {} )",
+                self.color_index,
+                self.colors.len()
+            );
             let color = &self.colors[self.color_index];
             let cspec = color.as_hex();
             let svg = format!("<path d=\"{}\" style=\"stroke:{}; stroke-width: {}px; fill:none; stroke-linejoin:round\"/>\n",
@@ -255,7 +258,6 @@ impl EmbroideryStitcher {
 
         Ok(())
     }
-
 
     pub fn output_csv(
         &mut self,
@@ -310,7 +312,6 @@ impl EmbroideryStitcher {
 }
 
 impl StitchSink for EmbroideryStitcher {
-
     fn stitch(&mut self, (x, y): (f32, f32)) -> Result<(), Error> {
         self.last_xy = (x, y);
         self.output_csv("*", "STITCH", x, y)?;
@@ -376,7 +377,6 @@ impl StitchSink for EmbroideryStitcher {
 
         Ok(())
     }
-
 }
 
 impl Drop for EmbroideryStitcher {
