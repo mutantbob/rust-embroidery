@@ -42,9 +42,8 @@ impl<'a: 'b, 'b> ParsedSVGThingy<'a, 'b> {
 //    public List<SpineAndSatin> satinPowerStrokeElement(String id, AffineTransform xform, double pitch, double spineJump)
     jni_instance_method! {'a, 'b, satinPowerStrokeElement(&str, &AffineTransform, f64, f64) -> JavaList<'a, 'b, SpineAndSatin<'a,'b>>}
     //    public List<Point2D.Double> polySatinBridge(String elementId, int breakIdx1, boolean open1, int breakIdx2, boolean open2, boolean reversed, StitchContext ctx)
-    jni_instance_method! {'a, 'b, polySatinBridge(&str, i32, bool, i32, bool, bool, &StitchContext) -> JavaList<'a, 'b, Point2D> }
+    jni_instance_method! {'a, 'b, polySatinBridge(&str, i32, bool, i32, bool, bool, &StitchContext) -> ThingAndTransform<'a, 'b, JavaList<'a, 'b, Point2D>> }
     jni_instance_method! {'a, 'b, getUseElement(&str) -> UseData<'a,'b> }
-
 }
 
 jni_wrapper_cliche_impl! { StitchContext, "com/purplefrog/batikExperiment/ParsedSVGThingy$StitchContext"}
@@ -86,25 +85,11 @@ impl<'a, 'b> AffineTransform<'a, 'b> {
 jni_wrapper_cliche_impl! { SpineAndSatin, "com/purplefrog/batikExperiment/SpineAndSatin" }
 
 impl<'a, 'b> SpineAndSatin<'a, 'b> {
-    jni_instance_method! {'a, 'b, combine(f64) -> JavaList<'a, 'b, Point2D> }
-    jni_instance_method! {'a, 'b, reversedCombine(f64) -> JavaList<'a, 'b, Point2D> }
+    jni_instance_method! {'a, 'b, combine(f64) -> ThingAndTransform<'a, 'b, JavaList<'a, 'b, Point2D>> }
+    jni_instance_method! {'a, 'b, reversedCombine(f64) -> ThingAndTransform<'a,'b, JavaList<'a, 'b, Point2D>> }
 
-    jni_field!{ spine: JavaList<'a,'b, Point2D> = java.util.LinkedList }
-    /*pub fn get_spine(&self) -> Result<JavaList<'a,'b, Point2D>, jni::errors::Error> {
-         ConvertJValueToRust::to_rust(self.jni_env,
-                                     &self.jni_env
-            .get_field(self.java_this.as_obj(), "spine", "Ljava/util/LinkedList;")?
-        )
-    }*/
-
-    /*pub fn get_satin(&self) -> Result<JavaList<'a,'b, Point2D>, jni::errors::Error> {
-        type L<'a,'b> = JavaList<'a,'b, Point2D>;
-        ConvertJValueToRust::to_rust(self.jni_env,
-                                             &self.jni_env
-            .get_field(self.java_this.as_obj(), "satin", L::signature_for())?
-        )
-    }*/
-    jni_field!{ satin: JavaList<'a,'b, Point2D> }
+    jni_field! { spine: JavaList<'a,'b, Point2D> = java.util.LinkedList }
+    jni_field! { satin: JavaList<'a,'b, Point2D> }
 }
 
 //
@@ -167,11 +152,31 @@ impl <'a, 'b, T:ConvertJValueToRust<'a, 'b>> JavaList<'a, 'b, T>
     }
 }
 
-/*impl <'a, 'b, T:ConvertJValueToRust<'a, 'b>> JavaList<'a, 'b, T>
+impl<'a: 'b, 'b, T: ConvertJValueToRust<'a, 'b>> ConvertRustToJValue<'a, 'b>
+    for &JavaList<'a, 'b, T>
 {
+    type T = jni::sys::jobject;
+    fn into_temporary(self, _je: &'b JNIEnv<'a>) -> Result<Self::T, jni::errors::Error> {
+        Ok(*self.core.java_this.as_obj())
+    }
 
+    fn temporary_into_jvalue(tmp: &Self::T) -> JValue<'a> {
+        jni::objects::JValue::from(*tmp)
+    }
 }
-*/
+
+impl<'a: 'b, 'b, T: ConvertJValueToRust<'a, 'b>> ConvertRustToJValue<'a, 'b>
+    for JavaList<'a, 'b, T>
+{
+    type T = jni::sys::jobject;
+    fn into_temporary(self, _je: &'b JNIEnv<'a>) -> Result<Self::T, jni::errors::Error> {
+        Ok(*self.core.java_this.as_obj())
+    }
+
+    fn temporary_into_jvalue(tmp: &Self::T) -> JValue<'a> {
+        jni::objects::JValue::from(*tmp)
+    }
+}
 
 //
 jni_wrapper_cliche_impl! { PathIterator, "java/awt/geom/PathIterator" }
@@ -192,8 +197,6 @@ impl<'a, 'b> SatinPowerStroke<'a, 'b> {
     jni_static_method! { 'a, 'b, satinPointsForId(&DocumentWrapper, &str, &AffineTransform, f64, f64)->Vec<Vec<Point2D>> }
     jni_static_method! { 'a, 'b, satinSpinesForId(&DocumentWrapper, &str, &AffineTransform, f64, f64)->ListWrapper<'a,'b> }
     jni_static_method! { 'a, 'b, spinesToPoints(&ListWrapper, f64, bool) -> Vec<Vec<Point2D>> }
-
-
 }
 
 //
@@ -202,17 +205,14 @@ jni_wrapper_cliche_impl! { PathConverter, "com/purplefrog/batikExperiment/PathCo
 
 impl<'a, 'b> PathConverter<'a, 'b> {
     jni_static_method! { 'a, 'b,  shapeFromPathElement(&DocumentWrapper, &str)->ShapeWrapper<'a,'b>}
-    jni_static_method! { 'a, 'b, executePath(&PathIterator, f64) -> ListWrapper<'a,'b> }
+    jni_static_method! { 'a, 'b, executePath(&PathIterator, f64) -> ThingAndTransform<'a,'b, JavaList<'a,'b, JavaList<'a,'b, Point2D>>> }
 
     pub fn execute_path(
         je: &'b JNIEnv<'a>,
         path: &PathIterator,
         pitch: f64,
-    ) -> Result<Vec<Vec<Point2D>>, jni::errors::Error> {
-        let tmp: ListWrapper = Self::executePath(je, path, pitch)?;
-        let pass1: Vec<ListWrapper> = convert_iterable_to_rust_vec(je, tmp.java_this.as_obj())?;
-        let pass2: Vec<Vec<Point2D>> = pass1.iter().map(|list| list.to_vec().unwrap()).collect();
-        Ok(pass2)
+    ) -> Result<Vec<Vec<(f32, f32)>>, jni::errors::Error> {
+        Self::executePath(je, path, pitch)?.apply_transform()
     }
 }
 
@@ -280,6 +280,93 @@ impl<'a:'b, 'b> ByteJarsClassLoader<'a, 'b> {
         )?;
 
         Ok(())
+    }
+}
+
+//
+
+jni_wrapper_cliche_impl! {JRawTransform, "com/purplefrog/batikExperiment/RawTransform"}
+
+impl<'a: 'b, 'b> JRawTransform<'a, 'b> {
+    jni_field! { a: f64}
+    jni_field! { b: f64}
+    jni_field! { c: f64}
+    jni_field! { d: f64}
+    jni_field! { e: f64}
+    jni_field! { f: f64}
+}
+
+#[derive(Copy, Clone)]
+pub struct RawTransform {
+    a: f32,
+    b: f32,
+    c: f32,
+    d: f32,
+    e: f32,
+    f: f32,
+}
+
+impl RawTransform {
+    pub fn apply(&self, arg: &Point2D) -> (f32, f32) {
+        let x = arg.x;
+        let y = arg.y;
+        let x2 = self.a * x + self.c * y + self.e;
+        let y2 = self.b * x + self.d * y + self.f;
+        (x2, y2)
+    }
+
+    pub fn convert(java: &JRawTransform) -> Result<RawTransform, jni::errors::Error> {
+        Ok(RawTransform {
+            a: java.get_a()? as f32,
+            b: java.get_b()? as f32,
+            c: java.get_c()? as f32,
+            d: java.get_d()? as f32,
+            e: java.get_e()? as f32,
+            f: java.get_f()? as f32,
+        })
+    }
+}
+
+//
+
+jni_wrapper_cliche_impl_T!(
+    ThingAndTransform,
+    "com/purplefrog/batikExperiment/ThingAndTransform"
+);
+use jni::sys::jobject;
+impl<'a: 'b, 'b, 'c, T> ThingAndTransform<'a, 'b, T>
+where
+    &'c T: ConvertRustToJValue<'a, 'b, T = jobject>,
+    T: 'c
+        + ConvertJValueToRust<'a, 'b>
+        + JavaSignatureFor
+        + ConvertRustToJValue<'a, 'b, T = jobject>,
+{
+    jni_field! {thing: T = java.lang.Object}
+    jni_field! {xform: JRawTransform}
+
+}
+
+impl<'a: 'b, 'b> ThingAndTransform<'a, 'b, JavaList<'a, 'b, Point2D>> {
+    pub fn apply_transform(&self) -> Result<Vec<(f32, f32)>, jni::errors::Error> {
+        let thing: JavaList<'a, 'b, Point2D> = self.get_thing()?;
+        let xform: RawTransform = RawTransform::convert(&self.get_xform()?)?;
+        let vec: Vec<Point2D> = thing.to_vec()?;
+        Ok(vec.into_iter().map(|point| xform.apply(&point)).collect())
+    }
+}
+
+impl<'a: 'b, 'b> ThingAndTransform<'a, 'b, JavaList<'a, 'b, JavaList<'a, 'b, Point2D>>> {
+    pub fn apply_transform(&self) -> Result<Vec<Vec<(f32, f32)>>, jni::errors::Error> {
+        let thing = self.get_thing()?;
+        let xform: RawTransform = RawTransform::convert(&self.get_xform()?)?;
+        let vec: Vec<JavaList<Point2D>> = thing.to_vec()?;
+        vec.into_iter()
+            .map(|run| {
+                run.to_vec()
+                    .map(|run| run.into_iter().map(|point| xform.apply(&point)).collect())
+            })
+            .collect()
     }
 }
 
