@@ -289,7 +289,7 @@ pub mod test {
     use super::*;
     use canyon_navigator::CanyonGeometryPlus;
     use cracked_row::CrackDirection;
-    use embroidery_stitcher::EmbroideryStitcher;
+    use embroidery_stitcher::{EmbroideryStitcher, StitchSink};
     use flood_stitch_plan::{recurse_region_sequence, FloodStitchIdea, FloodStitchPlan};
     use pixel_run::PixelRun;
     use svg_diag::SVGCanyonDiagram;

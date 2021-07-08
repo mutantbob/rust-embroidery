@@ -705,7 +705,7 @@ fn convert(
 mod test {
     use assert_approx_eq::assert_approx_eq;
     use canyon_navigator::{CanyonGeometryPlus, CanyonParams};
-    use embroidery_stitcher::{EmbroideryStitcher, ThreadColor};
+    use embroidery_stitcher::{EmbroideryStitcher, ThreadColor, StitchSink};
     use flood_fill::test::{rectangular_pixel_run, tatami4};
     use flood_fill::FloodStitchRegion;
     use flood_stitch_plan::StitchTreeNode;

@@ -1,7 +1,7 @@
 use canyon_navigator::CanyonGeometryPlus;
 use cracked_row::CrackDirection::*;
 use cracked_row::{crack_stitch_points, index_to_crack};
-use embroidery_stitcher::{EmbroideryStitcher, ThreadColor};
+use embroidery_stitcher::{EmbroideryStitcher, ThreadColor, StitchSink};
 use flood_fill::{debug_harvest_subregion_first_stitches, FloodStitchRegion};
 use flood_stitch_plan::StitchTreeNode::*;
 use flood_stitch_plan::{sequence_regions, FloodStitchIdea, FloodStitchPlan, StitchTreeNode};
