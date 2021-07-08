@@ -122,7 +122,7 @@ impl<'a, 'b, T: ConvertJValueToRust<'a, 'b>> JavaSignatureFor for JavaList<'a, '
 }
 
 impl<'a, 'b, T: ConvertJValueToRust<'a, 'b>> ConvertJValueToRust<'a, 'b> for JavaList<'a, 'b, T> {
-    fn to_rust(je: &'b JNIEnv<'a>, val: &JValue<'a>) -> Result<Self, Error> {
+    fn to_rust(je: &'b JNIEnv<'a>, val: JValue<'a>) -> Result<Self, Error> {
         Ok(JavaList {
             core: ConvertJValueToRust::to_rust(je, val)?,
             phantom: PhantomData,

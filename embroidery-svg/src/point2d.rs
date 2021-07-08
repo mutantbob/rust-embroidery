@@ -31,7 +31,7 @@ impl JavaSignatureFor for Point2D {
 }
 
 impl<'a, 'b> ConvertJValueToRust<'a, 'b> for Point2D {
-    fn to_rust(je: &'b JNIEnv<'a>, val: &JValue<'a>) -> Result<Self, jni::errors::Error> {
+    fn to_rust(je: &'b JNIEnv<'a>, val: JValue<'a>) -> Result<Self, jni::errors::Error> {
         let object = val.l()?;
         let x = je.get_field(object, "x", f64::signature_for())?.d()? as f32;
         let y = je.get_field(object, "y", f64::signature_for())?.d()? as f32;
