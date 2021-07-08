@@ -10,35 +10,11 @@ jni_wrapper_cliche_impl! { RenderTargetRect, "com/purplefrog/batikExperiment/Ren
 impl<'a, 'b> RenderTargetRect<'a, 'b> {
     jni_constructor! {'a, 'b, com.purplefrog.batikExperiment.RenderTargetRect(i32, i32, f32, f32, f32)}
 
-    pub fn get_width(&self) -> Result<i32, jni::errors::Error> {
-        self.jni_env
-            .get_field(self.java_this.as_obj(), "width", i32::signature_for())?
-            .i()
-    }
-
-    pub fn get_height(&self) -> Result<i32, jni::errors::Error> {
-        self.jni_env
-            .get_field(self.java_this.as_obj(), "height", i32::signature_for())?
-            .i()
-    }
-
-    pub fn get_theta(&self) -> Result<f32, jni::errors::Error> {
-        self.jni_env
-            .get_field(self.java_this.as_obj(), "theta_cw", f32::signature_for())?
-            .f()
-    }
-
-    pub fn get_cx(&self) -> Result<f32, jni::errors::Error> {
-        self.jni_env
-            .get_field(self.java_this.as_obj(), "cx", f32::signature_for())?
-            .f()
-    }
-
-    pub fn get_cy(&self) -> Result<f32, jni::errors::Error> {
-        self.jni_env
-            .get_field(self.java_this.as_obj(), "cy", f32::signature_for())?
-            .f()
-    }
+    jni_field! { width: i32}
+    jni_field! { height: i32}
+    jni_field! { theta=theta_cw: f32}
+    jni_field! { cx: f32}
+    jni_field! { cy: f32}
 
     pub fn unrotator(
         &self,

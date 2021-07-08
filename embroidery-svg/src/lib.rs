@@ -57,20 +57,9 @@ impl<'a: 'b, 'b> StitchContext<'a, 'b> {
 
 jni_wrapper_cliche_impl! { UseData, "com/purplefrog/batikExperiment/ParsedSVGThingy$UseData"}
 
-impl<'a:'b, 'b> UseData<'a, 'b> {
-    jni_field!{ xform:AffineTransform<'a,'b>}
-/*    pub fn get_xform(&self) -> Result<AffineTransform<'a, 'b>, jni::errors::Error> {
-        ConvertJValueToRust::to_rust(self.jni_env,
-                                     &self.jni_env.get_field(self.java_this.as_obj(), "xform", AffineTransform::signature_for())?
-        )
-    }
-*/
-    /*pub fn get_href(&self) -> Result<String, jni::errors::Error> {
-        ConvertJValueToRust::to_rust(self.jni_env,
-                                     &self.jni_env.get_field(self.java_this.as_obj(), "href", String::signature_for())?
-        )
-    }*/
-    jni_field!{ href:String }
+impl<'a: 'b, 'b> UseData<'a, 'b> {
+    jni_field! { xform:AffineTransform<'a,'b>}
+    jni_field! { href:String }
 }
 
 //
