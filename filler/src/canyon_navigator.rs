@@ -278,32 +278,36 @@ impl CanyonParams {
             y1, y0, row0, self.scale_y
         ));
         /*println!(
-                    "row for {}-{} = ({}-1) *{}  ;\t <{}",
-                    y1, y0, row0, self.scale_y, plan.row_count
-                );*/
+            "row for {}-{} = ({}-1) *{}  ;\t <{}",
+            y1, y0, row0, self.scale_y, plan.row_count
+        );*/
         if row0 < plan.row_count {
-            let (mut min_dxdy, mut max_dxdy) = match
-                calc_dxdys(x0, y0, &plan, row0, self.scale_x, self.scale_y, diag) {
-                Ok(minmax) => minmax,
-                Err(_msg) => {
-                    row0 += 1;
-                    if row0 < plan.row_count {
-                        calc_dxdys(x0, y0, &plan, row0, self.scale_x, self.scale_y, diag).unwrap()
-                    } else {
-                        let (x9, y9) =
-                            plan.first_stitch_point(|row| -(row as f32 * self.scale_y), self.scale_x);
-                        if true {
-                            return CanyonResult::HomeRun(x9, y9);
+            let (mut min_dxdy, mut max_dxdy) =
+                match calc_dxdys(x0, y0, &plan, row0, self.scale_x, self.scale_y, diag) {
+                    Ok(minmax) => minmax,
+                    Err(_msg) => {
+                        row0 += 1;
+                        if row0 < plan.row_count {
+                            calc_dxdys(x0, y0, &plan, row0, self.scale_x, self.scale_y, diag)
+                                .unwrap()
                         } else {
-                            panic!("{}", _msg)
+                            let (x9, y9) = plan.first_stitch_point(
+                                |row| -(row as f32 * self.scale_y),
+                                self.scale_x,
+                            );
+                            if true {
+                                return CanyonResult::HomeRun(x9, y9);
+                            } else {
+                                panic!("{}", _msg)
+                            }
                         }
                     }
-                }
-            };
+                };
 
             if row0 < plan.row_count {
                 for i in (row0)..plan.row_count {
-                    let (min, max) = calc_dxdys(x0, y0, &plan, i, self.scale_x, self.scale_y, diag).unwrap();
+                    let (min, max) =
+                        calc_dxdys(x0, y0, &plan, i, self.scale_x, self.scale_y, diag).unwrap();
                     narrator.maybe_log(&format!("dx/dy in [{} .. {}]", min, max));
 
                     if max < min_dxdy {
@@ -369,7 +373,8 @@ impl CanyonParams {
                 calc_dxdys(x0, y0, &plan, row0, self.scale_x, self.scale_y, diag).unwrap();
 
             for i in (1..row0).rev() {
-                let (min, max) = calc_dxdys(x0, y0, &plan, i, self.scale_x, self.scale_y, diag).unwrap();
+                let (min, max) =
+                    calc_dxdys(x0, y0, &plan, i, self.scale_x, self.scale_y, diag).unwrap();
 
                 if max < min_dxdy {
                     let y2 = y_for_subrow(i as i32);
@@ -574,7 +579,7 @@ fn calc_dxdys(
     scale_x: f32,
     scale_y: f32,
     diag: &mut SVGCanyonDiagram,
-) -> Result<(f32, f32),String> {
+) -> Result<(f32, f32), String> {
     let y1 = -(region.min_row + row as i32) as f32 * scale_y;
     let x1 = region.x_spans[row].0 as f32 * scale_x;
     let x2 = (region.x_spans[row].1) as f32 * scale_x;

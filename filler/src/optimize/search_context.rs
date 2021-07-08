@@ -301,7 +301,11 @@ impl SearchContext {
 
         let curr_plan = regions[start_index].as_ref().unwrap();
 
-        let mut narrator = if true { Narrator::none() } else { Narrator::new("/tmp/cost-for-one.txt")};
+        let mut narrator = if true {
+            Narrator::none()
+        } else {
+            Narrator::new("/tmp/cost-for-one.txt")
+        };
         if curr_plan.row_increasing {
             canyon_pre = canyon_pre.combine_canyon_prelude_forward(
                 &mut narrator,
