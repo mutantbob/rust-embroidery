@@ -1,7 +1,7 @@
 use canyon_navigator::CanyonGeometryPlus;
 use cracked_row::CrackDirection::*;
 use cracked_row::{crack_stitch_points, index_to_crack};
-use embroidery_stitcher::{EmbroideryStitcher, ThreadColor, StitchSink};
+use embroidery_stitcher::{EmbroideryStitcher, StitchSink, ThreadColor};
 use flood_fill::{debug_harvest_subregion_first_stitches, FloodStitchRegion};
 use flood_stitch_plan::StitchTreeNode::*;
 use flood_stitch_plan::{sequence_regions, FloodStitchIdea, FloodStitchPlan, StitchTreeNode};
@@ -162,7 +162,9 @@ fn assert_monotonous(prefix: &str, seq: Vec<f32>) {
             let mid = seq[i];
             assert!(
                 left <= mid && mid <= right,
-                format!("{} is not monotonous : {:?}", prefix, seq)
+                "{} is not monotonous : {:?}",
+                prefix,
+                seq
             );
             left = mid;
         }
@@ -171,7 +173,9 @@ fn assert_monotonous(prefix: &str, seq: Vec<f32>) {
             let mid = seq[i];
             assert!(
                 left >= mid && mid >= right,
-                format!("{} is not monotonous : {:?}", prefix, seq)
+                "{} is not monotonous : {:?}",
+                prefix,
+                seq
             );
             left = mid;
         }

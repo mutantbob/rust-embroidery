@@ -1,9 +1,8 @@
+#[cfg(test)]
+extern crate assert_approx_eq;
 extern crate embroidery_stitcher;
 extern crate pathfinding;
 extern crate rand;
-#[cfg(test)]
-#[macro_use]
-extern crate assert_approx_eq;
 
 use std::fs::File;
 use std::io::{ErrorKind, Write};

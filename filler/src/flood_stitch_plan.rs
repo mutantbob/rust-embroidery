@@ -1101,7 +1101,6 @@ pub fn sequence_regions(
 
 #[cfg(test)]
 mod test {
-    use crate::flood_fill::test::tatami4;
     use flood_fill::FloodStitchRegion;
     use flood_stitch_plan::spans_touching;
     use pixel_run::PixelRun;

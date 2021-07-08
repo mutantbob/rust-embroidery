@@ -1058,14 +1058,14 @@ mod test {
             let col = x / params.scale_x;
             assert!(
                 row >= 0 && row < cg.row_count as i32,
-                format!(
-                    "y={} maps to row {} which is out of bounds [0..{})",
-                    y, row, cg.row_count
-                )
+                "y={} maps to row {} which is out of bounds [0..{})",
+                y,
+                row,
+                cg.row_count
             );
             let (col1, col2) = cg.x_spans[row as usize];
-            assert!(col1 as f32 <= col, format!("x={} too low < {}", col, col1));
-            assert!(col <= col2 as f32, format!("x={} too high > {}", col, col2));
+            assert!(col1 as f32 <= col, "x={} too low < {}", col, col1);
+            assert!(col <= col2 as f32, "x={} too high > {}", col, col2);
         }
     }
 }
