@@ -227,34 +227,24 @@ impl SVGCanyonDiagram {
 
         let row_x_mapper =
             |(row, x): (usize, i32)| map((x as f32, (row as i32 + geom.min_row) as f32));
-        let d = if false {
-            let mut d = String::from("M");
-            for (row, x_span) in geom.x_spans.iter().enumerate() {
-                let xy = row_x_mapper((row, x_span.0));
-                d.push_str(&format!(" {},{}", xy.0, xy.1));
-            }
-            d.push_str(" Z");
-            d
-        } else {
-            let mut d = String::from("M");
-            d.push_str(&SVGCanyonDiagram::points_to_path(
-                geom.x_spans
-                    .iter()
-                    .enumerate()
-                    .map(|(row, x_span)| (row, x_span.0))
-                    .map(row_x_mapper),
-            ));
-            d.push_str(&SVGCanyonDiagram::points_to_path(
-                geom.x_spans
-                    .iter()
-                    .enumerate()
-                    .rev()
-                    .map(|(row, x_span)| (row, x_span.1))
-                    .map(row_x_mapper),
-            ));
-            d.push_str(" Z");
-            d
-        };
+
+        let mut d = String::from("M");
+        d.push_str(&SVGCanyonDiagram::points_to_path(
+            geom.x_spans
+                .iter()
+                .enumerate()
+                .map(|(row, x_span)| (row, x_span.0))
+                .map(row_x_mapper),
+        ));
+        d.push_str(&SVGCanyonDiagram::points_to_path(
+            geom.x_spans
+                .iter()
+                .enumerate()
+                .rev()
+                .map(|(row, x_span)| (row, x_span.1))
+                .map(row_x_mapper),
+        ));
+        d.push_str(" Z");
 
         let style = "fill:none; stroke:#000; stroke-width:0.5px";
         fh.write_all(format!("<path style=\"{}\" d=\"{}\"/>\n", style, d).as_bytes())?;

@@ -176,9 +176,10 @@ enum PlanCostLog {
     Rollback(f32), // the value should probably be negative
 }
 
-impl Into<f32> for &PlanCostLog {
-    fn into(self) -> f32 {
-        match self {
+impl From<&PlanCostLog> for f32
+{
+    fn from(arg: &PlanCostLog) -> Self {
+        match arg {
             PlanCostLog::Canyon(val)
             | PlanCostLog::InterCrack(val)
             | PlanCostLog::Rollback(val) => *val,
@@ -187,9 +188,10 @@ impl Into<f32> for &PlanCostLog {
     }
 }
 
-impl Into<f32> for PlanCostLog {
-    fn into(self) -> f32 {
-        (&self).into()
+impl From<PlanCostLog> for f32
+{
+    fn from(arg: PlanCostLog) -> Self {
+        Self::from(&arg)
     }
 }
 
@@ -207,10 +209,7 @@ impl<T: Eq> Eq for AdjacentRegion<T> {}
 impl<T: PartialEq> PartialEq for AdjacentRegion<T> {
     fn eq(&self, other: &Self) -> bool {
         match self {
-            AdjacentRegion::None => match other {
-                AdjacentRegion::None => true,
-                _ => false,
-            },
+            AdjacentRegion::None => matches!( other, AdjacentRegion::None),
             FirstUncracked(list1) => match other {
                 AdjacentRegion::FirstUncracked(list2) => list1.eq(list2),
                 _ => false,

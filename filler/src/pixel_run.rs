@@ -63,7 +63,7 @@ impl VisitedMap {
     }
 }
 
-#[allow(clippy::collapsible_if)]
+#[allow(clippy::collapsible_else_if)]
 pub fn find_horiz_runs(img: &RGBImage, color: (u8, u8, u8)) -> Vec<PixelRun> {
     let mut rval = Vec::new();
     for row in 0..img.height {
@@ -125,8 +125,7 @@ fn find_contiguous_horiz_runs(
     //println!(" first pixel run {:?}", &found);
     //println!(" searches = {:?}", &searches);
     visited.mark_visited(&found);
-    let mut all_found = Vec::new();
-    all_found.push(found);
+    let mut all_found = vec![found];
     while !searches.is_empty() {
         let next = searches.pop().unwrap();
         let (found, mut more) = search_for_more_runs(&next, &img, *color, &mut visited);
@@ -188,7 +187,7 @@ pub fn find_first_run(
 
     let max_x = x - 1;
 
-    let found = PixelRun { row, max_x, min_x };
+    let found = PixelRun { row, min_x, max_x };
 
     let searches = vec![SearchFront::new(
         SearchDirection::RowIncreasing,

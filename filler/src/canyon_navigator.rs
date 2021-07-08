@@ -292,8 +292,11 @@ impl CanyonParams {
                     } else {
                         let (x9, y9) =
                             plan.first_stitch_point(|row| -(row as f32 * self.scale_y), self.scale_x);
-                        return CanyonResult::HomeRun(x9, y9);
-                        panic!(_msg)
+                        if true {
+                            return CanyonResult::HomeRun(x9, y9);
+                        } else {
+                            panic!("{}", _msg)
+                        }
                     }
                 }
             };
@@ -605,7 +608,7 @@ fn calc_dxdys(
 /// We use this to advance in a direction without exceeding a limit
 /// # Arguments
 /// * max_dy - this is actually allowed to be negative, and its "maximumness" is about its absolute value.  If it is negative, then the dy returned will be negative
-#[allow(clippy::needless_return, clippy::collapsible_if)]
+#[allow(clippy::needless_return, clippy::collapsible_else_if)]
 fn calc_clamped_dx_dy_for_length(
     length: f32,
     dxdy: f32,

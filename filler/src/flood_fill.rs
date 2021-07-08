@@ -104,61 +104,33 @@ impl RegionAssembler {
             let connected_above: Vec<usize> =
                 self.connected_runs(&curr, SearchDirection::RowDecreasing);
             let connected: Vec<usize> = self.connected_runs(&curr, SearchDirection::RowIncreasing);
-            if connected_above.is_empty() {
-                if connected.is_empty() {
-                    // end of a run.  add curr and start over
-                    accum.push(curr);
-                    rval.push(accum);
-
-                    accum = Vec::new();
-                    curr = match self.index_of_first_run() {
-                        None => break,
-                        Some(idx) => self.horiz_runs.remove(idx),
-                    }
-                } else if connected.len() == 1 {
-                    // unambiguous region continuation
-                    accum.push(curr);
-                    curr = self.horiz_runs.remove(connected[0]);
-                } else {
-                    accum.push(curr);
-                    rval.push(accum);
-
-                    accum = Vec::new();
-                    curr = match self.index_of_first_run() {
-                        None => break,
-                        Some(idx) => self.horiz_runs.remove(idx),
-                    }
-                }
-            } else {
+            if !(connected_above.is_empty()) {
                 // splits above means the curr can't be part of the accumulating region
                 rval.push(accum);
 
                 accum = Vec::new();
-                // let's check what will happen below
+            }
+            accum.push(curr);
+            // let's check what will happen after
+            if connected.is_empty() {
+                // nothing below.  This run is alone and we should push it onto rval and start over
+                rval.push(accum);
 
-                if connected.is_empty() {
-                    accum.push(curr);
-                    // nothing below.  This run is alone and we should push it onto rval and start over
-                    rval.push(accum);
+                accum = Vec::new();
+                curr = match self.index_of_first_run() {
+                    None => break,
+                    Some(idx) => self.horiz_runs.remove(idx),
+                }
+            } else if connected.len() == 1 {
+                curr = self.horiz_runs.remove(connected[0]);
+            } else {
+                // multiple below.
+                rval.push(accum);
 
-                    accum = Vec::new();
-                    curr = match self.index_of_first_run() {
-                        None => break,
-                        Some(idx) => self.horiz_runs.remove(idx),
-                    }
-                } else if connected.len() == 1 {
-                    accum.push(curr);
-                    curr = self.horiz_runs.remove(connected[0]);
-                } else {
-                    // multiple below.
-                    accum.push(curr);
-                    rval.push(accum);
-
-                    accum = Vec::new();
-                    curr = match self.index_of_first_run() {
-                        None => break,
-                        Some(idx) => self.horiz_runs.remove(idx),
-                    }
+                accum = Vec::new();
+                curr = match self.index_of_first_run() {
+                    None => break,
+                    Some(idx) => self.horiz_runs.remove(idx),
                 }
             }
         }

@@ -244,10 +244,10 @@ impl FloodStitchIdea {
         assert_increasing_minx(&successors, region.min_row);
         assert_increasing_minx(&predecessors, region.min_row);
         FloodStitchIdea {
+            tag,
             region,
             successors,
             predecessors,
-            tag,
         }
     }
 
