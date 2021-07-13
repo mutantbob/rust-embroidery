@@ -25,6 +25,15 @@ pub fn svg_header(w: i32, h: i32) -> String {
         w, h, w, h
     );
 
+    let win_w = 1200;
+    let win_h = 800;
+    let ui_pixels = (625, 220); // this compensates for the pixels consumed by the inkscape UI
+    let dots_per_mm = 96. / 25.4;
+    let zoom: f32 = ((win_w - ui_pixels.0) as f32 / w as f32)
+        .min((win_h - ui_pixels.1) as f32 / h as f32)
+        / dots_per_mm;
+    let cx = w as f32 / 2.0 * dots_per_mm;
+    let cy = h as f32 / 2.0 * dots_per_mm;
     let named_view = format!(
         r##"<sodipodi:namedview
      id="base"
@@ -39,17 +48,15 @@ pub fn svg_header(w: i32, h: i32) -> String {
      inkscape:document-units="mm"
      inkscape:current-layer="layer1"
      showgrid="false"
-     inkscape:window-width="1200"
-     inkscape:window-height="800"
-     inkscape:window-x="0"
-     inkscape:window-y="0"
+     inkscape:window-width="{}"
+     inkscape:window-height="{}"
+     inkscape:window-x-z="0"
+     inkscape:window-y-z="0"
      inkscape:window-maximized="0" >
      <inkscape:grid type="xygrid"/>
      </sodipodi:namedview>
 "##,
-        800.0 / 2.0 / w as f32,
-        w as f32 / 2.0,
-        h as f32 / 2.0
+        zoom, cx, cy, win_w, win_h,
     );
 
     [header, named_view].concat()
