@@ -19,7 +19,7 @@ pub use point2d::*;
 pub use render_target_rect::RenderTargetRect;
 // use std::sync::{Arc, Mutex};
 use jni::errors::Error;
-use jni::objects::{JClass, JValue};
+use jni::objects::{AutoLocal, JClass, JValue};
 use std::marker::PhantomData;
 
 //
@@ -33,17 +33,29 @@ jni_wrapper_cliche_impl! { DocumentWrapper, "org/w3c/dom/Document"}
 jni_wrapper_cliche_impl! { ParsedSVGThingy, "com/purplefrog/batikExperiment/ParsedSVGThingy"}
 
 impl<'a: 'b, 'b> ParsedSVGThingy<'a, 'b> {
+    pub fn wrap(
+        jni_env: &'b JNIEnv<'a>,
+        java_this: jni::objects::JObject<'a>,
+    ) -> ParsedSVGThingy<'a, 'b> {
+        ParsedSVGThingy {
+            java_this: AutoLocal::new(jni_env, java_this),
+            jni_env,
+        }
+    }
+
     jni_constructor! { 'a, 'b, com.purplefrog.batikExperiment.ParsedSVGThingy(&DocumentWrapper<'a, 'b>) }
     jni_static_method! { 'a, 'b,  toSVGDoc(&str)-> DocumentWrapper<'a,'b>}
     jni_instance_method! {'a, 'b, pixelsWhatever100x100(&RenderTargetRect, &str, i32) -> Vec<i8> }
     jni_instance_method! {'a, 'b, pixelsWhatever(&RenderTargetRect, &str, i32, &AffineTransform) -> Vec<i8> }
     //    public List<List<Point2D.Double>> stitchAlongPath(String elementId, StitchContext ctx)
-    jni_instance_method! {'a, 'b, stitchAlongPath(&str, &StitchContext) -> ListWrapper<'a, 'b>}
+    jni_instance_method! {'a, 'b, stitchAlongPath(&str, &StitchContext) -> ThingAndTransform<'a, 'b, JavaList<'a, 'b, JavaList<'a, 'b, Point2D>>>}
     //    public List<SpineAndSatin> satinPowerStrokeElement(String id, AffineTransform xform, double pitch, double spineJump)
     jni_instance_method! {'a, 'b, satinPowerStrokeElement(&str, &AffineTransform, f64, f64) ->  JavaList<'a, 'b, SpineAndSatin<'a,'b>>}
     //    public List<Point2D.Double> polySatinBridge(String elementId, int breakIdx1, boolean open1, int breakIdx2, boolean open2, boolean reversed, StitchContext ctx)
     jni_instance_method! {'a, 'b, polySatinBridge(&str, i32, bool, i32, bool, bool, &StitchContext) -> ThingAndTransform<'a, 'b, JavaList<'a, 'b, Point2D>> }
+    jni_instance_method! {'a, 'b, satinStitchPath(&str, &AffineTransform, f64, f64, &LinecapFunction, &LinecapFunction) -> JavaList<'a, 'b, SpineAndSatin<'a, 'b>> }
     jni_instance_method! {'a, 'b, getUseElement(&str) -> UseData<'a,'b> }
+    jni_static_method! { 'a, 'b, transformForRect(f64, f64, f64, f64, i32, i32) -> AffineTransform<'a, 'b> }
 }
 
 jni_wrapper_cliche_impl! { StitchContext, "com/purplefrog/batikExperiment/ParsedSVGThingy$StitchContext"}
@@ -68,6 +80,27 @@ jni_wrapper_cliche_impl! { AffineTransform, "java/awt/geom/AffineTransform"}
 
 impl<'a, 'b> AffineTransform<'a, 'b> {
     jni_constructor! { 'a, 'b, java.awt.geom.AffineTransform() }
+    jni_instance_method! {'a, 'b, getScaleX()->f64 }
+    jni_instance_method! {'a, 'b, getShearX()->f64 }
+    jni_instance_method! {'a, 'b, getShearY()->f64 }
+    jni_instance_method! {'a, 'b, getScaleY()->f64 }
+    jni_instance_method! {'a, 'b, getTranslateX()->f64 }
+    jni_instance_method! {'a, 'b, getTranslateY()->f64 }
+}
+
+impl<'a, 'b> std::fmt::Display for AffineTransform<'a, 'b> {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> Result<(), std::fmt::Error> {
+        write!(
+            f,
+            "[[{},{},{}],[{},{},{}]]",
+            self.getScaleX().unwrap(),
+            self.getShearX().unwrap(),
+            self.getTranslateX().unwrap(),
+            self.getShearY().unwrap(),
+            self.getScaleY().unwrap(),
+            self.getTranslateY().unwrap()
+        )
+    }
 }
 
 //
@@ -316,6 +349,7 @@ jni_wrapper_cliche_impl_T!(
     "com/purplefrog/batikExperiment/ThingAndTransform"
 );
 use jni::sys::jobject;
+
 impl<'a: 'b, 'b, 'c, T> ThingAndTransform<'a, 'b, T>
 where
     &'c T: ConvertRustToJValue<'a, 'b, T = jobject>,
@@ -326,7 +360,6 @@ where
 {
     jni_field! {thing: T = java.lang.Object}
     jni_field! {xform: JRawTransform}
-
 }
 
 impl<'a: 'b, 'b> ThingAndTransform<'a, 'b, JavaList<'a, 'b, Point2D>> {
@@ -366,6 +399,16 @@ pub fn rotated(xy: (f32, f32), cx: f32, cy: f32, theta_cw: f32) -> (f32, f32) {
     // println!("rotate {},{}  by {}   about {},{}  = {},{}", x1,y1, theta_cw, cx, cy, x2+cx, y2+cy);
 
     (x2 + cx, y2 + cy)
+}
+
+//
+
+jni_wrapper_cliche_impl! { LinecapFunction, "com/purplefrog/batikExperiment/PowerStroke$LinecapFunction" }
+
+impl<'a: 'b, 'b> LinecapFunction<'a, 'b> {
+    jni_constructor! { 'a, 'b, default=com.purplefrog.batikExperiment.PowerStroke$DefaultLinecap() }
+    jni_constructor! { 'a, 'b, round=com.purplefrog.batikExperiment.PowerStroke$RoundLinecap() }
+    jni_constructor! { 'a, 'b, point=com.purplefrog.batikExperiment.PowerStroke$PointLinecap() }
 }
 
 //
