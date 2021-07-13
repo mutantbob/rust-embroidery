@@ -6,8 +6,8 @@ extern crate jni_boilerplate_helper;
 // #[macro_use]
 // extern crate lazy_static;
 use jni_boilerplate_helper::{
-    convert_iterable_to_rust_vec, ConvertJValueToRust, ConvertRustToJValue, JValueNonScalar,
-    JavaConstructible, JavaSignatureFor,
+    convert_iterable_to_rust_vec, ConvertJValueToRust, ConvertRustToJValue, JavaConstructible,
+    JavaSignatureFor,
 };
 
 mod point2d;
@@ -19,7 +19,7 @@ pub use point2d::*;
 pub use render_target_rect::RenderTargetRect;
 // use std::sync::{Arc, Mutex};
 use jni::errors::Error;
-use jni::objects::{AutoLocal, JClass, JValue};
+use jni::objects::{AutoLocal, JClass, JObject, JValue};
 use std::marker::PhantomData;
 
 //
@@ -86,6 +86,8 @@ impl<'a, 'b> AffineTransform<'a, 'b> {
     jni_instance_method! {'a, 'b, getScaleY()->f64 }
     jni_instance_method! {'a, 'b, getTranslateX()->f64 }
     jni_instance_method! {'a, 'b, getTranslateY()->f64 }
+
+    jni_instance_method! {'a, 'b, createInverse() -> AffineTransform<'a,'b>}
 }
 
 impl<'a, 'b> std::fmt::Display for AffineTransform<'a, 'b> {
@@ -345,8 +347,7 @@ impl RawTransform {
         })
     }
 
-    pub fn from_transform(java: &AffineTransform) -> Result<RawTransform, jni::errors::Error>
-    {
+    pub fn from_transform(java: &AffineTransform) -> Result<RawTransform, jni::errors::Error> {
         Ok(RawTransform {
             m00: java.getScaleX()? as f32,
             m10: java.getShearY()? as f32,
@@ -425,6 +426,69 @@ impl<'a: 'b, 'b> LinecapFunction<'a, 'b> {
     jni_constructor! { 'a, 'b, default=com.purplefrog.batikExperiment.PowerStroke$DefaultLinecap() }
     jni_constructor! { 'a, 'b, round=com.purplefrog.batikExperiment.PowerStroke$RoundLinecap() }
     jni_constructor! { 'a, 'b, point=com.purplefrog.batikExperiment.PowerStroke$PointLinecap() }
+}
+
+//
+
+jni_wrapper_cliche_impl! { ImageAndTransform, "com/purplefrog/batikExperiment/ImageAndTransform"}
+
+impl<'a: 'b, 'b> ImageAndTransform<'a, 'b> {
+    jni_field! { width: i32}
+    jni_field! { height: i32}
+    jni_field! { rgbs: Vec<i8>}
+    jni_field! { transform: Vec<f32> }
+}
+
+#[allow(non_camel_case_types)]
+pub struct ImageAndTransform_IX {
+    pub width: usize,
+    pub height: usize,
+    pub rgbs: Vec<u8>,
+    pub transform: RawTransform,
+}
+
+impl ImageAndTransform_IX {
+    pub fn extract(src: &ImageAndTransform) -> Result<ImageAndTransform_IX, jni::errors::Error> {
+        let transform = src.get_transform()?;
+        let rval = ImageAndTransform_IX {
+            width: src.get_width()? as usize,
+            height: src.get_height()? as usize,
+            rgbs: transmute_i8_to_u8(&src.get_rgbs()?),
+            transform: RawTransform {
+                m00: transform[0],
+                m10: transform[3],
+                m01: transform[1],
+                m11: transform[4],
+                m02: transform[2],
+                m12: transform[5],
+            },
+        };
+
+        Ok(rval)
+    }
+
+    pub fn convert(env: &JNIEnv, src: JObject) -> Result<ImageAndTransform_IX, jni::errors::Error> {
+        Self::extract(&ImageAndTransform::wrap_jobject(
+            env,
+            AutoLocal::new(env, src),
+        ))
+    }
+
+    pub fn transformed(&self, (x, y): (f32, f32)) -> (f32, f32) {
+        self.transform.apply2(x, y)
+    }
+    /*
+    pub fn convert(&self) -> RGBImage {
+        RGBImage::new(self.width as i32, self.height as i32, self.rgbs.clone())
+    }
+
+    pub fn dilate(&mut self, count: usize) {
+        let mut i2 = self.convert();
+        for _i in 0..count {
+            i2 = filler::dilate_image(&i2, (0, 0, 255), (255, 0, 0));
+        }
+        self.rgbs = i2.rgbs;
+    }*/
 }
 
 //

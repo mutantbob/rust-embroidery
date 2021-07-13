@@ -1,4 +1,4 @@
-use filler::{RGBImage, StitchFillPattern, StitchFillPlan};
+use filler::{StitchFillPattern, StitchFillPlan};
 use jni::objects::{JObject, JValue};
 use jni::{InitArgs, InitArgsBuilder, JNIEnv, JNIVersion, JavaVM};
 
@@ -45,64 +45,6 @@ pub fn jvm8_args_with_classpath(classpath: &&str) -> InitArgs {
 }
 
 //
-
-#[allow(non_camel_case_types)]
-pub struct ImageAndTransform_IX {
-    pub width: usize,
-    pub height: usize,
-    pub rgbs: Vec<u8>,
-    pub transform: [f32; 6],
-}
-
-impl ImageAndTransform_IX {
-    pub fn extract(env: &JNIEnv, src: JObject) -> Result<ImageAndTransform_IX, jni::errors::Error> {
-        let width: i32 = env.get_field(src, "width", "I")?.i()?;
-        let height: i32 = env.get_field(src, "height", "I")?.i()?;
-        let mut rgbs_: JObject = env.get_field(src, "rgbs", "[B")?.l()?;
-
-        let mut transform: JObject = env.get_field(src, "transform", "[F")?.l()?;
-        let transform_v: Vec<f32> = copy_from_floatarray(env, &mut transform)?;
-        let transform_a: [f32; 6] = [
-            transform_v[0],
-            transform_v[1],
-            transform_v[2],
-            transform_v[3],
-            transform_v[4],
-            transform_v[5],
-        ];
-
-        let rval = ImageAndTransform_IX {
-            width: width as usize,
-            height: height as usize,
-            rgbs: copy_from_bytearray(env, &mut rgbs_)?
-                .iter()
-                .map(|i| *i as u8)
-                .collect(),
-            transform: transform_a,
-        };
-
-        Ok(rval)
-    }
-
-    pub fn transformed(&self, (x, y): (f32, f32)) -> (f32, f32) {
-        let x2 = x * self.transform[0] + y * self.transform[1] + self.transform[2];
-        let y2 = x * self.transform[3] + y * self.transform[4] + self.transform[5];
-
-        (x2, y2)
-    }
-
-    pub fn convert(&self) -> RGBImage {
-        RGBImage::new(self.width as i32, self.height as i32, self.rgbs.clone())
-    }
-
-    pub fn dilate(&mut self, count: usize) {
-        let mut i2 = self.convert();
-        for _i in 0..count {
-            i2 = filler::dilate_image(&i2, (0, 0, 255), (255, 0, 0));
-        }
-        self.rgbs = i2.rgbs;
-    }
-}
 
 pub fn copy_from_bytearray(je: &JNIEnv, rgbs: &mut JObject) -> Result<Vec<i8>, jni::errors::Error> {
     let blen = je.get_array_length(**rgbs)? as usize;
