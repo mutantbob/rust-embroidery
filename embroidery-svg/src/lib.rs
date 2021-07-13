@@ -303,41 +303,57 @@ impl<'a: 'b, 'b> ByteJarsClassLoader<'a, 'b> {
 jni_wrapper_cliche_impl! {JRawTransform, "com/purplefrog/batikExperiment/RawTransform"}
 
 impl<'a: 'b, 'b> JRawTransform<'a, 'b> {
-    jni_field! { a: f64}
-    jni_field! { b: f64}
-    jni_field! { c: f64}
-    jni_field! { d: f64}
-    jni_field! { e: f64}
-    jni_field! { f: f64}
+    jni_field! { m00: f64}
+    jni_field! { m10: f64}
+    jni_field! { m01: f64}
+    jni_field! { m11: f64}
+    jni_field! { m02: f64}
+    jni_field! { m12: f64}
 }
 
 #[derive(Copy, Clone)]
 pub struct RawTransform {
-    a: f32,
-    b: f32,
-    c: f32,
-    d: f32,
-    e: f32,
-    f: f32,
+    m00: f32,
+    m10: f32,
+    m01: f32,
+    m11: f32,
+    m02: f32,
+    m12: f32,
 }
 
 impl RawTransform {
     pub fn apply(&self, arg: &Point2D) -> (f32, f32) {
         let x = arg.x;
         let y = arg.y;
-        let x2 = self.a * x + self.c * y + self.e;
-        let y2 = self.b * x + self.d * y + self.f;
+        self.apply2(x, y)
+    }
+
+    fn apply2(&self, x: f32, y: f32) -> (f32, f32) {
+        let x2 = self.m00 * x + self.m01 * y + self.m02;
+        let y2 = self.m10 * x + self.m11 * y + self.m12;
         (x2, y2)
     }
 
     pub fn convert(java: &JRawTransform) -> Result<RawTransform, jni::errors::Error> {
         Ok(RawTransform {
-            a: java.get_a()? as f32,
-            b: java.get_b()? as f32,
-            c: java.get_c()? as f32,
-            d: java.get_d()? as f32,
-            e: java.get_e()? as f32,
-            f: java.get_f()? as f32,
+            m00: java.get_m00()? as f32,
+            m10: java.get_m10()? as f32,
+            m01: java.get_m01()? as f32,
+            m11: java.get_m11()? as f32,
+            m02: java.get_m02()? as f32,
+            m12: java.get_m12()? as f32,
+        })
+    }
+
+    pub fn from_transform(java: &AffineTransform) -> Result<RawTransform, jni::errors::Error>
+    {
+        Ok(RawTransform {
+            m00: java.getScaleX()? as f32,
+            m10: java.getShearY()? as f32,
+            m01: java.getShearX()? as f32,
+            m11: java.getScaleY()? as f32,
+            m02: java.getTranslateX()? as f32,
+            m12: java.getTranslateY()? as f32,
         })
     }
 }
