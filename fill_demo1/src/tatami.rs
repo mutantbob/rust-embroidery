@@ -2,7 +2,6 @@ use filler::{quantize_up, StitchFillPlan};
 
 #[allow(clippy::too_many_arguments)]
 pub fn tatami_rect(
-    stitch_points: &mut Vec<(f32, f32)>,
     x1: f32,
     x2: f32,
     y1: f32,
@@ -10,12 +9,13 @@ pub fn tatami_rect(
     run: f32,
     pitch: f32,
     square_sides: bool,
-) {
+) -> Vec<(f32, f32)> {
+    let mut stitch_points = Vec::new();
     let mut y = y1;
 
     while y < y2 {
         stitch_horiz_run(
-            stitch_points,
+            &mut stitch_points,
             x1,
             x2,
             x1,
@@ -28,7 +28,7 @@ pub fn tatami_rect(
         y += pitch;
 
         stitch_horiz_run(
-            stitch_points,
+            &mut stitch_points,
             x2,
             x1,
             x1 + 0.5 * run,
@@ -40,11 +40,12 @@ pub fn tatami_rect(
 
         y += pitch;
     }
+
+    stitch_points
 }
 
 #[allow(clippy::too_many_arguments)]
 pub fn tatami_split_rect(
-    stitch_points: &mut Vec<(f32, f32)>,
     x1: f32,
     x2: f32,
     x3: f32,
@@ -53,18 +54,19 @@ pub fn tatami_split_rect(
     run: f32,
     pitch: f32,
     square_sides: bool,
-) {
+) -> Vec<(f32, f32)> {
+    let mut stitch_points = Vec::new();
     let mut y = y1;
 
     let x2a = last_tatami_before(x1, run, x2 + 0.5 * run, 0.50);
     // going down
     while y < y2 {
-        stitch_horiz_run(stitch_points, x1, x2a, x1, y, run, true, square_sides);
+        stitch_horiz_run(&mut stitch_points, x1, x2a, x1, y, run, true, square_sides);
 
         y += pitch;
 
         stitch_horiz_run(
-            stitch_points,
+            &mut stitch_points,
             x2a,
             x1,
             x1 + 0.5 * run,
@@ -80,7 +82,7 @@ pub fn tatami_split_rect(
     // bottom string
     {
         stitch_horiz_run(
-            stitch_points,
+            &mut stitch_points,
             x1,
             x3,
             x1,
@@ -112,7 +114,7 @@ pub fn tatami_split_rect(
     while y > y1 {
         let gap = gap_fn(y);
         stitch_horiz_run(
-            stitch_points,
+            &mut stitch_points,
             x3,
             x2a - fudge + gap,
             x1 + 0.5 * run + gap,
@@ -127,7 +129,7 @@ pub fn tatami_split_rect(
         let gap = gap_fn(y);
         //let mut x = last_tatami_before(x1, run, x2, 0.);
         stitch_horiz_run(
-            stitch_points,
+            &mut stitch_points,
             x2b + gap,
             x3,
             x1 + gap,
@@ -139,6 +141,8 @@ pub fn tatami_split_rect(
 
         y -= pitch;
     }
+
+    stitch_points
 }
 
 pub fn tatami_rect_fancy(
@@ -268,14 +272,14 @@ fn stitch_horiz_run2(
 
 #[allow(clippy::float_cmp)]
 pub fn tatami_jiggy_rect(
-    stitch_points: &mut Vec<(f32, f32)>,
     x1: f32,
     x3: f32,
     y1: f32,
     y2: f32,
     run: f32,
     pitch: f32,
-) {
+) -> Vec<(f32, f32)> {
+    let mut stitch_points = vec![];
     let mut y = y1;
 
     let jiggy = |row| row % 12 < 6;
@@ -345,4 +349,6 @@ pub fn tatami_jiggy_rect(
         y -= pitch;
         row -= 1;
     }
+
+    stitch_points
 }

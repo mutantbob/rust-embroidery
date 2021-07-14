@@ -93,29 +93,17 @@ fn mission2(csv_fname: &str, svg_fname: &str) -> Result<(), Error> {
 
     let pitch = 0.4;
 
-    let mut stitch_points = Vec::<(f32, f32)>::new();
+    let stitch_points = tatami_rect(-45., -5., -45., -5., 4., pitch, false);
+    stitch_point_iter(&mut es, stitch_points)?;
 
-    tatami_rect(&mut stitch_points, -45., -5., -45., -5., 4., pitch, false);
-    stitch_point_list(&mut es, &mut stitch_points)?;
+    let stitch_points = tatami_split_rect(5., 25., 45., -45., -5., 4., pitch, false);
+    stitch_point_iter(&mut es, stitch_points)?;
 
-    tatami_split_rect(
-        &mut stitch_points,
-        5.,
-        25.,
-        45.,
-        -45.,
-        -5.,
-        4.,
-        pitch,
-        false,
-    );
-    stitch_point_list(&mut es, &mut stitch_points)?;
+    let stitch_points = tatami_jiggy_rect(-45., -5., 5., 45., 4., pitch);
+    stitch_point_iter(&mut es, stitch_points)?;
 
-    tatami_jiggy_rect(&mut stitch_points, -45., -5., 5., 45., 4., pitch);
-    stitch_point_list(&mut es, &mut stitch_points)?;
-
-    tatami_rect(&mut stitch_points, 10., 40., 10., 40., 4., pitch, true);
-    stitch_point_list(&mut es, &mut stitch_points)?;
+    let stitch_points = tatami_rect(10., 40., 10., 40., 4., pitch, true);
+    stitch_point_iter(&mut es, stitch_points)?;
 
     Ok(())
 }
@@ -143,49 +131,27 @@ fn mission3(csv_fname: &str, svg_fname: &str) -> Result<(), Error> {
 
     es.set_svg(svg_fname)?;
 
-    let mut stitch_points = Vec::<(f32, f32)>::new();
-
     let pitch = 0.35;
     let run = 4.;
 
-    tatami_rect(&mut stitch_points, -45., -26., -45., -26., run, 0.4, true);
-    stitch_point_list(&mut es, &mut stitch_points)?;
+    let stitch_points = tatami_rect(-45., -26., -45., -26., run, 0.4, true);
+    stitch_point_iter(&mut es, stitch_points)?;
     //    es.next_color();
-    tatami_rect(&mut stitch_points, -24., -5., -45., -26., run, 0.35, true);
-    stitch_point_list(&mut es, &mut stitch_points)?;
+    let stitch_points = tatami_rect(-24., -5., -45., -26., run, 0.35, true);
+    stitch_point_iter(&mut es, stitch_points)?;
     //    es.next_color();
-    tatami_rect(&mut stitch_points, -45., -26., -24., -5., run, 0.3, true);
-    stitch_point_list(&mut es, &mut stitch_points)?;
+    let stitch_points = tatami_rect(-45., -26., -24., -5., run, 0.3, true);
+    stitch_point_iter(&mut es, stitch_points)?;
     //    es.next_color();
-    tatami_rect(&mut stitch_points, -24., -5., -24., -5., run, 0.25, true);
-    stitch_point_list(&mut es, &mut stitch_points)?;
+    let stitch_points = tatami_rect(-24., -5., -24., -5., run, 0.25, true);
+    stitch_point_iter(&mut es, stitch_points)?;
     //    es.next_color();
-    tatami_split_rect(
-        &mut stitch_points,
-        5.,
-        25.,
-        45.,
-        -45.,
-        -5.,
-        run,
-        pitch,
-        true,
-    );
-    stitch_point_list(&mut es, &mut stitch_points)?;
+    let stitch_points = tatami_split_rect(5., 25., 45., -45., -5., run, pitch, true);
+    stitch_point_iter(&mut es, stitch_points)?;
     //    es.next_color();
 
-    tatami_split_rect(
-        &mut stitch_points,
-        -45.,
-        -25.,
-        -5.,
-        5.,
-        45.,
-        run,
-        pitch,
-        false,
-    );
-    stitch_point_list(&mut es, &mut stitch_points)?;
+    let stitch_points = tatami_split_rect(-45., -25., -5., 5., 45., run, pitch, false);
+    stitch_point_iter(&mut es, stitch_points)?;
 
     for u in 0..2 {
         for v in 0..2 {
@@ -193,17 +159,8 @@ fn mission3(csv_fname: &str, svg_fname: &str) -> Result<(), Error> {
             let x1 = (5 + u * 21) as f32;
             let y1 = (5 + v * 21) as f32;
             let pitch = 0.375 - 0.05 * ((u + 2 * v) as f32);
-            tatami_rect(
-                &mut stitch_points,
-                x1,
-                x1 + 19.,
-                y1,
-                y1 + 19.,
-                run,
-                pitch,
-                true,
-            );
-            stitch_point_list(&mut es, &mut stitch_points)?;
+            let stitch_points = tatami_rect(x1, x1 + 19., y1, y1 + 19., run, pitch, true);
+            stitch_point_iter(&mut es, stitch_points)?;
         }
     }
 
@@ -221,27 +178,15 @@ fn mission4(csv_fname: &str, svg_fname: &str) -> Result<(), Error> {
 
     es.set_svg(svg_fname)?;
 
-    let mut stitch_points = Vec::<(f32, f32)>::new();
-
     let pitch = 0.3;
 
     let y1 = -40.;
     let y2 = -10.;
 
-    tatami_split_rect(
-        &mut stitch_points,
-        -49.,
-        -35.,
-        -20.,
-        y1,
-        y2,
-        4.,
-        pitch,
-        false,
-    );
-    stitch_point_list(&mut es, &mut stitch_points)?;
-    tatami_split_rect(&mut stitch_points, -10., 5., 20., y1, y2, 4., pitch, true);
-    stitch_point_list(&mut es, &mut stitch_points)?;
+    let stitch_points = tatami_split_rect(-49., -35., -20., y1, y2, 4., pitch, false);
+    stitch_point_iter(&mut es, stitch_points)?;
+    let stitch_points = tatami_split_rect(-10., 5., 20., y1, y2, 4., pitch, true);
+    stitch_point_iter(&mut es, stitch_points)?;
 
     es.next_color()?;
     es.jump((-50., -50.))?;
@@ -276,7 +221,7 @@ fn mission_rect_holes(csv_fname: &str, svg_fname: &str) -> Result<(), Error> {
 
     three_hole_rect(&mut stitch_points, &plan);
 
-    stitch_point_list(&mut es, &mut stitch_points)?;
+    stitch_point_iter(&mut es, stitch_points)?;
 
     es.next_color()?;
     es.jump((-50., -50.))?;
@@ -365,7 +310,7 @@ fn mission_backfill_test_1(csv_fname: &str, svg_fname: &str) -> Result<(), Error
 
     let mut stitch_points = Vec::<(f32, f32)>::new();
     tree.transfer(&mut stitch_points);
-    stitch_point_list(&mut es, &mut stitch_points)?;
+    stitch_point_iter(&mut es, stitch_points)?;
 
     es.next_color()?;
 
@@ -428,7 +373,7 @@ fn mission_backfill_test_2(csv_fname: &str, svg_fname: &str) -> Result<(), Error
 
     let mut stitch_points = Vec::<(f32, f32)>::new();
     tree.transfer(&mut stitch_points);
-    stitch_point_list(&mut es, &mut stitch_points)?;
+    stitch_point_iter(&mut es, stitch_points)?;
 
     es.next_color()?;
 
@@ -492,7 +437,7 @@ fn mission_backfill_test_3(csv_fname: &str, svg_fname: &str) -> Result<(), Error
 
     let mut stitch_points = Vec::<(f32, f32)>::new();
     tree.transfer(&mut stitch_points);
-    stitch_point_list(&mut es, &mut stitch_points)?;
+    stitch_point_iter(&mut es, stitch_points)?;
 
     es.next_color()?;
 
@@ -540,9 +485,9 @@ fn mission_backfill_test_3b(csv_fname: &str, svg_fname: &str) -> Result<(), Erro
     };
     let node = x.stitch(CanyonGeometryPlus::None, &plan, &param);
 
-    let mut stitch_points = node.into_point_list();
+    let stitch_points = node.into_point_list();
 
-    stitch_point_list(&mut es, &mut stitch_points)?;
+    stitch_point_iter(&mut es, stitch_points)?;
 
     Ok(())
 }
