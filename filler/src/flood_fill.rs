@@ -563,7 +563,7 @@ pub mod test {
         )?;
         let _ = es.set_svg("/tmp/huge_transition1.svg");
 
-        super::super::stitch_point_list(&mut es, &mut point_list)?;
+        super::super::stitch_point_iter(&mut es, point_list)?;
 
         Ok(())
     }
@@ -600,7 +600,7 @@ pub mod test {
         )?;
         let _ = es.set_svg("/tmp/huge_transition2.svg");
 
-        super::super::stitch_point_list(&mut es, &mut point_list)?;
+        super::super::stitch_point_iter(&mut es, point_list)?;
 
         Ok(())
     }

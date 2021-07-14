@@ -25,7 +25,7 @@ use flood_stitch_plan::{assemble_contiguous_regions, FloodStitchPlan, StitchTree
 use optimize::optimize_stitches;
 use svg_diag::{SVGCanyonDiagram, SVGRegionDebug};
 
-pub fn stitch_point_list(
+/*pub fn stitch_point_list(
     es: &mut EmbroideryStitcher,
     point_list: &mut Vec<(f32, f32)>,
 ) -> Result<(), std::io::Error> {
@@ -40,6 +40,31 @@ pub fn stitch_point_list(
     }
 
     point_list.clear();
+
+    Ok(())
+}*/
+
+///
+/// If you are having problems with
+/// ``error[E0271]: type mismatch resolving `<&Vec<(f32, f32)> as IntoIterator>::Item == (f32, f32)` ``
+/// try
+/// `expr.iter().copied()`
+pub fn stitch_point_iter<I>(
+    es: &mut EmbroideryStitcher,
+    point_list: I,
+) -> Result<(), std::io::Error>
+where
+    I: IntoIterator<Item = (f32, f32)>,
+{
+    let mut first: bool = true;
+    for p in point_list {
+        if first {
+            es.jump(p)?;
+            first = false;
+        } else {
+            es.stitch(p)?;
+        }
+    }
 
     Ok(())
 }
@@ -427,7 +452,7 @@ pub fn stitch_fill(
     image_to_stitches(&mut stitch_points, img, color, plan, x_scale, baste_maze);
     println!("stitch_fill, {} points", stitch_points.len());
 
-    stitch_point_list(es, &mut stitch_points)
+    stitch_point_iter(es, stitch_points)
 }
 
 pub fn index_of_closest_point(points: &[(f32, f32)], (x0, y0): (f32, f32)) -> Option<usize> {
