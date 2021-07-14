@@ -26,6 +26,12 @@ use std::marker::PhantomData;
 //
 //
 
+pub fn transmute_i8_to_u8(src: &[i8]) -> Vec<u8> {
+    src.iter().map(|i| *i as u8).collect()
+}
+
+//
+
 jni_wrapper_cliche_impl! { DocumentWrapper, "org/w3c/dom/Document"}
 
 //
