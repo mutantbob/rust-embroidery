@@ -321,12 +321,12 @@ impl<'a: 'b, 'b> JRawTransform<'a, 'b> {
 
 #[derive(Copy, Clone)]
 pub struct RawTransform {
-    m00: f32,
-    m10: f32,
-    m01: f32,
-    m11: f32,
-    m02: f32,
-    m12: f32,
+    pub m00: f32,
+    pub m10: f32,
+    pub m01: f32,
+    pub m11: f32,
+    pub m02: f32,
+    pub m12: f32,
 }
 
 impl RawTransform {
@@ -336,7 +336,7 @@ impl RawTransform {
         self.apply2(x, y)
     }
 
-    fn apply2(&self, x: f32, y: f32) -> (f32, f32) {
+    pub fn apply2(&self, x: f32, y: f32) -> (f32, f32) {
         let x2 = self.m00 * x + self.m01 * y + self.m02;
         let y2 = self.m10 * x + self.m11 * y + self.m12;
         (x2, y2)
