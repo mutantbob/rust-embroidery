@@ -105,25 +105,18 @@ impl ThreadColor {
 pub trait StitchSink {
     fn stitch(&mut self, xy: (f32, f32)) -> Result<(), Error>;
 
-    fn stitch_multi(&mut self, stitches: &[(f32, f32)]) -> Result<(), Error> {
-        for xy in stitches {
-            self.stitch(*xy)?;
-        }
-
-        Ok(())
-    }
-
-    fn stitch_multi_iter<I>(&mut self, mut stitches: I, trim_first: bool) -> Result<(), Error>
+    fn stitch_multi_iter<I>(&mut self, stitches: I, trim_first: bool) -> Result<(), Error>
     where
-        I: Iterator<Item = (f32, f32)>,
+        I: IntoIterator<Item = (f32, f32)>,
     {
+        let mut iter = stitches.into_iter();
         if trim_first {
-            if let Some(xy) = stitches.next() {
+            if let Some(xy) = iter.next() {
                 self.trim(xy)?;
                 self.stitch(xy)?;
             }
         }
-        for xy in stitches {
+        for xy in iter {
             self.stitch(xy)?;
         }
 
