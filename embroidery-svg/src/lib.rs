@@ -218,16 +218,6 @@ impl<'a, 'b> ShapeWrapper<'a, 'b> {
 
 //
 
-jni_wrapper_cliche_impl! { SatinPowerStroke, "com/purplefrog/batikExperiment/SatinPowerStroke"}
-
-impl<'a, 'b> SatinPowerStroke<'a, 'b> {
-    jni_static_method! { 'a, 'b, satinPointsForId(&DocumentWrapper, &str, &AffineTransform, f64, f64)->Vec<Vec<Point2D>> }
-    jni_static_method! { 'a, 'b, satinSpinesForId(&DocumentWrapper, &str, &AffineTransform, f64, f64)->ListWrapper<'a,'b> }
-    jni_static_method! { 'a, 'b, spinesToPoints(&ListWrapper, f64, bool) -> Vec<Vec<Point2D>> }
-}
-
-//
-
 jni_wrapper_cliche_impl! { PathConverter, "com/purplefrog/batikExperiment/PathConverter"}
 
 impl<'a, 'b> PathConverter<'a, 'b> {
