@@ -122,6 +122,21 @@ impl<'a, 'b> SpineAndSatin<'a, 'b> {
 
     jni_field! { spine: JavaList<'a,'b, Point2D> = java.util.LinkedList }
     jni_field! { satin: JavaList<'a,'b, Point2D> }
+
+    pub fn apply_transform_v<I>(
+        v: I,
+        spine_jump: f64,
+    ) -> Result<Vec<Vec<(f32, f32)>>, jni::errors::Error>
+    where
+        I: IntoIterator<Item = SpineAndSatin<'a, 'b>>,
+    {
+        v.into_iter()
+            .map(|sas| {
+                sas.combine(spine_jump)
+                    .and_then(|tat| tat.apply_transform())
+            })
+            .collect()
+    }
 }
 
 //
@@ -202,6 +217,15 @@ impl<'a: 'b, 'b, T: ConvertJValueToRust<'a, 'b>> ConvertRustToJValue<'a, 'b>
 
     fn temporary_into_jvalue(tmp: &Self::T) -> JValue<'a> {
         jni::objects::JValue::from(*tmp)
+    }
+}
+
+impl<'a: 'b, 'b> JavaList<'a, 'b, SpineAndSatin<'a, 'b>> {
+    pub fn apply_transform(
+        &self,
+        spine_jump: f64,
+    ) -> Result<Vec<Vec<(f32, f32)>>, jni::errors::Error> {
+        SpineAndSatin::apply_transform_v(self.to_vec()?, spine_jump)
     }
 }
 
@@ -375,6 +399,25 @@ where
 {
     jni_field! {thing: T = java.lang.Object}
     jni_field! {xform: JRawTransform}
+
+    pub fn apply_transform_v<I>(arg: I, xform: &RawTransform) -> Vec<(f32, f32)>
+    where
+        I: IntoIterator<Item = Point2D>,
+    {
+        arg.into_iter().map(|point| xform.apply(&point)).collect()
+    }
+
+    pub fn apply_transform_vv<I>(
+        vec: I,
+        xform: &RawTransform,
+    ) -> Result<Vec<Vec<(f32, f32)>>, Error>
+    where
+        I: IntoIterator<Item = JavaList<'a, 'b, Point2D>>,
+    {
+        vec.into_iter()
+            .map(|run| run.to_vec().map(|run| Self::apply_transform_v(run, &xform)))
+            .collect()
+    }
 }
 
 impl<'a: 'b, 'b> ThingAndTransform<'a, 'b, JavaList<'a, 'b, Point2D>> {
@@ -382,21 +425,15 @@ impl<'a: 'b, 'b> ThingAndTransform<'a, 'b, JavaList<'a, 'b, Point2D>> {
         let thing: JavaList<'a, 'b, Point2D> = self.get_thing()?;
         let xform: RawTransform = RawTransform::convert(&self.get_xform()?)?;
         let vec: Vec<Point2D> = thing.to_vec()?;
-        Ok(vec.into_iter().map(|point| xform.apply(&point)).collect())
+        Ok(Self::apply_transform_v(vec, &xform))
     }
 }
 
 impl<'a: 'b, 'b> ThingAndTransform<'a, 'b, JavaList<'a, 'b, JavaList<'a, 'b, Point2D>>> {
     pub fn apply_transform(&self) -> Result<Vec<Vec<(f32, f32)>>, jni::errors::Error> {
-        let thing = self.get_thing()?;
         let xform: RawTransform = RawTransform::convert(&self.get_xform()?)?;
-        let vec: Vec<JavaList<Point2D>> = thing.to_vec()?;
-        vec.into_iter()
-            .map(|run| {
-                run.to_vec()
-                    .map(|run| run.into_iter().map(|point| xform.apply(&point)).collect())
-            })
-            .collect()
+        let vec: Vec<JavaList<Point2D>> = self.get_thing()?.to_vec()?;
+        Self::apply_transform_vv(vec, &xform)
     }
 }
 
