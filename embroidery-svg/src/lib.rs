@@ -94,6 +94,8 @@ impl<'a, 'b> AffineTransform<'a, 'b> {
     jni_instance_method! {'a, 'b, getTranslateY()->f64 }
 
     jni_instance_method! {'a, 'b, createInverse() -> AffineTransform<'a,'b>}
+    jni_instance_method! {'a, 'b, concatenate(&AffineTransform) }
+    jni_static_method! {'a, 'b, getScaleInstance(f64, f64) -> AffineTransform<'a,'b>}
 }
 
 impl<'a, 'b> std::fmt::Display for AffineTransform<'a, 'b> {
