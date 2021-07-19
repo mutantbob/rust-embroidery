@@ -34,6 +34,13 @@ pub fn transmute_i8_to_u8(src: &[i8]) -> Vec<u8> {
 
 jni_wrapper_cliche_impl! { DocumentWrapper, "org/w3c/dom/Document"}
 
+impl<'a:'b, 'b> DocumentWrapper<'a, 'b> {
+    pub fn make_layer_visible(&self, element_id:&str)->Result<(), jni::errors::Error>
+    {
+        ParsedSVGThingy::makeLayerVisible(self.jni_env, &self, element_id)
+    }
+}
+
 //
 
 jni_wrapper_cliche_impl! { ParsedSVGThingy, "com/purplefrog/batikExperiment/ParsedSVGThingy"}
@@ -62,6 +69,7 @@ impl<'a: 'b, 'b> ParsedSVGThingy<'a, 'b> {
     jni_instance_method! {'a, 'b, satinStitchPath(&str, &AffineTransform, f64, f64, &LinecapFunction, &LinecapFunction) -> JavaList<'a, 'b, SpineAndSatin<'a, 'b>> }
     jni_instance_method! {'a, 'b, getUseElement(&str) -> UseData<'a,'b> }
     jni_static_method! { 'a, 'b, transformForRect(f64, f64, f64, f64, i32, i32) -> AffineTransform<'a, 'b> }
+    jni_static_method! { 'a, 'b, makeLayerVisible(&DocumentWrapper, &str) }
 }
 
 jni_wrapper_cliche_impl! { StitchContext, "com/purplefrog/batikExperiment/ParsedSVGThingy$StitchContext"}
