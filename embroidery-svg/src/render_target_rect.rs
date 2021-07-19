@@ -16,6 +16,7 @@ impl<'a, 'b> RenderTargetRect<'a, 'b> {
     jni_field! { cx: f32}
     jni_field! { cy: f32}
 
+    #[allow(clippy::type_complexity)]
     pub fn unrotator(
         &self,
         x_scale: f32,
