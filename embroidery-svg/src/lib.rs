@@ -206,7 +206,7 @@ impl<'a: 'b, 'b, T: ConvertJValueToRust<'a, 'b>> ConvertRustToJValue<'a, 'b>
     for &JavaList<'a, 'b, T>
 {
     type T = jni::sys::jobject;
-    fn into_temporary(self, _je: &'b JNIEnv<'a>) -> Result<Self::T, jni::errors::Error> {
+    fn into_temporary(&self, _je: &'b JNIEnv<'a>) -> Result<Self::T, jni::errors::Error> {
         Ok(*self.core.java_this.as_obj())
     }
 
@@ -219,7 +219,7 @@ impl<'a: 'b, 'b, T: ConvertJValueToRust<'a, 'b>> ConvertRustToJValue<'a, 'b>
     for JavaList<'a, 'b, T>
 {
     type T = jni::sys::jobject;
-    fn into_temporary(self, _je: &'b JNIEnv<'a>) -> Result<Self::T, jni::errors::Error> {
+    fn into_temporary(&self, _je: &'b JNIEnv<'a>) -> Result<Self::T, jni::errors::Error> {
         Ok(*self.core.java_this.as_obj())
     }
 
