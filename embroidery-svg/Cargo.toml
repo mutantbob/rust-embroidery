@@ -13,5 +13,5 @@ jni_boilerplate = {path = "../../jni_boilerplate/jni_boilerplate"}
 jni_boilerplate_helper = {path = "../../jni_boilerplate/jni_boilerplate_helper"}
 
 [dependencies.jni]
-version="0.17.0"
+version="*"
 features=["invocation"]
