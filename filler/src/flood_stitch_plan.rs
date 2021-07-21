@@ -1,10 +1,10 @@
-use canyon_navigator::{CanyonGeometryPlus, CanyonPrelude};
-use cracked_row::{Crack, CrackDirection, CrackedRow, CrackedRowBuilder};
-use flood_fill::{FloodStitchRegion, ScaleInfo};
+use crate::canyon_navigator::{CanyonGeometryPlus, CanyonPrelude};
+use crate::cracked_row::{Crack, CrackDirection, CrackedRow, CrackedRowBuilder};
+use crate::flood_fill::{FloodStitchRegion, ScaleInfo};
+use crate::svg_diag::{CanyonDiagnostic, SVGRegionDebug};
+use crate::{Narrator, StitchFillPlan};
 use std::cmp::{max, min, Ordering};
 use std::fmt::{Debug, Formatter};
-use svg_diag::{CanyonDiagnostic, SVGRegionDebug};
-use {Narrator, StitchFillPlan};
 
 pub enum StitchTreeNode {
     Empty,
@@ -1115,9 +1115,9 @@ pub fn sequence_regions(
 
 #[cfg(test)]
 mod test {
-    use flood_fill::FloodStitchRegion;
-    use flood_stitch_plan::spans_touching;
-    use pixel_run::PixelRun;
+    use crate::flood_fill::FloodStitchRegion;
+    use crate::flood_stitch_plan::spans_touching;
+    use crate::pixel_run::PixelRun;
 
     #[test]
     fn test_touching_1() {

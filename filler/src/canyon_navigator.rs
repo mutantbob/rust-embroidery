@@ -1,9 +1,9 @@
-use flood_fill::FloodStitchRegion;
-use flood_stitch_plan::{FloodStitchIdea, FloodStitchPlan, StitchTreeNode};
+use crate::flood_fill::FloodStitchRegion;
+use crate::flood_stitch_plan::{FloodStitchIdea, FloodStitchPlan, StitchTreeNode};
+use crate::svg_diag::CanyonDiagnostic;
+use crate::Narrator;
 use std::cmp::{max, min};
 use std::fmt::{Debug, Formatter};
-use svg_diag::CanyonDiagnostic;
-use Narrator;
 
 /*
 this module contains logic to stitch down the "middle" of flood filled regions in preparation for
@@ -912,15 +912,15 @@ impl CanyonPrelude {
 
 #[cfg(test)]
 mod test {
-    use canyon_navigator::{
+    use crate::canyon_navigator::{
         calc_clamped_dx_dy_for_length, calculate_run, CanyonGeometry, CanyonGeometryPlus,
         CanyonParams, CanyonPrelude,
     };
-    use flood_fill::FloodStitchRegion;
-    use flood_stitch_plan::{FloodStitchIdea, StitchTreeNode};
-    use svg_diag::SVGCanyonDiagram;
-    use tests::rectangular_pixel_run;
-    use Narrator;
+    use crate::flood_fill::FloodStitchRegion;
+    use crate::flood_stitch_plan::{FloodStitchIdea, StitchTreeNode};
+    use crate::svg_diag::SVGCanyonDiagram;
+    use crate::tests::rectangular_pixel_run;
+    use crate::Narrator;
 
     #[test]
     fn test1() {

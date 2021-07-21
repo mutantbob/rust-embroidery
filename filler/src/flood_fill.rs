@@ -1,9 +1,9 @@
 use super::RGBImage;
-pub use flood_stitch_plan::sequence_regions;
-use pixel_run::{find_horiz_runs, PixelRun, SearchDirection};
+pub use crate::flood_stitch_plan::sequence_regions;
+use crate::pixel_run::{find_horiz_runs, PixelRun, SearchDirection};
+use crate::svg_diag::SVGRegionDebug;
 use std::cmp::{max, min};
 use std::fmt::{Debug, Formatter};
-use svg_diag::SVGRegionDebug;
 
 //
 
@@ -248,53 +248,51 @@ impl ScaleInfo {
 //
 
 #[cfg(test)]
-use flood_stitch_plan::{StitchTree, StitchTreeNode};
-
-#[cfg(test)]
-pub fn guess_first_non_canyon_stitch(node: &StitchTreeNode) -> Option<&(f32, f32)> {
-    match node {
-        StitchTreeNode::SubRegion(_tag, subtree) => {
-            for subnode in &subtree.nodes {
-                if let Some(xy) = guess_first_non_canyon_stitch(&subnode) {
-                    return Some(xy);
-                }
-            }
-            None
-        }
-        StitchTreeNode::Plain(stitches) => stitches.first(),
-        StitchTreeNode::Empty => None,
-        StitchTreeNode::Canyon(_) => None,
-    }
-}
-
-#[cfg(test)]
-pub fn debug_harvest_subregion_first_stitches(
-    subnodes: &StitchTree,
-) -> Vec<(usize, Option<(f32, f32)>)> {
-    subnodes
-        .nodes
-        .iter()
-        .filter_map(|subnode| {
-            if let StitchTreeNode::SubRegion(tag, _nodes) = subnode {
-                Some((*tag, guess_first_non_canyon_stitch(&subnode).copied()))
-            } else {
-                None
-            }
-        })
-        .collect()
-}
-
-#[cfg(test)]
 pub mod test {
     use super::*;
-    use canyon_navigator::CanyonGeometryPlus;
-    use cracked_row::CrackDirection;
+    use crate::canyon_navigator::CanyonGeometryPlus;
+    use crate::cracked_row::CrackDirection;
+    use crate::flood_stitch_plan::StitchTreeNode;
+    use crate::flood_stitch_plan::{
+        recurse_region_sequence, FloodStitchIdea, FloodStitchPlan, StitchTree,
+    };
+    use crate::pixel_run::PixelRun;
+    use crate::svg_diag::SVGCanyonDiagram;
+    use crate::StitchFillPattern;
+    use crate::{Narrator, StitchFillPlan};
     use embroidery_stitcher::{EmbroideryStitcher, StitchSink};
-    use flood_stitch_plan::{recurse_region_sequence, FloodStitchIdea, FloodStitchPlan};
-    use pixel_run::PixelRun;
-    use svg_diag::SVGCanyonDiagram;
-    use StitchFillPattern;
-    use {Narrator, StitchFillPlan};
+
+    pub fn guess_first_non_canyon_stitch(node: &StitchTreeNode) -> Option<&(f32, f32)> {
+        match node {
+            StitchTreeNode::SubRegion(_tag, subtree) => {
+                for subnode in &subtree.nodes {
+                    if let Some(xy) = guess_first_non_canyon_stitch(&subnode) {
+                        return Some(xy);
+                    }
+                }
+                None
+            }
+            StitchTreeNode::Plain(stitches) => stitches.first(),
+            StitchTreeNode::Empty => None,
+            StitchTreeNode::Canyon(_) => None,
+        }
+    }
+
+    pub fn debug_harvest_subregion_first_stitches(
+        subnodes: &StitchTree,
+    ) -> Vec<(usize, Option<(f32, f32)>)> {
+        subnodes
+            .nodes
+            .iter()
+            .filter_map(|subnode| {
+                if let StitchTreeNode::SubRegion(tag, _nodes) = subnode {
+                    Some((*tag, guess_first_non_canyon_stitch(&subnode).copied()))
+                } else {
+                    None
+                }
+            })
+            .collect()
+    }
 
     pub fn rectangular_pixel_run(x1: i32, x2: i32, y1: i32, y2: i32) -> Vec<PixelRun> {
         (y1..y2)

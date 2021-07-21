@@ -1,13 +1,16 @@
-use canyon_navigator::CanyonGeometryPlus;
-use cracked_row::CrackDirection::*;
-use cracked_row::{crack_stitch_points, index_to_crack};
+use crate::canyon_navigator::CanyonGeometryPlus;
+use crate::cracked_row::CrackDirection::*;
+use crate::cracked_row::{crack_stitch_points, index_to_crack};
+use crate::flood_fill::test::debug_harvest_subregion_first_stitches;
+use crate::flood_fill::FloodStitchRegion;
+use crate::flood_stitch_plan::StitchTreeNode::*;
+use crate::flood_stitch_plan::{
+    sequence_regions, FloodStitchIdea, FloodStitchPlan, StitchTreeNode,
+};
+use crate::pixel_run::{find_horiz_runs, PixelRun};
+use crate::svg_diag::SVGCanyonDiagram;
+use crate::{Narrator, RGBImage, StitchFillPattern, StitchFillPlan};
 use embroidery_stitcher::{EmbroideryStitcher, StitchSink, ThreadColor};
-use flood_fill::{debug_harvest_subregion_first_stitches, FloodStitchRegion};
-use flood_stitch_plan::StitchTreeNode::*;
-use flood_stitch_plan::{sequence_regions, FloodStitchIdea, FloodStitchPlan, StitchTreeNode};
-use pixel_run::{find_horiz_runs, PixelRun};
-use svg_diag::SVGCanyonDiagram;
-use {Narrator, RGBImage, StitchFillPattern, StitchFillPlan};
 
 #[test]
 fn test1() {

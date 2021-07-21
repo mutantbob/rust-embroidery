@@ -1,15 +1,15 @@
-use canyon_navigator::{calculate_run, CanyonGeometryPlus, CanyonParams};
-use cracked_row::index_to_crack;
-use flood_fill::FloodStitchRegion;
-use flood_stitch_plan::{StitchTree, StitchTreeNode};
-use optimize::search_context::SearchContext;
-use optimize::AdjacentRegion::{FirstUncracked, Regular};
+use crate::canyon_navigator::{calculate_run, CanyonGeometryPlus, CanyonParams};
+use crate::cracked_row::index_to_crack;
+use crate::flood_fill::FloodStitchRegion;
+use crate::flood_stitch_plan::{StitchTree, StitchTreeNode};
+use crate::optimize::search_context::SearchContext;
+use crate::optimize::AdjacentRegion::{FirstUncracked, Regular};
+use crate::svg_diag::SVGCanyonDiagram;
+use crate::{Narrator, StitchFillPlan};
 use pathfinding::num_traits::Zero;
 use std::cmp::Ordering;
 use std::hash::{Hash, Hasher};
 use std::ops::Index;
-use svg_diag::SVGCanyonDiagram;
-use {Narrator, StitchFillPlan};
 
 mod search_context;
 
@@ -703,18 +703,18 @@ fn convert(
 
 #[cfg(test)]
 mod test {
-    use assert_approx_eq::assert_approx_eq;
-    use canyon_navigator::{CanyonGeometryPlus, CanyonParams};
-    use embroidery_stitcher::{EmbroideryStitcher, StitchSink, ThreadColor};
-    use flood_fill::test::{rectangular_pixel_run, tatami4};
-    use flood_fill::FloodStitchRegion;
-    use flood_stitch_plan::StitchTreeNode;
-    use optimize::search_context::SearchContext;
-    use optimize::{
+    use crate::canyon_navigator::{CanyonGeometryPlus, CanyonParams};
+    use crate::flood_fill::test::{rectangular_pixel_run, tatami4};
+    use crate::flood_fill::FloodStitchRegion;
+    use crate::flood_stitch_plan::StitchTreeNode;
+    use crate::optimize::search_context::SearchContext;
+    use crate::optimize::{
         convert, left_to_right_for_row, optimize_stitches, zip_weirdly, AdjacentRegion, Cost,
         FloodStitchPlan2, Node, RegionPlanCandidate,
     };
-    use {StitchFillPattern, StitchFillPlan};
+    use crate::{StitchFillPattern, StitchFillPlan};
+    use assert_approx_eq::assert_approx_eq;
+    use embroidery_stitcher::{EmbroideryStitcher, StitchSink, ThreadColor};
 
     #[test]
     fn test1() {

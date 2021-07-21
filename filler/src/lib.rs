@@ -1,11 +1,3 @@
-#[cfg(test)]
-extern crate assert_approx_eq;
-extern crate embroidery_stitcher;
-extern crate pathfinding;
-extern crate rand;
-#[cfg(feature = "canyon-debug")]
-extern crate sha2;
-
 use std::fs::File;
 use std::io::{ErrorKind, Write};
 

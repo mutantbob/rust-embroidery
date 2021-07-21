@@ -2,6 +2,7 @@
 name = "filler"
 version = "0.1.0"
 authors = ["Robert Forsman <git@thoth.purplefrog.com>"]
+edition = "2018"
 
 [dependencies]
 "image" = "0.21.2"
@@ -11,7 +12,6 @@ pathfinding = "2.0.4"
 assert_approx_eq = "1.1.0"
 
 sha2 = { version="*", optional=true}
-hex= {version="0.4.3", optional=true}
 
 [features]
-canyon-debug=["hex", "sha2"]
+canyon-debug=["sha2"]

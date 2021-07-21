@@ -1,7 +1,7 @@
-use canyon_navigator::CanyonGeometry;
-use flood_fill::{FloodStitchRegion, ScaleInfo};
-use flood_stitch_plan::FloodStitchIdea;
-use pixel_run::PixelRun;
+use crate::canyon_navigator::CanyonGeometry;
+use crate::flood_fill::{FloodStitchRegion, ScaleInfo};
+use crate::flood_stitch_plan::FloodStitchIdea;
+use crate::pixel_run::PixelRun;
 use std::fs::File;
 use std::io::{Error, Write};
 

@@ -1,21 +1,21 @@
 #[cfg(feature = "canyon-debug")]
-use canyon_debug::SVGCanyonDebug;
-use canyon_navigator::{CanyonGeometryPlus, CanyonParams};
-use cracked_row::{Crack, CrackDirection};
-use flood_fill::{FloodStitchRegion, L2};
-use flood_stitch_plan::touching;
-use optimize::AdjacentRegion::{FirstUncracked, Regular};
-use optimize::{
+use crate::canyon_debug::SVGCanyonDebug;
+use crate::canyon_navigator::{CanyonGeometryPlus, CanyonParams};
+use crate::cracked_row::{Crack, CrackDirection};
+use crate::flood_fill::{FloodStitchRegion, L2};
+use crate::flood_stitch_plan::touching;
+use crate::optimize::AdjacentRegion::{FirstUncracked, Regular};
+use crate::optimize::{
     first_neighbor, left_to_right_for_row, region_plan_candidates, AdjacentRegion, Cost, Node,
     PlanCostLog, RegionPlanCandidate, TravelAccumulator,
 };
+use crate::svg_diag::CanyonDiagnostic;
+#[cfg(not(feature = "canyon-debug"))]
+use crate::svg_diag::SVGCanyonDiagram;
+use crate::Narrator;
 use pathfinding::directed::astar::astar;
 use pathfinding::num_traits::Zero;
 use std::fmt::Write;
-use svg_diag::CanyonDiagnostic;
-#[cfg(not(feature = "canyon-debug"))]
-use svg_diag::SVGCanyonDiagram;
-use Narrator;
 
 pub struct SearchContext {
     pub(crate) regions: Vec<FloodStitchRegion>,

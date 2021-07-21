@@ -1,4 +1,4 @@
-use RGBImage;
+use crate::RGBImage;
 
 #[derive(Debug, Clone, Copy)]
 pub struct PixelRun {
