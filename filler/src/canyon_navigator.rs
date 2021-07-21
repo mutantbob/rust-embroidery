@@ -2,7 +2,7 @@ use flood_fill::FloodStitchRegion;
 use flood_stitch_plan::{FloodStitchIdea, FloodStitchPlan, StitchTreeNode};
 use std::cmp::{max, min};
 use std::fmt::{Debug, Formatter};
-use svg_diag::SVGCanyonDiagram;
+use svg_diag::CanyonDiagnostic;
 use Narrator;
 
 /*
@@ -186,13 +186,16 @@ pub enum CanyonResult {
 
 impl CanyonParams {
     /// stitches from `start_xy` to the begining of `plan` .  The stitches are appended to `point_list`
-    pub fn calculate_run(
+    pub fn calculate_run<D>(
         &self,
         mut start_xy: (f32, f32),
         meta: &CanyonGeometry,
         narrator: &mut Narrator,
-        diag: &mut SVGCanyonDiagram,
-    ) -> StitchTreeNode {
+        diag: &mut D,
+    ) -> StitchTreeNode
+    where
+        D: CanyonDiagnostic,
+    {
         //println!("{:?}", meta);
         narrator.maybe_log(&format!("calculate_run( start={:?},", start_xy));
         narrator.maybe_log(&format!("\t{:?},...)", &meta));
@@ -220,11 +223,16 @@ impl CanyonParams {
                     ));
                     let y1 = y0 + dy;
                     let next_xy = (x0 + dx, y1);
+
+                    diag.log_one_stitch(start_xy, next_xy);
+
                     narrator.maybe_log(&format!("stitch point {:?}", next_xy));
                     point_list.push(next_xy);
                     start_xy = next_xy;
                 }
                 CanyonResult::HomeRun(x9, y9) => {
+                    diag.log_one_stitch(start_xy, (x9, y9));
+
                     stitch_home_run_2(&mut point_list, start_xy, (x9, y9), self.run_quantum);
                     break;
                 }
@@ -244,13 +252,16 @@ impl CanyonParams {
     }
 
     #[allow(clippy::needless_return)]
-    pub fn one_pass_increasing(
+    pub fn one_pass_increasing<D>(
         &self,
         start_xy: (f32, f32),
         plan: &CanyonGeometry,
         narrator: &mut Narrator,
-        diag: &mut SVGCanyonDiagram,
-    ) -> CanyonResult {
+        diag: &mut D,
+    ) -> CanyonResult
+    where
+        D: CanyonDiagnostic,
+    {
         narrator.maybe_log(&format!("one_pass_increasing(,{:?},", start_xy));
 
         let (x0, y0) = start_xy;
@@ -343,13 +354,16 @@ impl CanyonParams {
 
     /// Find a route from start_x to the top of the region
     #[allow(clippy::needless_return)]
-    pub fn one_pass_decreasing(
+    pub fn one_pass_decreasing<D>(
         &self,
         start_xy: (f32, f32),
         plan: &CanyonGeometry,
         narrator: &mut Narrator,
-        diag: &mut SVGCanyonDiagram,
-    ) -> CanyonResult {
+        diag: &mut D,
+    ) -> CanyonResult
+    where
+        D: CanyonDiagnostic,
+    {
         let (x0, y0) = start_xy;
         narrator.maybe_log(&format!("one_pass_decreasing(,{:?},", start_xy));
         let y_for_world = |row: i32| -(row as f32 * self.scale_y);
@@ -530,15 +544,18 @@ impl CanyonParams {
     }
 }
 
-pub fn calculate_run(
+pub fn calculate_run<D>(
     start_xy: (f32, f32),
     scale_x: f32,
     scale_y: f32,
     plan: &CanyonGeometry,
     run_quantum: f32,
     narrator: &mut Narrator,
-    diag: &mut SVGCanyonDiagram,
-) -> StitchTreeNode {
+    diag: &mut D,
+) -> StitchTreeNode
+where
+    D: CanyonDiagnostic,
+{
     let params = CanyonParams {
         scale_x,
         scale_y,
@@ -571,29 +588,33 @@ fn stitch_home_run_2(
 }
 
 #[allow(clippy::needless_return)]
-fn calc_dxdys(
+fn calc_dxdys<D>(
     x0: f32,
     y0: f32,
     region: &CanyonGeometry,
     row: usize,
     scale_x: f32,
     scale_y: f32,
-    diag: &mut SVGCanyonDiagram,
-) -> Result<(f32, f32), String> {
+    diag: &mut D,
+) -> Result<(f32, f32), String>
+where
+    D: CanyonDiagnostic,
+{
     let y1 = -(region.min_row + row as i32) as f32 * scale_y;
     let x1 = region.x_spans[row].0 as f32 * scale_x;
     let x2 = (region.x_spans[row].1) as f32 * scale_x;
     let dy = y1 - y0;
 
-    diag.another_circle_raw((x1, y1), "#0f0");
-    diag.another_circle_raw((x2, y0), "#00f");
+    diag.log_ray((x1, y1), (x2, y0));
 
     if dy == 0. {
         println!("doomed canyon run {:?}", region);
-        return Err(format!(
+        let message = format!(
             "calc_dxdys y{} == y{} ; -({}+{})*{}",
             y1, y0, region.min_row, row, scale_y
-        ));
+        );
+        diag.flag_doom(&message, region, row, x0, y0, x1, y1, x2);
+        return Err(message);
     }
     let a_dxdy = (x1 - x0) / dy;
     //println!("{} = ({}-{})/({}-{})", a_dxdy, x1, x0, y1, y0);
@@ -788,12 +809,15 @@ impl CanyonPrelude {
         }
     }
 
-    pub fn maybe_consume_canyon_pre(
+    pub fn maybe_consume_canyon_pre<D>(
         &mut self,
         narrator: &mut Narrator,
-        diag: &mut SVGCanyonDiagram,
+        diag: &mut D,
         debug_next_point: Option<&(f32, f32)>,
-    ) -> Option<StitchTreeNode> {
+    ) -> Option<StitchTreeNode>
+    where
+        D: CanyonDiagnostic,
+    {
         if let CanyonGeometryPlus::Complex(cursor_xy, canyon_geometry) = self.canyon_pre.take() {
             let tree = {
                 //let mut narrator2 = Narrator::chain("CYN:\t", narrator);
@@ -850,7 +874,7 @@ mod test {
         CanyonParams, CanyonPrelude,
     };
     use flood_fill::FloodStitchRegion;
-    use flood_stitch_plan::FloodStitchIdea;
+    use flood_stitch_plan::{FloodStitchIdea, StitchTreeNode};
     use svg_diag::SVGCanyonDiagram;
     use tests::rectangular_pixel_run;
     use Narrator;

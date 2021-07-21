@@ -3,7 +3,7 @@ use cracked_row::{Crack, CrackDirection, CrackedRow, CrackedRowBuilder};
 use flood_fill::{FloodStitchRegion, ScaleInfo};
 use std::cmp::{max, min, Ordering};
 use std::fmt::{Debug, Formatter};
-use svg_diag::{SVGCanyonDiagram, SVGRegionDebug};
+use svg_diag::{CanyonDiagnostic, SVGRegionDebug};
 use {Narrator, StitchFillPlan};
 
 pub enum StitchTreeNode {
@@ -343,25 +343,30 @@ impl FloodStitchPlan {
         (x_mapping(col), dir)
     }
 
-    pub fn stitch(
+    pub fn stitch<D>(
         &self,
         point_list: &mut Vec<(f32, f32)>,
         plan: &super::StitchFillPlan,
         x_scale: f32,
         canyon_pre: CanyonGeometryPlus,
-        diag: &mut SVGCanyonDiagram,
-    ) {
+        diag: &mut D,
+    ) where
+        D: CanyonDiagnostic,
+    {
         let tree = self.stitch_(plan, x_scale, canyon_pre, diag);
         tree.transfer(point_list);
     }
 
-    pub fn stitch_(
+    pub fn stitch_<D>(
         &self,
         plan: &StitchFillPlan,
         x_scale: f32,
         canyon_pre: CanyonGeometryPlus,
-        diag: &mut SVGCanyonDiagram,
-    ) -> StitchTreeNode {
+        diag: &mut D,
+    ) -> StitchTreeNode
+    where
+        D: CanyonDiagnostic,
+    {
         println!(
             "stitch_(\n    {:?},\n     {}, {:?}, ) for {}",
             plan, x_scale, canyon_pre, self.tag
@@ -376,13 +381,16 @@ impl FloodStitchPlan {
         StitchTreeNode::SubRegion(self.tag, StitchTree { nodes })
     }
 
-    pub fn stitch_forward(
+    pub fn stitch_forward<D>(
         &self,
         plan: &super::StitchFillPlan,
         x_scale: f32,
         canyon_pre: CanyonGeometryPlus,
-        diag: &mut SVGCanyonDiagram,
-    ) -> Vec<StitchTreeNode> {
+        diag: &mut D,
+    ) -> Vec<StitchTreeNode>
+    where
+        D: CanyonDiagnostic,
+    {
         let mut narrator: Narrator =
             Narrator::new(&format!("/tmp/narrator_region{}.txt", self.tag));
 
@@ -475,13 +483,16 @@ impl FloodStitchPlan {
 
     ///
     /// `prev_stitch_point` the last point that was stitched before we entered this function, helps us figure out canyon runs.
-    pub fn stitch_backward(
+    pub fn stitch_backward<D>(
         &self,
         plan: &super::StitchFillPlan,
         x_scale: f32,
         canyon_pre: CanyonGeometryPlus,
-        diag: &mut SVGCanyonDiagram,
-    ) -> Vec<StitchTreeNode> {
+        diag: &mut D,
+    ) -> Vec<StitchTreeNode>
+    where
+        D: CanyonDiagnostic,
+    {
         let mut narrator: Narrator =
             Narrator::new(&format!("/tmp/narrator_region{}.txt", self.tag));
 
@@ -674,15 +685,18 @@ impl FloodStitchPlan {
         CrackedRow::builder(cracks)
     }
 
-    fn stitch_cracked_and_others(
+    fn stitch_cracked_and_others<D>(
         &self,
         plan: &StitchFillPlan,
         x_scale: f32,
         mut cracked_runs: CrackedRow<FloodStitchPlan>,
         narrator: &mut Narrator,
         canyon_pre: CanyonGeometryPlus,
-        diag: &mut SVGCanyonDiagram,
-    ) -> Vec<StitchTreeNode> {
+        diag: &mut D,
+    ) -> Vec<StitchTreeNode>
+    where
+        D: CanyonDiagnostic,
+    {
         narrator.maybe_log(&format!(
             "stitch_cracked_and_others(plan{},,,{:?}, )",
             self.tag, canyon_pre

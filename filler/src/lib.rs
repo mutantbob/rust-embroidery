@@ -3,6 +3,8 @@ extern crate assert_approx_eq;
 extern crate embroidery_stitcher;
 extern crate pathfinding;
 extern crate rand;
+#[cfg(feature = "canyon-debug")]
+extern crate sha2;
 
 use std::fs::File;
 use std::io::{ErrorKind, Write};
@@ -10,6 +12,8 @@ use std::io::{ErrorKind, Write};
 use embroidery_stitcher::{EmbroideryStitcher, StitchSink};
 
 pub mod baste_maze;
+#[cfg(feature = "canyon-debug")]
+pub mod canyon_debug;
 pub mod canyon_navigator;
 pub mod cracked_row;
 pub mod flood_fill;
@@ -19,11 +23,15 @@ pub mod pixel_run;
 pub mod svg_diag;
 
 pub use baste_maze::baste_maze;
+#[cfg(feature = "canyon-debug")]
+use canyon_debug::SVGCanyonDebug;
 use canyon_navigator::{CanyonGeometry, CanyonGeometryPlus, CanyonParams};
 use flood_fill::{ScaleInfo, L2};
 use flood_stitch_plan::{assemble_contiguous_regions, FloodStitchPlan, StitchTreeNode};
 use optimize::optimize_stitches;
-use svg_diag::{SVGCanyonDiagram, SVGRegionDebug};
+#[cfg(not(feature = "canyon-debug"))]
+use svg_diag::SVGCanyonDiagram;
+use svg_diag::{CanyonDiagnostic, NoCanyonDiagram, SVGRegionDebug};
 
 /*pub fn stitch_point_list(
     es: &mut EmbroideryStitcher,
@@ -321,7 +329,7 @@ pub fn image_to_stitches(
             plan,
             x_scale,
             CanyonGeometryPlus::None,
-            &mut SVGCanyonDiagram::none(),
+            &mut NoCanyonDiagram::new(),
         );
         node.transfer(stitch_points);
         //mission.stitch(stitch_points, plan, x_scale, None, &mut SVGCanyonDiagram::none());
@@ -426,8 +434,11 @@ pub fn bridge_from_baste_maze_to_flood_start(
         );
         if let Some(route) = params.regions_from_point_to_plan_start(tack[idx0], &region_sequence) {
             let geom = CanyonGeometry::concat(&route);
+            #[cfg(feature = "canyon-debug")]
+            let mut diag = SVGCanyonDebug::new();
+            #[cfg(not(feature = "canyon-debug"))]
             let mut diag = SVGCanyonDiagram::new("/tmp/canyons.svg");
-            diag.draw_canyon(&geom, tack[idx0], |xy| (xy.0 * x_scale, xy.1 * y_scale));
+            diag.set_start_point(&geom, tack[idx0], |xy| xy);
             let run = params.calculate_run(tack[idx0], &geom, &mut Narrator::stdout(), &mut diag);
             println!("baste to stitch [{}]", run.count_points());
             run.transfer(&mut stitch_points);

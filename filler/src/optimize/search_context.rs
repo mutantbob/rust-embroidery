@@ -1,3 +1,5 @@
+#[cfg(feature = "canyon-debug")]
+use canyon_debug::SVGCanyonDebug;
 use canyon_navigator::{CanyonGeometryPlus, CanyonParams};
 use cracked_row::{Crack, CrackDirection};
 use flood_fill::{FloodStitchRegion, L2};
@@ -10,6 +12,8 @@ use optimize::{
 use pathfinding::directed::astar::astar;
 use pathfinding::num_traits::Zero;
 use std::fmt::Write;
+use svg_diag::CanyonDiagnostic;
+#[cfg(not(feature = "canyon-debug"))]
 use svg_diag::SVGCanyonDiagram;
 use Narrator;
 
@@ -376,16 +380,22 @@ impl SearchContext {
         (PlanCostLog::CrackSum(cost_log), end_xy)
     }
 
-    fn cost_for_canyon(
+    fn cost_for_canyon<D>(
         canyon_pre: &CanyonGeometryPlus,
         narrator: &mut Narrator,
-        diag: &mut SVGCanyonDiagram,
+        diag: &mut D,
         params: &CanyonParams,
-    ) -> PlanCostLog {
+    ) -> PlanCostLog
+    where
+        D: CanyonDiagnostic,
+    {
         let cost = match canyon_pre {
             CanyonGeometryPlus::None => 0.0,
             CanyonGeometryPlus::Start(_) => unimplemented!(),
             CanyonGeometryPlus::Complex(start_xy, geom) => {
+                diag.set_start_point(&geom, *start_xy, |xy| {
+                    (xy.0 * params.scale_x, xy.1 * params.scale_y)
+                });
                 let node = params.calculate_run(*start_xy, geom, narrator, diag);
                 let stitches = node.into_point_list();
                 let stitches = Self::first_list_and_last(
@@ -441,7 +451,11 @@ impl SearchContext {
                 let mut sum = TravelAccumulator::new(start_x);
 
                 let narrator = &mut Narrator::none();
+                #[cfg(feature = "canyon-debug")]
+                let mut diag = SVGCanyonDebug::new();
+                #[cfg(not(feature = "canyon-debug"))]
                 let mut diag = SVGCanyonDiagram::none();
+
                 sum.log.push(Self::cost_for_canyon(
                     &canyon_pre,
                     narrator,
@@ -469,6 +483,9 @@ impl SearchContext {
             Regular(cracks) => {
                 let mut sum = TravelAccumulator::new(start_x);
 
+                #[cfg(feature = "canyon-debug")]
+                let mut diag = SVGCanyonDebug::new();
+                #[cfg(not(feature = "canyon-debug"))]
                 let mut diag = SVGCanyonDiagram::none();
                 sum.log.push(Self::cost_for_canyon(
                     &canyon_pre,

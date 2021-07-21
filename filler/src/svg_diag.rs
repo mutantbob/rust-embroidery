@@ -168,6 +168,26 @@ impl Drop for SVGRegionDebug {
 
 //
 
+pub trait CanyonDiagnostic {
+    fn log_ray(&mut self, alpha: (f32, f32), dos: (f32, f32));
+    fn set_start_point<F>(&mut self, geom: &CanyonGeometry, xy: (f32, f32), map: F)
+    where
+        F: Fn((f32, f32)) -> (f32, f32);
+    fn log_one_stitch(&mut self, start: (f32, f32), end: (f32, f32));
+    #[allow(clippy::too_many_arguments)]
+    fn flag_doom(
+        &mut self,
+        message: &str,
+        geom: &CanyonGeometry,
+        subrow: usize,
+        x0: f32,
+        y0: f32,
+        x1: f32,
+        y1: f32,
+        x2: f32,
+    );
+}
+
 pub struct SVGCanyonDiagram {
     file: Option<File>,
     fname: String,
@@ -280,8 +300,8 @@ impl SVGCanyonDiagram {
         xy: (f32, f32),
         stroke_color: &str,
     ) -> Result<(), Error> {
-        let style = format!("fill:none; stroke:{}; stroke-width:0.3px", stroke_color);
-        let r = 3;
+        let style = format!("fill:none; stroke:{}; stroke-width:0.03px", stroke_color);
+        let r = 0.3;
         fh.write_all(
             format!(
                 "<circle cx=\"{}\" cy=\"{}\" r=\"{}\" style=\"{}\" />\n",
@@ -300,8 +320,81 @@ impl SVGCanyonDiagram {
     }
 }
 
+impl CanyonDiagnostic for SVGCanyonDiagram {
+    fn log_ray(&mut self, alpha: (f32, f32), dos: (f32, f32)) {
+        self.another_circle_raw(alpha, "#0f0");
+        self.another_circle_raw(dos, "#c0f")
+    }
+
+    fn set_start_point<F>(&mut self, geom: &CanyonGeometry, xy: (f32, f32), map: F)
+    where
+        F: Fn((f32, f32)) -> (f32, f32),
+    {
+        self.draw_canyon(geom, xy, map)
+    }
+
+    fn log_one_stitch(&mut self, _start: (f32, f32), _end: (f32, f32)) {
+        // XXX todo
+    }
+
+    fn flag_doom(
+        &mut self,
+        _message: &str,
+        _geom: &CanyonGeometry,
+        _subrow: usize,
+        _x0: f32,
+        _y0: f32,
+        _x1: f32,
+        _y1: f32,
+        _x2: f32,
+    ) {
+        // XXX do I care?
+    }
+}
+
 impl Drop for SVGCanyonDiagram {
     fn drop(&mut self) {
         self.finish()
+    }
+}
+
+//
+
+pub struct NoCanyonDiagram {}
+
+impl NoCanyonDiagram {
+    pub fn new() -> NoCanyonDiagram {
+        NoCanyonDiagram {}
+    }
+}
+
+impl CanyonDiagnostic for NoCanyonDiagram {
+    fn log_ray(&mut self, _alpha: (f32, f32), _dos: (f32, f32)) {}
+
+    fn set_start_point<F>(&mut self, _geom: &CanyonGeometry, _xy: (f32, f32), _map: F)
+    where
+        F: Fn((f32, f32)) -> (f32, f32),
+    {
+    }
+
+    fn log_one_stitch(&mut self, _start: (f32, f32), _end: (f32, f32)) {}
+
+    fn flag_doom(
+        &mut self,
+        _message: &str,
+        _geom: &CanyonGeometry,
+        _subrow: usize,
+        _x0: f32,
+        _y0: f32,
+        _x1: f32,
+        _y1: f32,
+        _x2: f32,
+    ) {
+    }
+}
+
+impl Default for NoCanyonDiagram {
+    fn default() -> Self {
+        Self::new()
     }
 }
