@@ -8,6 +8,7 @@ use crate::svg_diag::SVGCanyonDiagram;
 use crate::{Narrator, StitchFillPlan};
 use pathfinding::num_traits::Zero;
 use std::cmp::Ordering;
+use std::fmt::{Debug, Display, Formatter};
 use std::hash::{Hash, Hasher};
 use std::ops::Index;
 
@@ -17,8 +18,8 @@ mod search_context;
 
 /// Since rust *really* doesn't want you to treat f32 as Eq,
 /// I must engage in some unsightly shenanigans
-#[derive(Eq, Clone, Copy, Debug)]
-struct Cost {
+#[derive(Eq, Clone, Copy)]
+pub struct Cost {
     really_a_float: i32,
 }
 
@@ -81,6 +82,21 @@ impl std::ops::Add for Cost {
 
     fn add(self, rhs: Self) -> Self::Output {
         Cost::new(self.val() + rhs.val())
+    }
+}
+
+impl Display for Cost {
+    fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
+        writeln!(f, "Cost {{ {} ( {} ) }}", self.val(), self.really_a_float)
+    }
+}
+
+impl Debug for Cost {
+    fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
+        f.debug_struct("Cost")
+            .field("really_a_float", &self.really_a_float)
+            .field("cost", &self.val())
+            .finish()
     }
 }
 
