@@ -20,6 +20,7 @@ use std::fmt::Write;
 pub struct SearchContext {
     pub(crate) regions: Vec<FloodStitchRegion>,
     pub(super) params: CanyonParams,
+    pub start_xy: Option<(f32, f32)>,
 }
 
 impl SearchContext {
@@ -31,6 +32,7 @@ impl SearchContext {
                 scale_y: 0.1,
                 run_quantum: 0.4,
             },
+            start_xy: None,
         }
     }
 
@@ -268,6 +270,16 @@ impl SearchContext {
         let mut prev = None;
 
         let mut cost_log = vec![];
+
+        if let Some(start_xy) = self.start_xy {
+            if let Some(root0) = roots.first() {
+                let tmp: &RegionPlanCandidate = plans[*root0].as_ref().unwrap();
+                let xy = tmp.first_stitch_point(&self.regions[*root0], &self.params);
+                let distance = L2(xy.0 - start_xy.0, xy.1 - start_xy.1);
+                let cost: PlanCostLog = PlanCostLog::Canyon(distance);
+                cost_log.push(cost);
+            }
+        };
 
         for root in roots {
             let (cost, end_xy) = self.cost_for_one(*root, CanyonGeometryPlus::None, plans);

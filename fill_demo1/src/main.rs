@@ -471,7 +471,7 @@ fn mission_backfill_test_3b(csv_fname: &str, svg_fname: &str) -> Result<(), Erro
 
     let regions = backfill_regions_3();
 
-    let x = optimize_stitches(regions).pop().unwrap();
+    let x = optimize_stitches(regions, None).pop().unwrap();
 
     println!("backfill 3 b stitch plan {:#?}", x);
 

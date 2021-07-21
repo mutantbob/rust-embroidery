@@ -15,7 +15,7 @@ use embroidery_stitcher::{EmbroideryStitcher, StitchSink, ThreadColor};
 fn test1() {
     let regions = vec![FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 0, 10))];
 
-    let plans = optimize_stitches(regions);
+    let plans = optimize_stitches(regions, None);
     println!("{:#?}", plans);
 
     let pitch = 0.27;
@@ -44,7 +44,7 @@ fn test2() {
         FloodStitchRegion::new(&rectangular_pixel_run(8, 15, 10, 20)),
     ];
 
-    let x = optimize_stitches(regions);
+    let x = optimize_stitches(regions, None);
     println!("{:#?}", x);
 }
 
@@ -1086,7 +1086,7 @@ fn exp1() {
 
     //let ctx = SearchContext::for_testing(regions);
 
-    let x = optimize_stitches(regions);
+    let x = optimize_stitches(regions, None);
     println!("{:#?}", x);
 }
 

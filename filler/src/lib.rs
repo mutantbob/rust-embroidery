@@ -334,6 +334,26 @@ pub fn image_to_stitches2(
     color: (u8, u8, u8),
     plan: &StitchFillPlan,
     x_scale: f32,
+    do_baste_maze: bool,
+) {
+    image_to_stitches3(
+        stitch_points,
+        img,
+        color,
+        plan,
+        x_scale,
+        None,
+        do_baste_maze,
+    )
+}
+
+pub fn image_to_stitches3(
+    stitch_points: &mut Vec<(f32, f32)>,
+    img: RGBImage,
+    color: (u8, u8, u8),
+    plan: &StitchFillPlan,
+    x_scale: f32,
+    prev_xy: Option<(f32, f32)>,
     _do_baste_maze: bool,
 ) {
     println!("regionize");
@@ -354,7 +374,7 @@ pub fn image_to_stitches2(
         None
     };*/
 
-    let flood_plans = optimize_stitches(regions);
+    let flood_plans = optimize_stitches(regions, prev_xy);
 
     for flood_plan in flood_plans {
         let node = flood_plan.stitch(
