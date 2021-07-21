@@ -536,7 +536,7 @@ fn mission_canyon_test_1(csv_fname: &str, svg_fname: &str) -> Result<(), Error> 
         };
 
         let mut narrator = Narrator::stdout();
-        narrator.maybe_log("test");
+        narrator.maybe_log(|| "test".into());
         let node = params.calculate_run(
             (2.0, -2.43),
             &cg,
