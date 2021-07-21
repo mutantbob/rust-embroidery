@@ -12,7 +12,7 @@ use std::fmt::{Debug, Display, Formatter};
 use std::hash::{Hash, Hasher};
 use std::ops::Index;
 
-mod search_context;
+pub mod search_context;
 
 //
 
@@ -103,7 +103,7 @@ impl Debug for Cost {
 //
 
 #[derive(Eq, Hash, PartialEq, Clone, Debug)]
-enum Node {
+pub enum Node {
     Void,
     // the first element is the index of the stitch root
     A(Vec<usize>, Vec<Option<RegionPlanCandidate>>),
@@ -114,12 +114,13 @@ enum Node {
 //
 
 #[derive(Eq, Hash, PartialEq, Clone, Debug)]
-struct RegionPlanCandidate {
+pub struct RegionPlanCandidate {
     this_region: usize,
     row_increasing: bool,
     left_to_right0: bool,
     above: AdjacentRegion<usize>,
     below: AdjacentRegion<usize>,
+    tail_escape_forbidden: bool,
 }
 
 pub fn left_to_right_for_row(subrow: usize, row_increasing: bool, left_to_right0: bool) -> bool {
@@ -127,13 +128,19 @@ pub fn left_to_right_for_row(subrow: usize, row_increasing: bool, left_to_right0
 }
 
 impl RegionPlanCandidate {
-    fn blank(idx: usize, row_increasing: bool, l2r: bool) -> RegionPlanCandidate {
+    fn blank(
+        idx: usize,
+        row_increasing: bool,
+        left_to_right0: bool,
+        tail_escape_forbidden: bool,
+    ) -> RegionPlanCandidate {
         RegionPlanCandidate {
             this_region: idx,
             row_increasing,
-            left_to_right0: l2r,
+            left_to_right0,
             above: AdjacentRegion::None,
             below: AdjacentRegion::None,
+            tail_escape_forbidden,
         }
     }
 
@@ -214,7 +221,10 @@ impl From<PlanCostLog> for f32 {
 #[derive(Debug, Clone)]
 pub enum AdjacentRegion<T> {
     None,
+    /// The first element of the vector does not participate in the cracking of the row of adjacent stitches.
+    /// Instead it is stitched before any of the adjacent row.
     FirstUncracked(Vec<T>),
+    // The adjacent row of stitches will be cracked to accommodate these connected regions.
     Regular(Vec<T>),
 }
 
@@ -639,6 +649,7 @@ fn first_neighbor(
                     region,
                     row_increasing,
                     left_to_right0,
+                    false,
                 ))
             } else {
                 None
@@ -647,12 +658,12 @@ fn first_neighbor(
         .collect()
 }
 
-fn region_plan_candidates(idx: usize) -> Vec<RegionPlanCandidate> {
+fn region_plan_candidates(idx: usize, tail_escape_forbidden: bool) -> Vec<RegionPlanCandidate> {
     vec![
-        RegionPlanCandidate::blank(idx, false, false),
-        RegionPlanCandidate::blank(idx, false, true),
-        RegionPlanCandidate::blank(idx, true, false),
-        RegionPlanCandidate::blank(idx, true, true),
+        RegionPlanCandidate::blank(idx, false, false, tail_escape_forbidden),
+        RegionPlanCandidate::blank(idx, false, true, tail_escape_forbidden),
+        RegionPlanCandidate::blank(idx, true, false, tail_escape_forbidden),
+        RegionPlanCandidate::blank(idx, true, true, tail_escape_forbidden),
     ]
 }
 
@@ -680,7 +691,7 @@ fn zip_weirdly(
 ) -> Vec<Option<(RegionPlanCandidate, FloodStitchRegion)>> {
     plans
         .into_iter()
-        .map(|o| o.unwrap_or_else(|| RegionPlanCandidate::blank(0, true, true)))
+        .map(|o| o.unwrap_or_else(|| RegionPlanCandidate::blank(0, true, true, false)))
         .zip(regions.iter().cloned())
         .map(Some)
         .collect()

@@ -34,7 +34,15 @@ impl SearchContext {
         }
     }
 
-    pub(super) fn astar(&self) -> Option<(Vec<Node>, Cost)> {
+    /// you probably want to use
+    /// ```
+    /// # use filler::optimize::search_context::SearchContext;
+    /// # fn x(ctx:SearchContext) {
+    /// let (mut nodes,_cost) = ctx.astar().unwrap();
+    /// let winner = nodes.pop().unwrap();
+    /// # }
+    /// ```
+    pub fn astar(&self) -> Option<(Vec<Node>, Cost)> {
         astar(
             &Node::Void,
             |n| self.neighbors_of(n),
@@ -97,7 +105,7 @@ impl SearchContext {
                         .collect();
 
                     for other_idx in unstitched {
-                        for rpc in region_plan_candidates(other_idx) {
+                        for rpc in region_plan_candidates(other_idx, false) {
                             let mut new_roots = roots.clone();
                             new_roots.push(rpc.this_region);
                             let mut new_things = things.clone();
@@ -133,9 +141,8 @@ impl SearchContext {
     ) where
         F: FnMut((Node, Cost)),
     {
-        for other_candidate in region_plan_candidates(other_idx) {
-            let parent = things[region].as_ref().unwrap();
-
+        let parent = things[region].as_ref().unwrap();
+        for other_candidate in region_plan_candidates(other_idx, !parent.row_increasing) {
             let already_tail_escape = if let Some(&last_idx_below) = parent.below.last() {
                 let last_below: &RegionPlanCandidate = things[last_idx_below].as_ref().unwrap();
                 last_below.row_increasing
@@ -143,20 +150,24 @@ impl SearchContext {
                 false
             };
 
-            let impossible = already_tail_escape
+            let impossible1 = already_tail_escape
                 || (
                     other_candidate.row_increasing && !parent.row_increasing
                     // if parent is row decreasing, below gets stitched before core, so can't be a tail escape
                 );
+            let impossible2 = parent.tail_escape_forbidden
+                && parent.row_increasing
+                && other_candidate.row_increasing;
+            let impossible = impossible1 || impossible2;
+
             if !impossible {
                 let sliver = self.regions[parent.this_region].row_count < 2;
-                for new_chain in if !sliver {
+                let adjacents = if !sliver {
                     &parent.below
                 } else {
                     &parent.above
-                }
-                .possible_appends(other_idx, !parent.row_increasing)
-                {
+                };
+                for new_chain in adjacents.possible_appends(other_idx, !parent.row_increasing) {
                     let mut tmp = Vec::from(things); //things.clone();
                     tmp[other_idx] = Some(other_candidate.clone());
                     let parent = tmp[region].as_mut().unwrap();
@@ -190,9 +201,8 @@ impl SearchContext {
     ) where
         F: FnMut((Node, Cost)),
     {
-        for other_candidate in region_plan_candidates(other_idx) {
-            let parent = things[region].as_ref().unwrap();
-
+        let parent = things[region].as_ref().unwrap();
+        for other_candidate in region_plan_candidates(other_idx, parent.row_increasing) {
             let already_tail_escape = if let Some(&last_idx_above) = parent.above.last() {
                 let last_above: &RegionPlanCandidate = things[last_idx_above].as_ref().unwrap();
                 //println!("last_above.row_increasing={}", last_above.row_increasing);
@@ -201,8 +211,13 @@ impl SearchContext {
                 false
             };
 
-            let impossible =
+            let impossible1 =
                 already_tail_escape || (!other_candidate.row_increasing && parent.row_increasing);
+
+            let impossible2 = parent.tail_escape_forbidden
+                && !parent.row_increasing
+                && !other_candidate.row_increasing;
+            let impossible = impossible1 || impossible2;
 
             if !impossible {
                 for new_above in parent
