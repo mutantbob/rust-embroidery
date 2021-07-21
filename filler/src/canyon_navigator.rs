@@ -182,6 +182,7 @@ pub struct CanyonParams {
 pub enum CanyonResult {
     HitCorner(f32, f32), // dxdy, y2
     HomeRun(f32, f32),   //end_x, end_y
+    Jump(f32, f32),      // next_x, next_y
 }
 
 impl CanyonParams {
@@ -236,6 +237,13 @@ impl CanyonParams {
                     stitch_home_run_2(&mut point_list, start_xy, (x9, y9), self.run_quantum);
                     break;
                 }
+                CanyonResult::Jump(x2, y2) => {
+                    let next_xy = (x2, y2);
+                    diag.log_one_stitch(start_xy, next_xy);
+                    narrator.maybe_log(&format!("stitch point {:?}", next_xy));
+                    point_list.push(next_xy);
+                    start_xy = next_xy;
+                }
             }
         }
 
@@ -249,6 +257,30 @@ impl CanyonParams {
         }
 
         StitchTreeNode::Canyon(point_list)
+    }
+
+    /// is start_xy.x outside the bounds of plan.x_spans[row2]
+    pub fn must_be_horizontal(
+        &self,
+        start_xy: (f32, f32),
+        plan: &CanyonGeometry,
+        row2: usize,
+    ) -> Option<CanyonResult> {
+        let next_row = plan.x_spans[row2];
+        let x1 = self.x_for_col(next_row.0);
+        let x2 = self.x_for_col(next_row.1);
+
+        let (x0, y0) = start_xy;
+
+        if x0 < x1 {
+            let x9 = (x0 + self.run_quantum).min(0.5 * (x1 + x2));
+            Some(CanyonResult::Jump(x9, y0))
+        } else if x0 > x2 {
+            let x9 = (x0 - self.run_quantum).max(0.5 * (x1 + x2));
+            Some(CanyonResult::Jump(x9, y0))
+        } else {
+            None
+        }
     }
 
     #[allow(clippy::needless_return)]
@@ -293,6 +325,11 @@ impl CanyonParams {
             y1, y0, row0, self.scale_y, plan.row_count
         );*/
         if row0 < plan.row_count {
+            if let Some(answer) = self.must_be_horizontal(start_xy, plan, row0) {
+                //println!("must be horizontal {:?}", &answer);
+                return answer;
+            }
+
             let (mut min_dxdy, mut max_dxdy) =
                 match calc_dxdys(x0, y0, &plan, row0, self.scale_x, self.scale_y, diag) {
                     Ok(minmax) => minmax,
@@ -383,6 +420,12 @@ impl CanyonParams {
         ));
         if row0 >= 0 && 0. != y1b - y0 {
             let row0 = row0 as usize;
+
+            if let Some(answer) = self.must_be_horizontal(start_xy, plan, row0) {
+                //println!("must be horizontal {:?}", &answer);
+                return answer;
+            }
+
             let (mut min_dxdy, mut max_dxdy) =
                 calc_dxdys(x0, y0, &plan, row0, self.scale_x, self.scale_y, diag).unwrap();
 
@@ -1090,6 +1133,109 @@ mod test {
             let (col1, col2) = cg.x_spans[row as usize];
             assert!(col1 as f32 <= col, "x={} too low < {}", col, col1);
             assert!(col <= col2 as f32, "x={} too high > {}", col, col2);
+        }
+    }
+
+    #[test]
+    fn test_horiz_1() {
+        let params = CanyonParams {
+            scale_x: 1.0,
+            scale_y: 1.0,
+            run_quantum: 4.0,
+        };
+
+        let mut x_spans: Vec<_> = (0..11).map(|_row| (0, 20)).collect();
+
+        x_spans.extend((11..20).map(|_row| (9, 20)));
+
+        let geom = CanyonGeometry {
+            min_row: 0,
+            row_count: x_spans.len(),
+            x_spans,
+            row_increasing: false,
+            row0_left_to_right: false,
+        };
+
+        assert_eq!(
+            (20., -19.),
+            geom.first_stitch_point(|row| params.y_for_row(row), params.scale_x)
+        );
+
+        let result = params.calculate_run(
+            (0., -10.),
+            &geom,
+            &mut Narrator::none(),
+            &mut SVGCanyonDiagram::none(),
+        );
+
+        match result {
+            StitchTreeNode::Canyon(stitches) => {
+                let mut iter = stitches.iter();
+
+                while let Some(&(x, y)) = iter.next() {
+                    if x < params.x_for_col(9) {
+                        assert_eq!(y, -10.);
+                    } else {
+                        break;
+                    }
+                }
+            }
+
+            StitchTreeNode::Empty => panic!("expected Plain, not {:?}", StitchTreeNode::Empty),
+            StitchTreeNode::Plain(_) => panic!("expected Canyon, not {:?}", "Plain"),
+            StitchTreeNode::SubRegion(_, _) => panic!("expected Plain, not {:?}", "SubRegion"),
+        }
+    }
+
+    #[test]
+    fn test_horiz_2() {
+        let params = CanyonParams {
+            scale_x: 1.0,
+            scale_y: 1.0,
+            run_quantum: 4.0,
+        };
+
+        let mut x_spans: Vec<_> = (0..10).map(|_row| (9, 20)).collect();
+
+        x_spans.extend((10..20).map(|_row| (0, 20)));
+
+        let geom = CanyonGeometry {
+            min_row: 0,
+            row_count: x_spans.len(),
+            x_spans,
+            row_increasing: true,
+            row0_left_to_right: false,
+        };
+
+        assert_eq!(
+            (20., 0.),
+            geom.first_stitch_point(|row| params.y_for_row(row), params.scale_x)
+        );
+
+        let result = params.calculate_run(
+            (0., -10.),
+            &geom,
+            &mut Narrator::none(),
+            &mut SVGCanyonDiagram::none(),
+        );
+
+        match result {
+            StitchTreeNode::Canyon(stitches) => {
+                println!("{:?}", &stitches);
+                let mut iter = stitches.iter();
+
+                while let Some(&(x, y)) = iter.next() {
+                    if x < params.x_for_col(9) {
+                        assert_eq!(y, -10.);
+                    } else {
+                        break;
+                    }
+                }
+            }
+
+            StitchTreeNode::Empty => panic!("expected Canyon, not Empty"),
+            StitchTreeNode::Plain(_) => panic!("expected Canyon, not {:?}", "Plain"),
+            StitchTreeNode::SubRegion(_, _) => panic!("expected Canyon, not {:?}", "SubRegion"),
         }
     }
 }
