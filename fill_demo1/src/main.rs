@@ -308,9 +308,7 @@ fn mission_backfill_test_1(csv_fname: &str, svg_fname: &str) -> Result<(), Error
     );
     println!("stitch tree {:#?}", tree);
 
-    let mut stitch_points = Vec::<(f32, f32)>::new();
-    tree.transfer(&mut stitch_points);
-    stitch_point_iter(&mut es, stitch_points)?;
+    stitch_point_iter(&mut es, tree)?;
 
     es.next_color()?;
 
@@ -371,9 +369,7 @@ fn mission_backfill_test_2(csv_fname: &str, svg_fname: &str) -> Result<(), Error
     );
     println!("stitch tree {:#?}", tree);
 
-    let mut stitch_points = Vec::<(f32, f32)>::new();
-    tree.transfer(&mut stitch_points);
-    stitch_point_iter(&mut es, stitch_points)?;
+    stitch_point_iter(&mut es, tree)?;
 
     es.next_color()?;
 
@@ -435,9 +431,7 @@ fn mission_backfill_test_3(csv_fname: &str, svg_fname: &str) -> Result<(), Error
     );
     println!("stitch tree {:#?}", tree);
 
-    let mut stitch_points = Vec::<(f32, f32)>::new();
-    tree.transfer(&mut stitch_points);
-    stitch_point_iter(&mut es, stitch_points)?;
+    stitch_point_iter(&mut es, tree)?;
 
     es.next_color()?;
 

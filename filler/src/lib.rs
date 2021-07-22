@@ -403,7 +403,7 @@ pub fn image_to_stitches3(
             }
         */
 
-        node.transfer(stitch_points);
+        stitch_points.extend(node);
     }
 }
 
@@ -453,7 +453,7 @@ pub fn bridge_from_baste_maze_to_flood_start(
             diag.set_start_point(&geom, tack[idx0], |xy| xy);
             let run = params.calculate_run(tack[idx0], &geom, &mut Narrator::stdout(), &mut diag);
             println!("baste to stitch [{}]", run.count_points());
-            run.transfer(&mut stitch_points);
+            stitch_points.extend(run);
         }
 
         StitchTreeNode::Plain(stitch_points)

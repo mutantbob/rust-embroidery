@@ -41,20 +41,8 @@ impl StitchTreeNode {
         self.ref_last_point().copied()
     }
 
-    pub fn transfer(self, dst: &mut Vec<(f32, f32)>) {
-        match self {
-            StitchTreeNode::Empty => {}
-            StitchTreeNode::Plain(mut points) | StitchTreeNode::Canyon(mut points) => {
-                dst.append(&mut points)
-            }
-            StitchTreeNode::SubRegion(_tag, tree) => tree.transfer(dst),
-        }
-    }
-
     pub fn into_point_list(self) -> Vec<(f32, f32)> {
-        let mut rval: Vec<(f32, f32)> = Vec::new();
-        self.transfer(&mut rval);
-        rval
+        self.into_iter().collect()
     }
 
     pub fn as_subregion(&self) -> Option<(usize, &StitchTree)> {
@@ -64,14 +52,9 @@ impl StitchTreeNode {
         }
     }
 
-    /*
-       pub fn iter(&self)
-           -> StitchTreeNodeIter
-       {
-           StitchTreeNodeIter::new(&self)
-       }
-
-    */
+    pub fn iter(&self) -> StitchTreeNodeIter {
+        StitchTreeNodeIter::new(&self)
+    }
 }
 
 impl Debug for StitchTreeNode {
@@ -87,39 +70,50 @@ impl Debug for StitchTreeNode {
     }
 }
 
-//
-/*
-pub struct StitchTreeNodeIter<'a>
-{
-    base: &'a StitchTreeNode,
-    cursor:usize,
-    sub: Option<Box<dyn Iterator<Item=&'a(f32,f32)>>>,
+impl<'a> IntoIterator for &'a StitchTreeNode {
+    type Item = &'a (f32, f32);
+    type IntoIter = StitchTreeNodeIter<'a>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
+    }
 }
 
-impl<'a> StitchTreeNodeIter<'a>
-{
-    pub fn new(node:&'a StitchTreeNode)
-        ->StitchTreeNodeIter<'a>
-    {
+impl IntoIterator for StitchTreeNode {
+    type Item = (f32, f32);
+    type IntoIter = StitchTreeNodeIter2;
+
+    fn into_iter(self) -> Self::IntoIter {
+        StitchTreeNodeIter2::new(self)
+    }
+}
+
+//
+
+pub struct StitchTreeNodeIter<'a> {
+    base: &'a StitchTreeNode,
+    cursor: usize,
+    sub: Option<Box<dyn 'a + Iterator<Item = &'a (f32, f32)>>>,
+}
+
+impl<'a> StitchTreeNodeIter<'a> {
+    pub fn new(node: &'a StitchTreeNode) -> StitchTreeNodeIter<'a> {
         StitchTreeNodeIter {
             base: node,
-            cursor:0,
+            cursor: 0,
             sub: None,
         }
     }
 }
 
-impl<'a> Iterator for StitchTreeNodeIter<'a>
-{
-    type Item=&'a (f32,f32);
+impl<'a> Iterator for StitchTreeNodeIter<'a> {
+    type Item = &'a (f32, f32);
 
-    fn next(&mut self)
-        -> Option<Self::Item>
-    {
+    fn next(&mut self) -> Option<Self::Item> {
         loop {
-            if let Some(mut sub) = &self.sub {
+            if let Some(sub) = self.sub.as_mut() {
                 if let Some(rval) = sub.next() {
-                    return Some(rval)
+                    return Some(rval);
                 } else {
                     self.sub = None;
                 }
@@ -127,15 +121,14 @@ impl<'a> Iterator for StitchTreeNodeIter<'a>
 
             match self.base {
                 StitchTreeNode::Empty => return None,
-                StitchTreeNode::Plain(points)
-                |StitchTreeNode::Canyon(points)=> {
-                    if self.cursor==0 {
+                StitchTreeNode::Plain(points) | StitchTreeNode::Canyon(points) => {
+                    if self.cursor == 0 {
                         self.sub = Some(Box::new(points.iter()));
-                        self.cursor=1;
+                        self.cursor = 1;
                     } else {
                         return None;
                     }
-                },
+                }
                 StitchTreeNode::SubRegion(_, nodes) => {
                     if self.cursor < nodes.nodes.len() {
                         self.sub = Some(Box::new(nodes.nodes[self.cursor].iter()));
@@ -149,7 +142,34 @@ impl<'a> Iterator for StitchTreeNodeIter<'a>
     }
 }
 
- */
+//
+
+pub struct StitchTreeNodeIter2 {
+    // base: StitchTreeNode,
+    // cursor:usize,
+    sub: Box<dyn Iterator<Item = (f32, f32)>>,
+}
+
+impl StitchTreeNodeIter2 {
+    pub fn new(node: StitchTreeNode) -> StitchTreeNodeIter2 {
+        let sub: Box<dyn Iterator<Item = (f32, f32)>> = match node {
+            StitchTreeNode::Empty => Box::new(std::iter::empty()),
+            StitchTreeNode::Canyon(stitches) | StitchTreeNode::Plain(stitches) => {
+                Box::new(stitches.into_iter())
+            }
+            StitchTreeNode::SubRegion(_, tree) => Box::new(tree.into_iter()),
+        };
+        StitchTreeNodeIter2 { sub }
+    }
+}
+
+impl<'a> Iterator for StitchTreeNodeIter2 {
+    type Item = (f32, f32);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        self.sub.next()
+    }
+}
 
 //
 
@@ -172,11 +192,7 @@ impl StitchTree {
         None
     }
 
-    pub fn last_from2(nodes: &[StitchTreeNode]) -> Option<(f32, f32)>
-// where
-     // I:IntoIterator<Item=StitchTreeFlavor>,
-     // <I as std::iter::IntoIterator>::IntoIter: std::iter::DoubleEndedIterator
-    {
+    pub fn last_from2(nodes: &[StitchTreeNode]) -> Option<(f32, f32)> {
         let iter = nodes.iter();
         for node in iter.rev() {
             if let Some(p) = node.last_point() {
@@ -186,14 +202,51 @@ impl StitchTree {
         None
     }
 
-    pub fn transfer(self, dst: &mut Vec<(f32, f32)>) {
-        for node in self.nodes {
-            node.transfer(dst);
-        }
-    }
-
     pub fn count_points(&self) -> usize {
         self.nodes.iter().map(|n| n.count_points()).sum()
+    }
+}
+
+impl IntoIterator for StitchTree {
+    type Item = (f32, f32);
+    type IntoIter = StitchTreeIterator;
+
+    fn into_iter(self) -> Self::IntoIter {
+        StitchTreeIterator::new(self.nodes)
+    }
+}
+
+pub struct StitchTreeIterator {
+    iter: <Vec<StitchTreeNode> as IntoIterator>::IntoIter,
+    curr: Option<<StitchTreeNode as IntoIterator>::IntoIter>,
+}
+
+impl StitchTreeIterator {
+    pub fn new(nodes: Vec<StitchTreeNode>) -> StitchTreeIterator {
+        StitchTreeIterator {
+            iter: nodes.into_iter(),
+            curr: None,
+        }
+    }
+}
+
+impl Iterator for StitchTreeIterator {
+    type Item = (f32, f32);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        loop {
+            if let Some(iter) = self.curr.as_mut() {
+                if let Some(rval) = iter.next() {
+                    return Some(rval);
+                }
+            }
+            let tmp = self.iter.next();
+            if let Some(curr) = tmp {
+                self.curr = Some(curr.into_iter());
+            } else {
+                return None;
+            }
+        }
     }
 }
 
@@ -354,7 +407,7 @@ impl FloodStitchPlan {
         D: CanyonDiagnostic,
     {
         let tree = self.stitch_(plan, x_scale, canyon_pre, diag);
-        tree.transfer(point_list);
+        point_list.extend(tree);
     }
 
     pub fn stitch_<D>(

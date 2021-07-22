@@ -932,7 +932,6 @@ mod test {
         };
         let plan = FloodStitchIdea::new(r1, vec![], vec![], 0).into_plan(true, false);
 
-        let mut point_list: Vec<(f32, f32)> = Vec::new();
         let pitch = 1.;
         let xy1 = (42. * pitch, -10. * pitch);
         let canyon: CanyonGeometry = CanyonGeometry::concat(&plan);
@@ -945,7 +944,7 @@ mod test {
             &mut super::Narrator::none(),
             &mut SVGCanyonDiagram::new("/tmp/canyon_test1.svg"),
         );
-        node.transfer(&mut point_list);
+        let point_list = node.into_point_list();
 
         //panic!("debug {:?}", point_list);
 
