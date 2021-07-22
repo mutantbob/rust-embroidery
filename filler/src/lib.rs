@@ -630,7 +630,16 @@ impl<'c> Narrator<'c> {
         }
     }
 
-    pub fn maybe_log(&mut self, msg: &str) {
+    pub fn maybe_log<F>(&mut self, msg: F)
+    where
+        F: Fn() -> String,
+    {
+        if let Ok(ref mut fh) = self.file_handle {
+            let _ = Narrator::under(fh, &msg());
+        }
+    }
+
+    pub fn maybe_log_str(&mut self, msg: &str) {
         if let Ok(ref mut fh) = self.file_handle {
             let _ = Narrator::under(fh, msg);
         }

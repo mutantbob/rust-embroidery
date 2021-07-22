@@ -15,7 +15,6 @@ use crate::svg_diag::SVGCanyonDiagram;
 use crate::Narrator;
 use pathfinding::directed::astar::astar;
 use pathfinding::num_traits::Zero;
-use std::fmt::Write;
 
 pub struct SearchContext {
     pub(crate) regions: Vec<FloodStitchRegion>,
@@ -463,7 +462,6 @@ impl SearchContext {
 
         //println!("cracks = {:?}", cracks);
 
-        let mut msg = String::from("(");
         let (start_col, end_col) = if left_to_right {
             x_span
         } else {
@@ -529,7 +527,6 @@ impl SearchContext {
         let dc2dx = |dc: i32| -> f32 { dc as f32 * scale_x };
 
         let d1 = dc2dx(x_span.1 - x_span.0);
-        write!(msg, " - {} ) ", d1).unwrap();
         sum.log.push(PlanCostLog::Rollback(-d1));
 
         //println!("{}\n}}", msg);

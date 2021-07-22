@@ -198,12 +198,12 @@ impl CanyonParams {
         D: CanyonDiagnostic,
     {
         //println!("{:?}", meta);
-        narrator.maybe_log(&format!("calculate_run( start={:?},", start_xy));
-        narrator.maybe_log(&format!("\t{:?},...)", &meta));
+        narrator.maybe_log(|| format!("calculate_run( start={:?},", start_xy));
+        narrator.maybe_log(|| format!("\t{:?},...)", &meta));
 
         let mut point_list = Vec::new();
         loop {
-            narrator.maybe_log(&format!("increasing? {}", meta.row_increasing));
+            narrator.maybe_log(|| format!("increasing? {}", meta.row_increasing));
             // this next bit is backwards, because if the region is stitched row_increasing,
             // then the canyon run to get there will be row_decreasing?
             let cr: CanyonResult = if meta.row_increasing {
@@ -211,23 +211,25 @@ impl CanyonParams {
             } else {
                 self.one_pass_increasing(start_xy, &meta, narrator, diag)
             };
-            narrator.maybe_log(&format!("one_pass({}) = {:?}", meta.row_increasing, cr));
+            narrator.maybe_log(|| format!("one_pass({}) = {:?}", meta.row_increasing, cr));
             match cr {
                 CanyonResult::HitCorner(dxdy, y4) => {
                     let (x0, y0) = start_xy;
                     let max_dy = y4 - y0;
                     let (dx, dy) =
                         calc_clamped_dx_dy_for_length(self.run_quantum, dxdy, max_dy, narrator);
-                    narrator.maybe_log(&format!(
-                        "dx={}; dy={}; y4={}; max_dy={}; run_quantum={}",
-                        dx, dy, y4, max_dy, self.run_quantum
-                    ));
+                    narrator.maybe_log(|| {
+                        format!(
+                            "dx={}; dy={}; y4={}; max_dy={}; run_quantum={}",
+                            dx, dy, y4, max_dy, self.run_quantum
+                        )
+                    });
                     let y1 = y0 + dy;
                     let next_xy = (x0 + dx, y1);
 
                     diag.log_one_stitch(start_xy, next_xy);
 
-                    narrator.maybe_log(&format!("stitch point {:?}", next_xy));
+                    narrator.maybe_log(|| format!("stitch point {:?}", next_xy));
                     point_list.push(next_xy);
                     start_xy = next_xy;
                 }
@@ -240,7 +242,7 @@ impl CanyonParams {
                 CanyonResult::Jump(x2, y2) => {
                     let next_xy = (x2, y2);
                     diag.log_one_stitch(start_xy, next_xy);
-                    narrator.maybe_log(&format!("stitch point {:?}", next_xy));
+                    narrator.maybe_log(|| format!("stitch point {:?}", next_xy));
                     point_list.push(next_xy);
                     start_xy = next_xy;
                 }
@@ -294,7 +296,7 @@ impl CanyonParams {
     where
         D: CanyonDiagnostic,
     {
-        narrator.maybe_log(&format!("one_pass_increasing(,{:?},", start_xy));
+        narrator.maybe_log(|| format!("one_pass_increasing(,{:?},", start_xy));
 
         let (x0, y0) = start_xy;
         //println!("calculate_run(,{:?},", start_xy);
@@ -308,18 +310,17 @@ impl CanyonParams {
             }
         }
 
-        narrator.maybe_log(&format!(
-            "goal is row {}; y {}",
-            plan.row_count - 1,
-            y_for_subrow(plan.row_count as i32 - 1)
-        ));
+        narrator.maybe_log(|| {
+            format!(
+                "goal is row {}; y {}",
+                plan.row_count - 1,
+                y_for_subrow(plan.row_count as i32 - 1)
+            )
+        });
 
         let y1 = y_for_subrow(0);
         let mut row0 = max(0, 1 + ((y1 - y0) / self.scale_y + 0.00001).floor() as i32) as usize;
-        narrator.maybe_log(&format!(
-            "row for {}-{} = ({}-1) *{}  ",
-            y1, y0, row0, self.scale_y
-        ));
+        narrator.maybe_log(|| format!("row for {}-{} = ({}-1) *{}  ", y1, y0, row0, self.scale_y));
         /*println!(
             "row for {}-{} = ({}-1) *{}  ;\t <{}",
             y1, y0, row0, self.scale_y, plan.row_count
@@ -356,19 +357,22 @@ impl CanyonParams {
                 for i in (row0)..plan.row_count {
                     let (min, max) =
                         calc_dxdys(x0, y0, &plan, i, self.scale_x, self.scale_y, diag).unwrap();
-                    narrator.maybe_log(&format!("dx/dy in [{} .. {}]", min, max));
+                    narrator.maybe_log(|| format!("dx/dy in [{} .. {}]", min, max));
 
                     if max < min_dxdy {
                         let y2 = y_for_subrow(i as i32 - 1);
-                        narrator.maybe_log(&format!(
-                            "hit corner max={}<{} ; y2={}; row={}+{}",
-                            max, min_dxdy, y2, plan.min_row, i
-                        ));
+                        narrator.maybe_log(|| {
+                            format!(
+                                "hit corner max={}<{} ; y2={}; row={}+{}",
+                                max, min_dxdy, y2, plan.min_row, i
+                            )
+                        });
                         return CanyonResult::HitCorner(min_dxdy, y2);
                     } else if min > max_dxdy {
                         let y2 = y_for_subrow(i as i32 - 1);
-                        narrator
-                            .maybe_log(&format!("hit corner min={}>{} ; row={}", min, max_dxdy, i));
+                        narrator.maybe_log(|| {
+                            format!("hit corner min={}>{} ; row={}", min, max_dxdy, i)
+                        });
                         return CanyonResult::HitCorner(max_dxdy, y2);
                     }
 
@@ -402,7 +406,7 @@ impl CanyonParams {
         D: CanyonDiagnostic,
     {
         let (x0, y0) = start_xy;
-        narrator.maybe_log(&format!("one_pass_decreasing(,{:?},", start_xy));
+        narrator.maybe_log(|| format!("one_pass_decreasing(,{:?},", start_xy));
         let y_for_world = |row: i32| -(row as f32 * self.scale_y);
         let y_for_subrow = |row| y_for_world(plan.min_row + row);
 
@@ -410,14 +414,11 @@ impl CanyonParams {
         let row0 = ((y1 - y0) / self.scale_y - 0.00001).ceil() as i32 - 1;
         let row0 = min(plan.row_count as i32 - 1, row0);
 
-        narrator.maybe_log(&format!("goal is row {}; y {}", 0, y1));
+        narrator.maybe_log(|| format!("goal is row {}; y {}", 0, y1));
 
         let y1b = y_for_subrow(row0);
 
-        narrator.maybe_log(&format!(
-            "row for {} = {} *{} +{}",
-            y0, row0, self.scale_y, y1
-        ));
+        narrator.maybe_log(|| format!("row for {} = {} *{} +{}", y0, row0, self.scale_y, y1));
         if row0 >= 0 && 0. != y1b - y0 {
             let row0 = row0 as usize;
 
@@ -435,11 +436,13 @@ impl CanyonParams {
 
                 if max < min_dxdy {
                     let y2 = y_for_subrow(i as i32);
-                    narrator.maybe_log(&format!("hit corner max={}<{} ; row={}", max, min_dxdy, i));
+                    narrator
+                        .maybe_log(|| format!("hit corner max={}<{} ; row={}", max, min_dxdy, i));
                     return CanyonResult::HitCorner(min_dxdy, y2);
                 } else if min > max_dxdy {
                     let y2 = y_for_subrow(i as i32);
-                    narrator.maybe_log(&format!("hit corner min={}>{} ; row={}", min, max_dxdy, i));
+                    narrator
+                        .maybe_log(|| format!("hit corner min={}>{} ; row={}", min, max_dxdy, i));
                     return CanyonResult::HitCorner(max_dxdy, y2);
                 }
 
@@ -467,14 +470,14 @@ impl CanyonParams {
         max_dxdy: f32,
         // narrator: &mut Narrator
     ) -> CanyonResult {
-        // narrator.maybe_log(&format!("handle_tail({:?},,{},{}", start_xy, min_dxdy, max_dxdy));
+        // narrator.maybe_log(||format!("handle_tail({:?},,{},{}", start_xy, min_dxdy, max_dxdy));
 
         let (x9, y9) =
             plan.first_stitch_point(|row| (0. - row as f32 * self.scale_y), self.scale_x);
-        // narrator.maybe_log(&format!("region first_stitch_point = {},{} / canyon end", x9,y9));
+        // narrator.maybe_log(||format!("region first_stitch_point = {},{} / canyon end", x9,y9));
 
         let dxdy = (x9 - start_xy.0) / (y9 - start_xy.1);
-        // narrator.maybe_log(&format!("dxdy   {} <=? {} <=? {}", min_dxdy, dxdy, max_dxdy));
+        // narrator.maybe_log(||format!("dxdy   {} <=? {} <=? {}", min_dxdy, dxdy, max_dxdy));
 
         if dxdy < min_dxdy {
             return CanyonResult::HitCorner(min_dxdy, y9);
@@ -687,7 +690,7 @@ fn calc_clamped_dx_dy_for_length(
     let (dx, dy) = calc_dx_dy_for_length(length, dxdy);
 
     if max_dy < 0.0 {
-        narrator.maybe_log(&format!("raw dx={}, dy={}, max_dy={}", dx, dy, max_dy));
+        narrator.maybe_log(|| format!("raw dx={}, dy={}, max_dy={}", dx, dy, max_dy));
         if dy.abs() > max_dy.abs() {
             let dy2 = max_dy;
             let dx = dx * dy2 / dy;
@@ -773,25 +776,29 @@ impl CanyonGeometryPlus {
     ) -> CanyonGeometryPlus {
         match self {
             CanyonGeometryPlus::None => {
-                narrator.maybe_log("no canyon_pre");
+                narrator.maybe_log_str("no canyon_pre");
                 CanyonGeometryPlus::None
             }
             CanyonGeometryPlus::Start(xy) => {
-                narrator.maybe_log(&format!(
-                    "canyon_pre := ({:?}, from_single_region({:#?}, {}, {})",
-                    xy, region, row_increasing, row0_left_to_right
-                ));
+                narrator.maybe_log(|| {
+                    format!(
+                        "canyon_pre := ({:?}, from_single_region({:#?}, {}, {})",
+                        xy, region, row_increasing, row0_left_to_right
+                    )
+                });
                 CanyonGeometryPlus::Complex(
                     xy,
                     CanyonGeometry::from_single_region(&region, row_increasing, row0_left_to_right),
                 )
             }
             CanyonGeometryPlus::Complex(start_xy, canyon_pre) => {
-                narrator.maybe_log(&format!("canyon_pre is {:#?}", canyon_pre));
-                narrator.maybe_log(&format!(
-                    "canyon_pre := ({:?}, canyon_pre.preconcatenated({:#?}, {}) )",
-                    start_xy, region, row_increasing
-                ));
+                narrator.maybe_log(|| format!("canyon_pre is {:#?}", canyon_pre));
+                narrator.maybe_log(|| {
+                    format!(
+                        "canyon_pre := ({:?}, canyon_pre.preconcatenated({:#?}, {}) )",
+                        start_xy, region, row_increasing
+                    )
+                });
 
                 CanyonGeometryPlus::Complex(
                     start_xy,
@@ -810,25 +817,29 @@ impl CanyonGeometryPlus {
     ) -> CanyonGeometryPlus {
         match self {
             CanyonGeometryPlus::None => {
-                narrator.maybe_log("no canyon_pre");
+                narrator.maybe_log_str("no canyon_pre");
                 CanyonGeometryPlus::None
             }
             CanyonGeometryPlus::Start(xy) => {
-                narrator.maybe_log(&format!(
-                    "canyon_pre := ({:?}, from_single_region({:#?}, {}, {})",
-                    xy, region, row_increasing, row0_left_to_right
-                ));
+                narrator.maybe_log(|| {
+                    format!(
+                        "canyon_pre := ({:?}, from_single_region({:#?}, {}, {})",
+                        xy, region, row_increasing, row0_left_to_right
+                    )
+                });
                 CanyonGeometryPlus::Complex(
                     xy,
                     CanyonGeometry::from_single_region(&region, row_increasing, row0_left_to_right),
                 )
             }
             CanyonGeometryPlus::Complex(start_xy, canyon_pre) => {
-                narrator.maybe_log(&format!("canyon_pre is {:#?}", canyon_pre));
-                narrator.maybe_log(&format!(
-                    "canyon_pre := ({:?}, canyon_pre.concatenated({:#?}) )",
-                    start_xy, region
-                ));
+                narrator.maybe_log(|| format!("canyon_pre is {:#?}", canyon_pre));
+                narrator.maybe_log(|| {
+                    format!(
+                        "canyon_pre := ({:?}, canyon_pre.concatenated({:#?}) )",
+                        start_xy, region
+                    )
+                });
 
                 CanyonGeometryPlus::Complex(start_xy, canyon_pre.concatenated(region))
             }
@@ -875,13 +886,15 @@ impl CanyonPrelude {
                 )
             };
             let count = tree.count_points();
-            narrator.maybe_log(&format!(
+            narrator.maybe_log(|| {
+                format!(
                 "canyon run; starts {:?}, ends {:?}, added {} stitches, resume stitching at {:?}",
                 cursor_xy,
                 tree.last_point(), // XXX fix this
                 count,
                 debug_next_point
-            ));
+            )
+            });
             Some(tree)
         } else {
             None
@@ -1109,7 +1122,7 @@ mod test {
         };
 
         let mut narrator = Narrator::none();
-        narrator.maybe_log("test");
+        narrator.maybe_log_str("test");
         let x = params.calculate_run(
             (2.0 / 0.27, -2.43 / 0.27),
             &cg,
