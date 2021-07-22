@@ -1,15 +1,12 @@
 use crate::canyon_navigator::CanyonGeometryPlus;
 use crate::cracked_row::CrackDirection::*;
 use crate::cracked_row::{crack_stitch_points, index_to_crack};
-use crate::flood_fill::test::debug_harvest_subregion_first_stitches;
 use crate::flood_fill::FloodStitchRegion;
 use crate::flood_stitch_plan::StitchTreeNode::*;
-use crate::flood_stitch_plan::{
-    sequence_regions, FloodStitchIdea, FloodStitchPlan, StitchTreeNode,
-};
+use crate::flood_stitch_plan::{FloodStitchIdea, StitchTreeNode};
 use crate::pixel_run::{find_horiz_runs, PixelRun};
 use crate::svg_diag::SVGCanyonDiagram;
-use crate::{Narrator, RGBImage, StitchFillPattern, StitchFillPlan};
+use crate::{RGBImage, StitchFillPattern, StitchFillPlan};
 use embroidery_stitcher::{EmbroideryStitcher, StitchSink, ThreadColor};
 
 #[test]
@@ -123,35 +120,6 @@ fn backwards_4() -> Vec<(f32, f32)> {
     let y = 7.6;
     let stitch_points = vec![(3., y), (2., y), (1., y), (0., y)];
     stitch_points
-}
-
-#[test]
-fn test_crackings_1() {
-    let region0_ = rectangular_pixel_run(10, 20, 0, 10);
-    let region0 = FloodStitchRegion::new(&region0_);
-
-    {
-        let plan: FloodStitchPlan =
-            FloodStitchIdea::new(region0.clone(), vec![], vec![], 0).into_plan(true, true);
-
-        let x = plan.cracks_for_row(0, 0.1, &mut Narrator::none());
-        assert_eq!(0, x.cracks.len());
-    }
-
-    let region1 = rectangular_pixel_run(15, 30, 10, 20);
-
-    {
-        let (idea, _orphans) = sequence_regions(
-            vec![region0, FloodStitchRegion::new(&region1)],
-            &None,
-            &mut None,
-        )
-        .unwrap();
-
-        let plan = idea.into_plan(true, true);
-        let x = plan.cracks_for_row(plan.region.row_count - 1, 0.1, &mut Narrator::none());
-        assert_eq!(1, x.cracks.len());
-    }
 }
 
 fn assert_monotonous(prefix: &str, seq: Vec<f32>) {
@@ -388,112 +356,4 @@ pub fn rectangular_pixel_run(x1: i32, x2: i32, y1: i32, y2: i32) -> Vec<PixelRun
             max_x: x2,
         })
         .collect()
-}
-
-#[test]
-pub fn test_single_line_surrounded_cracks() {
-    let y0 = 0;
-    let y1 = 5;
-    let y2 = y1 + 1;
-    let y3 = 10;
-    let regions = vec![
-        FloodStitchRegion::new(&rectangular_pixel_run(0, 7, y0, y1)),
-        FloodStitchRegion::new(&rectangular_pixel_run(10, 17, y0, y1)),
-        FloodStitchRegion::new(&rectangular_pixel_run(0, 40, y1, y2)),
-        FloodStitchRegion::new(&rectangular_pixel_run(5, 10, y2, y3)),
-    ];
-
-    let (idea, _orphans) = sequence_regions(regions, &None, &mut None).unwrap();
-
-    println!("{:#?}", &idea);
-
-    let pitch = 1.;
-
-    let plan = StitchFillPlan::new(0.0, pitch, StitchFillPattern::tatami(4.), 0.);
-
-    let tree = idea.into_plan(true, true).stitch_(
-        &plan,
-        pitch,
-        CanyonGeometryPlus::None,
-        &mut SVGCanyonDiagram::none(),
-    );
-    println!("{:#?}", tree);
-
-    dump_stitches(tree);
-}
-
-#[test]
-pub fn test_single_line_surrounded_cracks2() {
-    let y0 = 0;
-    let y1 = 5;
-    let y2 = y1 + 1;
-    let y3 = 10;
-    let regions = vec![
-        // FloodStitchRegion::new(&rectangular_pixel_run(0,7, y0,y1)),
-        FloodStitchRegion::new(&rectangular_pixel_run(10, 17, y0, y1)),
-        FloodStitchRegion::new(&rectangular_pixel_run(20, 47, y0, y1)),
-        FloodStitchRegion::new(&rectangular_pixel_run(0, 40, y1, y2)),
-        FloodStitchRegion::new(&rectangular_pixel_run(1, 60, y2, y3)),
-    ];
-
-    let (stitch_idea, _orphans) = sequence_regions(regions, &None, &mut None).unwrap();
-
-    println!("{:?}", &stitch_idea);
-
-    assert_eq!(stitch_idea.tag, 0);
-    {
-        assert_eq!(stitch_idea.successors.len(), 1);
-        let s2 = &stitch_idea.successors[0];
-        assert_eq!(s2.tag, 2);
-        assert_eq!(s2.predecessors.len(), 0);
-        assert_eq!(s2.successors.len(), 2);
-        assert_eq!(s2.successors[0].tag, 3);
-        assert_eq!(s2.successors[1].tag, 1);
-
-        let plan2 = s2.clone().into_plan(
-            stitch_idea.region.left_to_right_for_other(true, &s2.region),
-            true,
-        );
-        assert_eq!(plan2.row_left_to_right(0), false);
-    }
-
-    let pitch = 1.;
-
-    let fill_plan = StitchFillPlan::new(0.0, pitch, StitchFillPattern::tatami(4.), 0.);
-
-    let flood_plan = stitch_idea.into_plan(true, true);
-    assert_eq!(flood_plan.row_left_to_right(0), true);
-    assert_eq!(flood_plan.row_left_to_right(y1 as usize), false);
-    let tree = flood_plan.stitch_(
-        &fill_plan,
-        pitch,
-        CanyonGeometryPlus::None,
-        &mut SVGCanyonDiagram::none(),
-    );
-
-    println!("{:#?}", &tree);
-
-    {
-        let x1 = tree
-            .as_subregion()
-            .and_then(|(_tag, tree0)| tree0.nodes[2].as_subregion());
-        let (tag, subnodes) = x1.unwrap();
-
-        assert_eq!(tag, 2);
-
-        for subnode in &subnodes.nodes {
-            match subnode {
-                SubRegion(tag2, _) => println!("subregion({}, _)", tag2),
-                Empty => {}
-                Plain(stitches) => println!("plain ({:?})", stitches),
-                Canyon(_) => println!("canyon"),
-            }
-        }
-
-        let region_stitches: Vec<(usize, Option<(f32, f32)>)> =
-            debug_harvest_subregion_first_stitches(subnodes);
-        println!(" first stitches of regions = {:?}", region_stitches);
-    }
-
-    dump_stitches(tree);
 }

@@ -10,6 +10,7 @@ pub mod canyon_navigator;
 pub mod cracked_row;
 pub mod flood_fill;
 pub mod flood_stitch_plan;
+pub mod old;
 pub mod optimize;
 pub mod pixel_run;
 pub mod svg_diag;
@@ -18,31 +19,12 @@ pub use baste_maze::baste_maze;
 #[cfg(feature = "canyon-debug")]
 use canyon_debug::SVGCanyonDebug;
 use canyon_navigator::{CanyonGeometry, CanyonGeometryPlus, CanyonParams};
-use flood_fill::{ScaleInfo, L2};
-use flood_stitch_plan::{assemble_contiguous_regions, FloodStitchPlan, StitchTreeNode};
+use flood_fill::L2;
+use flood_stitch_plan::{FloodStitchPlan, StitchTreeNode};
 use optimize::optimize_stitches;
+use svg_diag::CanyonDiagnostic;
 #[cfg(not(feature = "canyon-debug"))]
 use svg_diag::SVGCanyonDiagram;
-use svg_diag::{CanyonDiagnostic, NoCanyonDiagram, SVGRegionDebug};
-
-/*pub fn stitch_point_list(
-    es: &mut EmbroideryStitcher,
-    point_list: &mut Vec<(f32, f32)>,
-) -> Result<(), std::io::Error> {
-    let mut first: bool = true;
-    for p in (&point_list).iter() {
-        if first {
-            es.jump(*p)?;
-            first = false;
-        } else {
-            es.stitch(*p)?;
-        }
-    }
-
-    point_list.clear();
-
-    Ok(())
-}*/
 
 ///
 /// If you are having problems with
@@ -266,68 +248,6 @@ impl std::ops::Index<(i32, i32)> for RGBImage {
     }
 }
 
-pub fn image_to_stitches(
-    stitch_points: &mut Vec<(f32, f32)>,
-    img: RGBImage,
-    color: (u8, u8, u8),
-    plan: &StitchFillPlan,
-    x_scale: f32,
-    do_baste_maze: bool,
-) {
-    println!("regionize");
-    let mut regions = flood_fill::regionize(&img, color);
-    println!("{:?}", regions);
-
-    let mut region_debug = SVGRegionDebug::new("/tmp/sequence.svg").ok();
-
-    let mut tack = if do_baste_maze {
-        let tack: Vec<(f32, f32)> =
-            baste_maze(&img, (0, 0, 255), (plan.pitch / x_scale * 8.) as usize, 8);
-        let tack: Vec<(f32, f32)> = tack
-            .iter()
-            .map(|xy| (xy.0 * x_scale, -xy.1 * plan.pitch))
-            .collect();
-        Some(tack)
-    } else {
-        None
-    };
-
-    let ideas = assemble_contiguous_regions(
-        &mut regions,
-        &mut region_debug,
-        &Some(ScaleInfo {
-            x: x_scale,
-            y: plan.pitch,
-        }),
-    );
-
-    for idea in ideas {
-        let mission = idea.into_plan(true, true);
-
-        let (x0, y0) = mission.first_stitch_point(|row| -plan.y_for_row(row as i32), x_scale);
-
-        if let Some(tack) = tack.take() {
-            let run = bridge_from_baste_maze_to_flood_start(
-                x_scale,
-                plan.pitch,
-                &tack,
-                &mission,
-                (x0, y0),
-            );
-            run.transfer(stitch_points);
-        }
-
-        let node = mission.stitch_(
-            plan,
-            x_scale,
-            CanyonGeometryPlus::None,
-            &mut NoCanyonDiagram::new(),
-        );
-        node.transfer(stitch_points);
-        //mission.stitch(stitch_points, plan, x_scale, None, &mut SVGCanyonDiagram::none());
-    }
-}
-
 pub fn image_to_stitches2(
     stitch_points: &mut Vec<(f32, f32)>,
     img: RGBImage,
@@ -460,22 +380,6 @@ pub fn bridge_from_baste_maze_to_flood_start(
     } else {
         StitchTreeNode::Empty
     }
-}
-
-pub fn stitch_fill(
-    es: &mut EmbroideryStitcher,
-    img: RGBImage,
-    color: (u8, u8, u8),
-    plan: &StitchFillPlan,
-    x_scale: f32,
-    baste_maze: bool,
-) -> Result<(), std::io::Error> {
-    let mut stitch_points = Vec::new();
-
-    image_to_stitches(&mut stitch_points, img, color, plan, x_scale, baste_maze);
-    println!("stitch_fill, {} points", stitch_points.len());
-
-    stitch_point_iter(es, stitch_points)
 }
 
 pub fn index_of_closest_point(points: &[(f32, f32)], (x0, y0): (f32, f32)) -> Option<usize> {

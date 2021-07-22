@@ -1,5 +1,4 @@
 use super::RGBImage;
-pub use crate::flood_stitch_plan::sequence_regions;
 use crate::pixel_run::{find_horiz_runs, PixelRun, SearchDirection};
 use crate::svg_diag::SVGRegionDebug;
 use std::cmp::{max, min};
@@ -250,49 +249,12 @@ impl ScaleInfo {
 #[cfg(test)]
 pub mod test {
     use super::*;
-    use crate::canyon_navigator::CanyonGeometryPlus;
     use crate::cracked_row::CrackDirection;
+    use crate::flood_stitch_plan::FloodStitchIdea;
     use crate::flood_stitch_plan::StitchTreeNode;
-    use crate::flood_stitch_plan::{
-        recurse_region_sequence, FloodStitchIdea, FloodStitchPlan, StitchTree,
-    };
     use crate::pixel_run::PixelRun;
-    use crate::svg_diag::SVGCanyonDiagram;
-    use crate::StitchFillPattern;
-    use crate::{Narrator, StitchFillPlan};
+    use crate::{StitchFillPattern, StitchFillPlan};
     use embroidery_stitcher::{EmbroideryStitcher, StitchSink};
-
-    pub fn guess_first_non_canyon_stitch(node: &StitchTreeNode) -> Option<&(f32, f32)> {
-        match node {
-            StitchTreeNode::SubRegion(_tag, subtree) => {
-                for subnode in &subtree.nodes {
-                    if let Some(xy) = guess_first_non_canyon_stitch(&subnode) {
-                        return Some(xy);
-                    }
-                }
-                None
-            }
-            StitchTreeNode::Plain(stitches) => stitches.first(),
-            StitchTreeNode::Empty => None,
-            StitchTreeNode::Canyon(_) => None,
-        }
-    }
-
-    pub fn debug_harvest_subregion_first_stitches(
-        subnodes: &StitchTree,
-    ) -> Vec<(usize, Option<(f32, f32)>)> {
-        subnodes
-            .nodes
-            .iter()
-            .filter_map(|subnode| {
-                if let StitchTreeNode::SubRegion(tag, _nodes) = subnode {
-                    Some((*tag, guess_first_non_canyon_stitch(&subnode).copied()))
-                } else {
-                    None
-                }
-            })
-            .collect()
-    }
 
     pub fn rectangular_pixel_run(x1: i32, x2: i32, y1: i32, y2: i32) -> Vec<PixelRun> {
         (y1..y2)
@@ -304,172 +266,14 @@ pub mod test {
             .collect()
     }
 
-    fn dump_stitches(node: StitchTreeNode) -> Result<(), std::io::Error> {
+    pub fn dump_stitches(node: StitchTreeNode) -> Result<(), std::io::Error> {
         use embroidery_stitcher::ThreadColor;
 
         let mut es =
             EmbroideryStitcher::new(vec![ThreadColor::new(1, 0, 0, 255, "blue")], "/tmp/x.csv")?;
         let _ = es.set_svg("/tmp/x.svg");
 
-        let mut stitches = Vec::new();
-        node.transfer(&mut stitches);
-        for xy in stitches {
-            es.stitch(xy)?;
-        }
-        Ok(())
-    }
-
-    #[test]
-    fn test1() {
-        let r1 = FloodStitchRegion::new(&vec![
-            PixelRun {
-                row: 0,
-                min_x: 0,
-                max_x: 99,
-            },
-            PixelRun {
-                row: 1,
-                min_x: 1,
-                max_x: 98,
-            },
-        ]);
-        let r2 = FloodStitchRegion::new(&vec![
-            PixelRun {
-                row: 2,
-                min_x: 10,
-                max_x: 20,
-            },
-            PixelRun {
-                row: 3,
-                min_x: 10,
-                max_x: 20,
-            },
-        ]);
-        let r3 = FloodStitchRegion::new(&vec![
-            PixelRun {
-                row: 2,
-                min_x: 70,
-                max_x: 80,
-            },
-            PixelRun {
-                row: 3,
-                min_x: 70,
-                max_x: 80,
-            },
-        ]);
-        match sequence_regions(vec![r1, r2, r3], &None, &mut None) {
-            None => assert!(false),
-            Some((plan, orphans)) => {
-                //assert_eq!(!plan.row_increasing, false);
-
-                assert_eq!(orphans.len(), 0);
-
-                assert_eq!(plan.tag, 0);
-                assert_eq!(plan.successors.len(), 2);
-
-                let plan2: &FloodStitchPlan = &plan.successors[1].clone().into_plan(true, true);
-                println!("{:?}", plan2);
-                assert_eq!(plan2.tag, 2);
-                assert_eq!(plan2.region.min_row, 2);
-                assert_eq!(plan2.region.x_spans[0].0, 70);
-                //assert_eq!(!plan2.row_increasing, true);
-                assert_eq!(plan2.row0_left_to_right, true);
-
-                let plan3: &FloodStitchPlan = &plan.successors[0].clone().into_plan(true, true);
-                println!("{:?}", plan3);
-                assert_eq!(plan3.tag, 1);
-                assert_eq!(plan3.region.min_row, 2);
-                assert_eq!(plan3.region.x_spans[0].0, 10);
-                //assert_eq!(!plan3.row_increasing, false);
-                assert_eq!(plan3.row0_left_to_right, true);
-            }
-        }
-    }
-
-    #[test]
-    fn test2() {
-        let r1 = FloodStitchRegion::new(&vec![
-            PixelRun {
-                row: 0,
-                min_x: 0,
-                max_x: 99,
-            },
-            PixelRun {
-                row: 1,
-                min_x: 1,
-                max_x: 98,
-            },
-        ]);
-        let r2 = FloodStitchRegion::new(&vec![
-            PixelRun {
-                row: 2,
-                min_x: 10,
-                max_x: 20,
-            },
-            PixelRun {
-                row: 3,
-                min_x: 10,
-                max_x: 20,
-            },
-        ]);
-        let r3 = FloodStitchRegion::new(&vec![
-            PixelRun {
-                row: 4,
-                min_x: 60,
-                max_x: 80,
-            },
-            PixelRun {
-                row: 5,
-                min_x: 60,
-                max_x: 80,
-            },
-        ]);
-        let r4 = FloodStitchRegion::new(&vec![
-            PixelRun {
-                row: 2,
-                min_x: 70,
-                max_x: 80,
-            },
-            PixelRun {
-                row: 3,
-                min_x: 70,
-                max_x: 80,
-            },
-        ]);
-        match sequence_regions(vec![r1, r2, r3, r4], &None, &mut None) {
-            None => assert!(false),
-            Some((plan, orphans)) => {
-                //assert_eq!(!plan.row_increasing, false);
-
-                assert_eq!(orphans.len(), 0);
-
-                assert_eq!(plan.successors.len(), 2);
-                assert_eq!(plan.tag, 0);
-
-                {
-                    let plan2: &FloodStitchPlan = &plan.successors[1].clone().into_plan(true, true);
-                    println!("{:?}", plan2);
-                    assert_eq!(plan2.region.min_row, 2);
-                    assert_eq!(plan2.tag, 3);
-                    assert_eq!(plan2.region.x_spans[0].0, 70);
-                    //assert_eq!(plan2.row_increasing, false);
-                    assert_eq!(plan2.row0_left_to_right, true);
-
-                    assert_eq!(plan2.successors.len(), 1);
-                    let plan3 = &plan2.successors[0];
-                    assert_eq!(plan3.region.min_row, 4);
-                    assert_eq!(plan3.tag, 2);
-                    //assert_eq!(plan3.row_increasing, false);
-                }
-
-                let plan4: &FloodStitchPlan = &plan.successors[0].clone().into_plan(true, true);
-                println!("{:?}", plan4);
-                assert_eq!(plan4.region.min_row, 2);
-                assert_eq!(plan4.region.x_spans[0].0, 10);
-                //assert_eq!(!plan4.row_increasing, false);
-                assert_eq!(plan4.row0_left_to_right, true);
-            }
-        }
+        es.stitch_multi_iter(node, false)
     }
 
     fn crack_region_1() -> FloodStitchRegion {
@@ -485,6 +289,10 @@ pub mod test {
                 max_x: 52,
             },
         ])
+    }
+
+    pub fn tatami4(pitch: f32) -> StitchFillPlan {
+        StitchFillPlan::new(0., pitch, StitchFillPattern::tatami(4.), 0.)
     }
 
     #[test]
@@ -521,176 +329,5 @@ pub mod test {
         let crack = fsp.crack(|x| x, 0);
         assert_eq!(crack.0, 24);
         assert_eq!(crack.1, CrackDirection::OrGreater);
-    }
-
-    fn rect(min_row: i32, row_count: usize, min_x: i32, max_x: i32) -> FloodStitchRegion {
-        let x_spans = (0..row_count).map(|_row| (min_x, max_x)).collect();
-        FloodStitchRegion {
-            min_row,
-            row_count,
-            x_spans,
-        }
-    }
-
-    #[test]
-    fn test_huge_transition_1() -> Result<(), std::io::Error> {
-        use embroidery_stitcher::ThreadColor;
-
-        let (idea, _orphans) = sequence_regions(
-            vec![rect(10, 10, 20, 30), rect(20, 5, -10, 30)],
-            &None,
-            &mut None,
-        )
-        .unwrap();
-
-        let plan = idea.into_plan(true, true);
-
-        let pitch = 1.;
-        let stitch_plan = tatami4(pitch);
-        let mut point_list = Vec::new();
-        plan.stitch(
-            &mut point_list,
-            &stitch_plan,
-            pitch,
-            CanyonGeometryPlus::None,
-            &mut SVGCanyonDiagram::none(),
-        );
-        let mut es = EmbroideryStitcher::new(
-            vec![ThreadColor::new(1, 0, 0, 0, "lack")],
-            "/tmp/huge_transition1.csv",
-        )?;
-        let _ = es.set_svg("/tmp/huge_transition1.svg");
-
-        super::super::stitch_point_iter(&mut es, point_list)?;
-
-        Ok(())
-    }
-
-    pub fn tatami4(pitch: f32) -> StitchFillPlan {
-        StitchFillPlan::new(0., pitch, StitchFillPattern::tatami(4.), 0.)
-    }
-
-    #[test]
-    fn test_huge_transition_2() -> Result<(), std::io::Error> {
-        use embroidery_stitcher::ThreadColor;
-
-        let (idea, _orphans) = sequence_regions(
-            vec![rect(10, 9, 20, 30), rect(19, 5, 20, 60)],
-            &None,
-            &mut None,
-        )
-        .unwrap();
-
-        let pitch = 1.;
-        let stitch_plan = StitchFillPlan::new(0., pitch, StitchFillPattern::tatami(4.), 0.);
-        let mut point_list = Vec::new();
-        let plan = idea.into_plan(true, true);
-        plan.stitch(
-            &mut point_list,
-            &stitch_plan,
-            pitch,
-            CanyonGeometryPlus::None,
-            &mut SVGCanyonDiagram::none(),
-        );
-        let mut es = EmbroideryStitcher::new(
-            vec![ThreadColor::new(1, 0, 0, 0, "lack")],
-            "/tmp/huge_transition2.csv",
-        )?;
-        let _ = es.set_svg("/tmp/huge_transition2.svg");
-
-        super::super::stitch_point_iter(&mut es, point_list)?;
-
-        Ok(())
-    }
-
-    fn plan_1() -> FloodStitchIdea {
-        let region0 = FloodStitchRegion::new(&[PixelRun {
-            row: 0,
-            min_x: -40,
-            max_x: 40,
-        }]);
-        let region1 = FloodStitchRegion::new(&rectangular_pixel_run(-30, -20, -10, 0));
-        let region2 = FloodStitchRegion::new(&rectangular_pixel_run(-10, 0, -10, 0));
-        let region3 = FloodStitchRegion::new(&rectangular_pixel_run(-20, -10, 1, 10));
-
-        let regions = vec![region0, region1, region2, region3];
-        let mut handled = vec![false; regions.len()];
-        let idea = recurse_region_sequence(&regions, &mut handled, 0);
-
-        println!("idea = {:#?}", &idea);
-
-        assert!(!handled.iter().any(|h| !h));
-        idea
-    }
-
-    #[test]
-    fn test_crack_generation1() {
-        let mut narrator = Narrator::none();
-
-        let plan = plan_1().into_plan(true, true);
-
-        assert_eq!(plan.successors.len(), 3);
-
-        let fill_plan = tatami4(0.1);
-
-        let cracks = plan.cracks_for_row(0, 1.1, &mut narrator);
-        println!("cracks = {:?}", cracks);
-        let runs = plan.cracked_runs_for_row(0, 1.1, &fill_plan, &mut narrator);
-        println!("runs = {:?}", runs);
-
-        // XXx were you going to test anything else?
-    }
-
-    #[test]
-    fn test_crack_generation2() {
-        let mut narrator = Narrator::none();
-
-        let row_increasing = false;
-        let plan = plan_1().into_plan(true, row_increasing);
-
-        assert_eq!(plan.successors.len(), 3);
-
-        let pitch = 1.0;
-
-        let fill_plan = tatami4(pitch);
-
-        let cracks = plan.cracks_for_row(0, pitch, &mut narrator);
-        println!("cracks = {:?}", cracks);
-        let runs = plan.cracked_runs_for_row(0, pitch, &fill_plan, &mut narrator);
-        println!("runs = {:?}", runs);
-
-        let node = plan.stitch_(
-            &fill_plan,
-            pitch,
-            CanyonGeometryPlus::None,
-            &mut SVGCanyonDiagram::none(),
-        );
-
-        println!("{:#?}", node);
-
-        if let StitchTreeNode::SubRegion(_tag, subnodes) = &node {
-            if true {
-                let region_stitches: Vec<(usize, Option<(f32, f32)>)> =
-                    debug_harvest_subregion_first_stitches(subnodes);
-                println!(" first stitches of regions = {:?}", region_stitches);
-            } else {
-                for subnode in &subnodes.nodes {
-                    let tag = if let StitchTreeNode::SubRegion(tag, _nodes) = subnode {
-                        tag
-                    } else {
-                        continue;
-                    };
-                    println!(
-                        "first stitch of {} = {:?}",
-                        tag,
-                        guess_first_non_canyon_stitch(&subnode)
-                    );
-                }
-            }
-        } else {
-            assert!(false, "root stitch node was not a subregion");
-        }
-
-        let _ = dump_stitches(node);
     }
 }

@@ -15,6 +15,7 @@ use image::ImageDecoder;
 use std::fs::File;
 use std::io::Error;
 use tatami::{tatami_jiggy_rect, tatami_rect, tatami_rect_fancy, tatami_split_rect};
+use filler::old::sequence_regions;
 
 mod tatami;
 
@@ -294,7 +295,7 @@ fn mission_backfill_test_1(csv_fname: &str, svg_fname: &str) -> Result<(), Error
 
     let regions = backfill_regions_1();
 
-    let (idea, _orphans) = flood_fill::sequence_regions(regions, &None, &mut None).unwrap();
+    let (idea, _orphans) = sequence_regions(regions, &None, &mut None).unwrap();
 
     let region_sequence = idea.into_plan(true, true);
 
@@ -356,7 +357,7 @@ fn mission_backfill_test_2(csv_fname: &str, svg_fname: &str) -> Result<(), Error
 
     let regions = backfill_regions_2();
 
-    let (idea, _orphans) = flood_fill::sequence_regions(regions, &None, &mut None).unwrap();
+    let (idea, _orphans) = sequence_regions(regions, &None, &mut None).unwrap();
     let region_sequence = idea.into_plan(true, true);
 
     let plan = StitchFillPlan::new(0.0, pitch, StitchFillPattern::tatami(4.), 0.);
@@ -418,7 +419,7 @@ fn mission_backfill_test_3(csv_fname: &str, svg_fname: &str) -> Result<(), Error
 
     let regions = backfill_regions_3();
 
-    let (idea, _orphans) = flood_fill::sequence_regions(regions, &None, &mut None).unwrap();
+    let (idea, _orphans) = sequence_regions(regions, &None, &mut None).unwrap();
     let region_sequence = idea.into_plan(true, true);
 
     let plan = StitchFillPlan::new(0.0, pitch, StitchFillPattern::tatami(4.), 0.);

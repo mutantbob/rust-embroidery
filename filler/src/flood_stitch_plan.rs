@@ -1,7 +1,7 @@
 use crate::canyon_navigator::{CanyonGeometryPlus, CanyonPrelude};
 use crate::cracked_row::{Crack, CrackDirection, CrackedRow, CrackedRowBuilder};
-use crate::flood_fill::{FloodStitchRegion, ScaleInfo};
-use crate::svg_diag::{CanyonDiagnostic, SVGRegionDebug};
+use crate::flood_fill::FloodStitchRegion;
+use crate::svg_diag::CanyonDiagnostic;
 use crate::{Narrator, StitchFillPlan};
 use std::cmp::{max, min, Ordering};
 use std::fmt::{Debug, Formatter};
@@ -887,34 +887,7 @@ impl FloodStitchPlan {
 
 //
 
-pub fn find_index_of_least<T, F>(list: &[T], excluded: &[bool], cmp: F) -> Option<usize>
-where
-    F: Fn(&T, &T) -> Ordering,
-{
-    if list.is_empty() {
-        return None;
-    }
-    let mut rval = None;
-
-    for i in 0..list.len() {
-        if excluded[i] {
-            continue;
-        }
-
-        match rval {
-            Some(other) => {
-                if Ordering::Less == cmp(&list[i], &list[other]) {
-                    rval = Some(i)
-                }
-            }
-            None => rval = Some(i),
-        }
-    }
-
-    rval
-}
-
-fn spans_touching(before: &FloodStitchRegion, after: &FloodStitchRegion) -> bool {
+pub fn spans_touching(before: &FloodStitchRegion, after: &FloodStitchRegion) -> bool {
     let first_after = after.x_spans[0];
     let last_before = before.x_spans[before.x_spans.len() - 1];
 
@@ -923,19 +896,6 @@ fn spans_touching(before: &FloodStitchRegion, after: &FloodStitchRegion) -> bool
 
 pub fn touching(before: &FloodStitchRegion, after: &FloodStitchRegion) -> bool {
     before.min_row + before.row_count as i32 == after.min_row && spans_touching(before, after)
-}
-
-pub fn degenerate(idea: &FloodStitchIdea) -> bool {
-    if idea.region.row_count != 1 {
-        return false;
-    }
-
-    let x0 = idea.region.x_spans[0];
-    if x0.0 < x0.1 {
-        return false;
-    }
-
-    idea.successors.is_empty() && idea.predecessors.is_empty()
 }
 
 pub fn region_comparator_startx_rev0(
@@ -973,197 +933,6 @@ pub fn region_comparator_startx_rev<'a>(
             bx.cmp(&ax)
         })
     }
-}
-
-pub fn assemble_contiguous_regions(
-    regions: &mut Vec<FloodStitchRegion>,
-    region_debug: &mut Option<SVGRegionDebug>,
-    scale_info: &Option<ScaleInfo>,
-) -> Vec<FloodStitchIdea> {
-    let mut handled = vec![false; regions.len()];
-    let mut ideas: Vec<FloodStitchIdea> = Vec::new();
-    loop {
-        let first_idx = find_index_of_least(&regions, &handled, |a, b| a.min_row.cmp(&b.min_row));
-        if let Some(first_idx) = first_idx {
-            let idea = recurse_region_sequence(&regions, &mut handled, first_idx);
-            if !degenerate(&idea) {
-                ideas.push(idea)
-            } else {
-                println!("skipping degenerate region {:?}", idea);
-            }
-        } else {
-            break;
-        }
-    }
-
-    if let Some(svg) = region_debug.as_mut() {
-        for (i, region) in regions.iter().enumerate() {
-            let _ = svg.dump_region(region, Some(&format!("{}", i)), scale_info);
-        }
-
-        for idea in &ideas {
-            let _ = svg.dump_flood_plan(&idea, scale_info);
-        }
-    }
-    ideas
-}
-
-pub fn recurse_region_sequence(
-    regions: &[FloodStitchRegion],
-    handled: &mut Vec<bool>,
-    target_idx: usize,
-) -> FloodStitchIdea {
-    let curr = &regions[target_idx];
-    handled[target_idx] = true;
-
-    //let cmp :Box<dyn Fn(&usize,&usize)->Ordering> = region_comparator_startx_rev(regions, true);
-
-    let mut successors: Vec<FloodStitchIdea> = Vec::new();
-    {
-        let y1 = curr.min_row + curr.row_count as i32;
-        let mut successor_indices: Vec<usize> = (0..regions.len())
-            .filter(|i: &usize| {
-                let r2 = &regions[*i];
-                !handled[*i] && r2.min_row == y1 && spans_touching(curr, r2)
-            })
-            .collect();
-
-        //println!("recurse_region_sequence( #{} )", target_idx);
-        if !successor_indices.is_empty() {
-            //println!("  successor planning for #{} [{}]", target_idx, successor_indices.len());
-
-            //successor_indices.sort_by(&cmp);
-
-            /*
-            println!("  successors:\t{:?})", successor_indices);
-            for idx2 in successor_indices.iter() {
-                println!("    successor #{} xspan[0].x={}", idx2, regions[*idx2].x_spans[0].0);
-            }
-            */
-
-            successors.push(recurse_region_sequence(
-                regions,
-                handled,
-                successor_indices.remove(0),
-            ));
-            while !successor_indices.is_empty() {
-                let child_idx = successor_indices.remove(0);
-                if !handled[child_idx] {
-                    successors.push(recurse_region_sequence(regions, handled, child_idx));
-                }
-            }
-            //successors.reverse();
-        }
-    }
-
-    let mut predecessors: Vec<FloodStitchIdea> = Vec::new();
-    {
-        // XXX insufficiently tested code
-        let y1 = curr.min_row;
-        let mut predecessor_indices: Vec<usize> = (0..regions.len())
-            .filter(|&i| {
-                let r2 = &regions[i];
-                let y2 = r2.min_row + r2.row_count as i32;
-                !handled[i] && y2 == y1 && spans_touching(r2, curr)
-            })
-            .collect();
-
-        if !predecessor_indices.is_empty() {
-            println!(
-                "  predecessor planning for #{} [{}]",
-                target_idx,
-                predecessor_indices.len()
-            );
-
-            //predecessor_indices.sort_by(&cmp);
-
-            println!("  predecessors:\t{:?}", predecessor_indices);
-
-            for idx2 in predecessor_indices.iter() {
-                println!(
-                    "    predecessor #{} xspan[0].x={}",
-                    idx2, regions[*idx2].x_spans[0].0
-                );
-            }
-
-            while !predecessor_indices.is_empty() {
-                let child_idx = predecessor_indices.remove(0);
-                if !handled[child_idx] {
-                    predecessors.push(recurse_region_sequence(regions, handled, child_idx));
-                }
-            }
-            //predecessors.reverse();
-
-            if curr.row_count < 2 {
-                // XXX ugh
-                let row0 = curr.min_row;
-                successors.append(&mut predecessors);
-                //successors.sort_by(region_comparator_startx_rev0(true));
-
-                if false {
-                    let crack_for = |a: &FloodStitchIdea| {
-                        let subplan_y_greater = a.region.min_row >= row0;
-                        let row9 = if subplan_y_greater {
-                            0
-                        } else {
-                            a.region.row_count - 1
-                        };
-                        a.crack(|x| x, row9, true)
-                    };
-                    for x in &successors {
-                        println!("crack is {:?} for {:?}", crack_for(x), x)
-                    }
-                }
-
-                if !predecessors.is_empty() {
-                    panic!("I don't know how append() works");
-                }
-            }
-        }
-    }
-
-    FloodStitchIdea {
-        region: curr.clone(),
-        successors,
-        predecessors,
-        tag: target_idx,
-    }
-}
-
-/// @deprecated
-pub fn sequence_regions(
-    regions: Vec<FloodStitchRegion>,
-    scale_info: &Option<ScaleInfo>,
-    region_debug: &mut Option<SVGRegionDebug>,
-) -> Option<(FloodStitchIdea, Vec<FloodStitchRegion>)> {
-    let mut handled = vec![false; regions.len()];
-
-    let first_idx = find_index_of_least(&regions, &handled, |a, b| a.min_row.cmp(&b.min_row))?;
-
-    let rval = recurse_region_sequence(&regions, &mut handled, first_idx);
-
-    let n = handled.iter().filter(|&h| !h).count();
-    if n > 0 {
-        println!("ugh, did not sequence all the regions ({} remaining)", n);
-        println!("handled = {:?}", handled);
-    }
-
-    if let Some(svg) = region_debug.as_mut() {
-        for (i, region) in regions.iter().enumerate() {
-            let _ = svg.dump_region(region, Some(&format!("{}", i)), scale_info);
-        }
-
-        let _ = svg.dump_flood_plan(&rval, scale_info);
-    }
-
-    let orphans = regions
-        .into_iter()
-        .enumerate()
-        .filter(|(i, _r)| !handled[*i])
-        .map(|(_i, r)| r)
-        .collect();
-
-    Some((rval, orphans))
 }
 
 #[cfg(test)]
