@@ -191,7 +191,7 @@ impl TravelAccumulator {
 
 //
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 enum PlanCostLog {
     Canyon(f32),
     CrackSum(Vec<PlanCostLog>),
@@ -673,16 +673,16 @@ pub fn optimize_stitches(
     regions: Vec<FloodStitchRegion>,
     prev_xy: Option<(f32, f32)>,
 ) -> Vec<FloodStitchPlan2> {
-    let ctx = SearchContext {
+    let ctx = SearchContext::new(
         regions,
-        params: CanyonParams {
+        CanyonParams {
             // XXX improve this
             scale_x: 0.1,
             scale_y: 0.1,
             run_quantum: 0.4,
         },
-        start_xy: prev_xy,
-    };
+        prev_xy,
+    );
 
     let (mut nodes, cost) = ctx.astar().unwrap();
     println!("{:?}", cost.val());

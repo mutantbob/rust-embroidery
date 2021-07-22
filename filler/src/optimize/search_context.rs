@@ -15,24 +15,64 @@ use crate::svg_diag::SVGCanyonDiagram;
 use crate::Narrator;
 use pathfinding::directed::astar::astar;
 use pathfinding::num_traits::Zero;
+use std::cell::RefCell;
+use std::collections::HashMap;
 
+#[derive(Eq, PartialEq, Hash)]
+struct CostKey {
+    roots: Vec<usize>,
+    plans: Vec<Option<RegionPlanCandidate>>,
+}
+
+impl CostKey {
+    pub fn from_ref(roots: &[usize], plans: &[Option<RegionPlanCandidate>]) -> CostKey {
+        CostKey {
+            roots: Vec::from(roots),
+            plans: Vec::from(plans),
+        }
+    }
+
+    pub fn into_value(self) -> CostKey {
+        self
+    }
+}
+
+//
+
+/// this object provides context for the A* optimization search,
+/// allowing the individual nodes to occupy less RAM because they only have indices
+/// instead of entire copies of FloodStitchRegion.
 pub struct SearchContext {
     pub(crate) regions: Vec<FloodStitchRegion>,
     pub(super) params: CanyonParams,
     pub start_xy: Option<(f32, f32)>,
+    cost_cache: RefCell<HashMap<CostKey, PlanCostLog>>,
 }
 
 impl SearchContext {
-    pub fn for_testing(regions: Vec<FloodStitchRegion>) -> SearchContext {
+    pub fn new(
+        regions: Vec<FloodStitchRegion>,
+        params: CanyonParams,
+        start_xy: Option<(f32, f32)>,
+    ) -> SearchContext {
         SearchContext {
             regions,
-            params: CanyonParams {
+            params,
+            start_xy,
+            cost_cache: RefCell::new(HashMap::new()),
+        }
+    }
+
+    pub fn for_testing(regions: Vec<FloodStitchRegion>) -> SearchContext {
+        Self::new(
+            regions,
+            CanyonParams {
                 scale_x: 0.1,
                 scale_y: 0.1,
                 run_quantum: 0.4,
             },
-            start_xy: None,
-        }
+            None,
+        )
     }
 
     /// you probably want to use
@@ -266,6 +306,11 @@ impl SearchContext {
         roots: &[usize],
         plans: &[Option<RegionPlanCandidate>],
     ) -> PlanCostLog {
+        let key = CostKey::from_ref(roots, plans);
+        if let Some(cost) = self.cost_cache.borrow().get(&key) {
+            return (*cost).clone();
+        }
+
         let mut prev = None;
 
         let mut cost_log = vec![];
@@ -295,7 +340,11 @@ impl SearchContext {
             prev = Some(end_xy);
         }
 
-        PlanCostLog::CrackSum(cost_log)
+        let rval = PlanCostLog::CrackSum(cost_log);
+        self.cost_cache
+            .borrow_mut()
+            .insert(key.into_value(), rval.clone());
+        rval
     }
 
     pub(super) fn first_stitch_point(
@@ -663,5 +712,9 @@ impl SearchContext {
             CrackDirection::OrGreater
         };
         (exit_x, dir)
+    }
+
+    pub fn hash_count(&self) -> usize {
+        self.cost_cache.borrow().len()
     }
 }

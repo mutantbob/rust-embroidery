@@ -171,7 +171,7 @@ impl Debug for CanyonGeometry {
 
 //
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct CanyonParams {
     pub scale_x: f32,
     pub scale_y: f32,

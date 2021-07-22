@@ -278,7 +278,7 @@ pub fn image_to_stitches3(
 ) {
     println!("regionize");
     let regions = flood_fill::regionize(&img, color);
-    println!("{:?}", regions);
+    //println!("{:?}", regions);
 
     //let region_debug = SVGRegionDebug::new("/tmp/sequence.svg").ok();
 
@@ -307,7 +307,8 @@ pub fn image_to_stitches3(
             },
         );
 
-        println!("stitches {:#?}", node);
+        //println!("stitches {:#?}", node);
+
         /*
             if let Some(tack) = tack.take() {
                 let (x0, y0) = node.first().unwrap();
