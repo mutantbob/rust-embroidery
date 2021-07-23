@@ -6,6 +6,7 @@ use embroidery_stitcher::{EmbroideryStitcher, StitchSink, ThreadColor};
 use filler::canyon_navigator::{CanyonGeometry, CanyonGeometryPlus, CanyonParams};
 use filler::cracked_row::{crack_stitch_points, CrackDirection};
 use filler::flood_fill::FloodStitchRegion;
+use filler::old::sequence_regions;
 use filler::optimize::{optimize_stitches, AdjacentRegion, FloodStitchPlan2};
 use filler::pixel_run::PixelRun;
 use filler::svg_diag::SVGCanyonDiagram;
@@ -15,7 +16,6 @@ use image::ImageDecoder;
 use std::fs::File;
 use std::io::Error;
 use tatami::{tatami_jiggy_rect, tatami_rect, tatami_rect_fancy, tatami_split_rect};
-use filler::old::sequence_regions;
 
 mod tatami;
 
