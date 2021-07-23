@@ -12,6 +12,7 @@ use std::fmt::{Debug, Display, Formatter};
 use std::hash::{Hash, Hasher};
 use std::ops::Index;
 
+pub mod dual_key_hash_map;
 pub mod search_context;
 
 //

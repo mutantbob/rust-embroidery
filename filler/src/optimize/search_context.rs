@@ -4,6 +4,7 @@ use crate::canyon_navigator::{CanyonGeometryPlus, CanyonParams};
 use crate::cracked_row::{Crack, CrackDirection};
 use crate::flood_fill::{FloodStitchRegion, L2};
 use crate::flood_stitch_plan::touching;
+use crate::optimize::dual_key_hash_map::{AlternateKey, DualKeyHashMap};
 use crate::optimize::AdjacentRegion::{FirstUncracked, Regular};
 use crate::optimize::{
     first_neighbor, left_to_right_for_row, region_plan_candidates, AdjacentRegion, Cost, Node,
@@ -16,24 +17,55 @@ use crate::Narrator;
 use pathfinding::directed::astar::astar;
 use pathfinding::num_traits::Zero;
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::hash::{Hash, Hasher};
 
-#[derive(Eq, PartialEq, Hash)]
-struct CostKey {
-    roots: Vec<usize>,
-    plans: Vec<Option<RegionPlanCandidate>>,
+#[derive(Eq, PartialEq, Hash, Clone)]
+pub(crate) struct CostKey {
+    pub(crate) roots: Vec<usize>,
+    pub(crate) plans: Vec<Option<RegionPlanCandidate>>,
 }
 
-impl CostKey {
-    pub fn from_ref(roots: &[usize], plans: &[Option<RegionPlanCandidate>]) -> CostKey {
-        CostKey {
-            roots: Vec::from(roots),
-            plans: Vec::from(plans),
-        }
+pub struct RefCostKey<'a> {
+    pub roots: &'a [usize],
+    pub plans: &'a [Option<RegionPlanCandidate>],
+}
+
+impl<'a> RefCostKey<'a> {
+    pub fn from_ref(
+        roots: &'a [usize],
+        plans: &'a [Option<RegionPlanCandidate>],
+    ) -> RefCostKey<'a> {
+        RefCostKey { roots, plans }
     }
 
-    pub fn into_value(self) -> CostKey {
-        self
+    pub(crate) fn into_value(self) -> CostKey {
+        CostKey {
+            roots: Vec::from(self.roots),
+            plans: Vec::from(self.plans),
+        }
+    }
+}
+
+impl<'a> AlternateKey<CostKey> for RefCostKey<'a> {
+    fn eq(&self, arg: &CostKey) -> bool {
+        let roots2: &[usize] = &arg.roots;
+        let plans2: &[Option<RegionPlanCandidate>] = &arg.plans;
+
+        self.roots == roots2 && self.plans == plans2
+    }
+}
+
+impl<'a> Hash for RefCostKey<'a> {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.roots.hash(state);
+        self.plans.hash(state);
+    }
+
+    fn hash_slice<H: Hasher>(_data: &[Self], _state: &mut H)
+    where
+        Self: Sized,
+    {
+        unimplemented!()
     }
 }
 
@@ -46,7 +78,7 @@ pub struct SearchContext {
     pub(crate) regions: Vec<FloodStitchRegion>,
     pub(super) params: CanyonParams,
     pub start_xy: Option<(f32, f32)>,
-    cost_cache: RefCell<HashMap<CostKey, PlanCostLog>>,
+    cost_cache: RefCell<DualKeyHashMap<CostKey, PlanCostLog>>,
     cache_hit_count: RefCell<usize>,
 }
 
@@ -308,9 +340,9 @@ impl SearchContext {
         roots: &[usize],
         plans: &[Option<RegionPlanCandidate>],
     ) -> PlanCostLog {
-        let key = CostKey::from_ref(roots, plans);
-        if let Some(cost) = self.cost_cache.borrow().get(&key) {
-            *self.cache_hit_count.borrow_mut() +=1;
+        let key = RefCostKey::from_ref(roots, plans);
+        if let Some(cost) = self.cost_cache.borrow().get2(&key) {
+            *self.cache_hit_count.borrow_mut() += 1;
             return (*cost).clone();
         }
 
