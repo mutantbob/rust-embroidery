@@ -47,6 +47,7 @@ pub struct SearchContext {
     pub(super) params: CanyonParams,
     pub start_xy: Option<(f32, f32)>,
     cost_cache: RefCell<HashMap<CostKey, PlanCostLog>>,
+    cache_hit_count: RefCell<usize>,
 }
 
 impl SearchContext {
@@ -59,7 +60,8 @@ impl SearchContext {
             regions,
             params,
             start_xy,
-            cost_cache: RefCell::new(HashMap::new()),
+            cost_cache: RefCell::new(Default::default()),
+            cache_hit_count: RefCell::new(0),
         }
     }
 
@@ -308,6 +310,7 @@ impl SearchContext {
     ) -> PlanCostLog {
         let key = CostKey::from_ref(roots, plans);
         if let Some(cost) = self.cost_cache.borrow().get(&key) {
+            *self.cache_hit_count.borrow_mut() +=1;
             return (*cost).clone();
         }
 
@@ -716,5 +719,9 @@ impl SearchContext {
 
     pub fn hash_count(&self) -> usize {
         self.cost_cache.borrow().len()
+    }
+
+    pub fn cache_hits(&self) -> usize {
+        *self.cache_hit_count.borrow()
     }
 }

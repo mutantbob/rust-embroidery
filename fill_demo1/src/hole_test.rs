@@ -29,7 +29,7 @@ fn main()
             let ctx: SearchContext = SearchContext::new(regions, params.clone(), None);
 
             let _result = ctx.astar();
-            println!("A* for {}x{} cached {} paths", cols, rows, ctx.hash_count());
+            println!("A* for {}x{} cached {} paths; ({} cache hits)", cols, rows, ctx.hash_count(), ctx.cache_hits());
         }
     }
 }
