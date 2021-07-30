@@ -124,6 +124,10 @@ impl<K: Hash + Eq, V, S: BuildHasher> DualKeyHashMap<K, V, S> {
     pub fn len(&self) -> usize {
         self.base.len()
     }
+
+    pub fn is_empty(&self) -> bool {
+        self.base.len() < 1
+    }
 }
 
 #[cfg(test)]
