@@ -507,7 +507,7 @@ impl CanyonParams {
         false
     }
 
-    pub fn regions_from_point_to_plan_start(
+    pub fn regions_from_point_to_plan_start_old(
         &self,
         (start_x, start_y): (f32, f32),
         orig: &FloodStitchPlan,

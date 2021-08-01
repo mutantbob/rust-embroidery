@@ -15,6 +15,7 @@ pub mod optimize;
 pub mod pixel_run;
 pub mod svg_diag;
 
+use crate::optimize::FloodStitchPlan2;
 pub use baste_maze::baste_maze;
 #[cfg(feature = "canyon-debug")]
 use canyon_debug::SVGCanyonDebug;
@@ -22,7 +23,7 @@ use canyon_navigator::{CanyonGeometry, CanyonGeometryPlus, CanyonParams};
 use flood_fill::L2;
 use flood_stitch_plan::{FloodStitchPlan, StitchTreeNode};
 use optimize::optimize_stitches;
-use svg_diag::CanyonDiagnostic;
+// use svg_diag::CanyonDiagnostic;
 #[cfg(not(feature = "canyon-debug"))]
 use svg_diag::SVGCanyonDiagram;
 
@@ -248,6 +249,59 @@ impl std::ops::Index<(i32, i32)> for RGBImage {
     }
 }
 
+//
+
+pub struct BoolImage {
+    pub width: i32,
+    pub height: i32,
+    pub pixels: Vec<bool>,
+}
+
+impl BoolImage {
+    pub fn new(width: i32, height: i32) -> BoolImage {
+        let pixels = vec![false; (width * height) as usize];
+        BoolImage {
+            width,
+            height,
+            pixels,
+        }
+    }
+
+    pub fn equals(src: &RGBImage, color: (u8, u8, u8)) -> BoolImage {
+        let mut pixels = vec![false; (src.width * src.height) as usize];
+
+        for (i, pixel) in pixels.iter_mut().enumerate() {
+            let base = i * 3;
+            *pixel = src.rgbs[base] == color.0
+                && src.rgbs[base + 1] == color.1
+                && src.rgbs[base + 2] == color.2
+        }
+
+        BoolImage {
+            width: src.width,
+            height: src.height,
+            pixels,
+        }
+    }
+}
+
+impl std::ops::Index<(i32, i32)> for BoolImage {
+    type Output = bool;
+    fn index(&self, xy: (i32, i32)) -> &bool {
+        let idx = (xy.1 * self.width + xy.0) as usize;
+        if idx > self.pixels.len() {
+            println!(
+                "pixel index out of bounds {} = {}*{}+{}",
+                idx, xy.1, self.width, xy.0
+            );
+        }
+
+        &self.pixels[idx]
+    }
+}
+
+//
+
 pub fn image_to_stitches2(
     stitch_points: &mut Vec<(f32, f32)>,
     img: RGBImage,
@@ -274,25 +328,13 @@ pub fn image_to_stitches3(
     plan: &StitchFillPlan,
     x_scale: f32,
     prev_xy: Option<(f32, f32)>,
-    _do_baste_maze: bool,
+    do_baste_maze: bool,
 ) {
     println!("regionize");
     let regions = flood_fill::regionize(&img, color);
     //println!("{:?}", regions);
 
     //let region_debug = SVGRegionDebug::new("/tmp/sequence.svg").ok();
-
-    /* let mut tack = if do_baste_maze {
-        let tack: Vec<(f32, f32)> =
-            baste_maze(&img, (0, 0, 255), (plan.pitch / x_scale * 8.) as usize, 8);
-        let tack: Vec<(f32, f32)> = tack
-            .iter()
-            .map(|xy| (xy.0 * x_scale, -xy.1 * plan.pitch))
-            .collect();
-        Some(tack)
-    } else {
-        None
-    };*/
 
     let flood_plans = optimize_stitches(regions, prev_xy);
 
@@ -309,22 +351,68 @@ pub fn image_to_stitches3(
 
         //println!("stitches {:#?}", node);
 
-        /*
-            if let Some(tack) = tack.take() {
-                let (x0, y0) = node.first().unwrap();
+        if do_baste_maze {
+            let (x0, y0) = node.first().unwrap();
+            let tack = baste_maze(
+                &paint_flood_plan(&flood_plan, (img.width as usize, img.height as usize)),
+                (plan.pitch / x_scale * 8.) as usize,
+                8,
+                (x_scale, plan.pitch),
+                (*x0, *y0),
+            );
 
-                let run = bridge_from_baste_maze_to_flood_start(
-                    x_scale,
-                    plan.pitch,
-                    &tack,
-                    &mission,
-                    (x0, y0),
-                );
-                run.transfer(stitch_points);
+            stitch_points.extend(tack);
+
+            if true {
+                let end = stitch_points.last().unwrap();
+                println!("end of bridge {:?} -vs- {},{}", end, x0, y0);
             }
-        */
+        }
 
         stitch_points.extend(node);
+    }
+}
+
+fn paint_flood_plan(plan: &FloodStitchPlan2, (width, height): (usize, usize)) -> BoolImage {
+    let mut rval = BoolImage::new(width as i32, height as i32);
+
+    paint_flood_plan_recurse(plan, &mut rval);
+
+    rval
+}
+
+fn paint_flood_plan_recurse(plan: &FloodStitchPlan2, target: &mut BoolImage) {
+    let region = &plan.region;
+    for (subrow, x_span) in region.x_spans.iter().enumerate() {
+        let row = subrow + region.min_row as usize;
+        let base = row * target.width as usize;
+        if x_span.1 >= target.width {
+            panic!(" I guessed wrong {} >= {}", x_span.1, target.width);
+        }
+        if row >= target.height as usize {
+            panic!(" I guessed wrong {} >= {}", row, target.height);
+        }
+        for x in x_span.0..(x_span.1 + 1) {
+            let b2 = base + x as usize;
+            if b2 >= target.pixels.len() {
+                panic!(
+                    "wat? {},{} -vs- {}x{} = {}",
+                    x,
+                    row,
+                    target.width,
+                    target.height,
+                    target.pixels.len()
+                )
+            }
+            target.pixels[b2] = true
+        }
+    }
+
+    for other in &plan.above {
+        paint_flood_plan_recurse(&other, target);
+    }
+    for other in &plan.below {
+        paint_flood_plan_recurse(&other, target);
     }
 }
 
@@ -343,43 +431,6 @@ pub fn stitch_baste_ending_near(
         Some(idx0)
     } else {
         None
-    }
-}
-
-// add the tack stitch cycle to stitch_points, ending at the tack point closest to flood_stitch_start
-pub fn bridge_from_baste_maze_to_flood_start(
-    x_scale: f32,
-    y_scale: f32,
-    tack: &[(f32, f32)],
-    region_sequence: &FloodStitchPlan,
-    flood_stitch_start: (f32, f32),
-) -> StitchTreeNode {
-    let mut stitch_points = Vec::new();
-    if let Some(idx0) = stitch_baste_ending_near(tack, flood_stitch_start, &mut stitch_points) {
-        let params: canyon_navigator::CanyonParams = canyon_navigator::CanyonParams {
-            scale_x: x_scale,
-            scale_y: y_scale,
-            run_quantum: 1., // XXX
-        };
-        println!(
-            "calculate regions_from_point_to_plan_start(); starting at {}",
-            region_sequence.tag
-        );
-        if let Some(route) = params.regions_from_point_to_plan_start(tack[idx0], &region_sequence) {
-            let geom = CanyonGeometry::concat(&route);
-            #[cfg(feature = "canyon-debug")]
-            let mut diag = SVGCanyonDebug::new();
-            #[cfg(not(feature = "canyon-debug"))]
-            let mut diag = SVGCanyonDiagram::new("/tmp/canyons.svg");
-            diag.set_start_point(&geom, tack[idx0], |xy| xy);
-            let run = params.calculate_run(tack[idx0], &geom, &mut Narrator::stdout(), &mut diag);
-            println!("baste to stitch [{}]", run.count_points());
-            stitch_points.extend(run);
-        }
-
-        StitchTreeNode::Plain(stitch_points)
-    } else {
-        StitchTreeNode::Empty
     }
 }
 

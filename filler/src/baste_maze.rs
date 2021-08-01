@@ -1,7 +1,10 @@
 use super::*;
+use crate::optimize::Cost;
 use flood_fill::lerp;
+use pathfinding::prelude::astar;
 use rand::Rng;
 use std::cmp::min;
+use std::time::Instant;
 
 pub struct Cell {
     //x0: usize,
@@ -78,14 +81,8 @@ impl MazeFiller {
         self.map[s_idx] = Some(Cell::new(u, v));
     }
 
-    pub fn scout_adjacent_cells(
-        &mut self,
-        u: usize,
-        v: usize,
-        img: &RGBImage,
-        color: (u8, u8, u8),
-    ) {
-        self.for_adjacent_cells_mut(u, v, |u2, v2, mf| mf.push_if_unscouted(u2, v2, img, color));
+    pub fn scout_adjacent_cells(&mut self, u: usize, v: usize, img: &BoolImage) {
+        self.for_adjacent_cells_mut(u, v, |u2, v2, mf| mf.push_if_unscouted(u2, v2, img));
     }
 
     pub fn for_adjacent_cells_mut<F>(&mut self, u: usize, v: usize, mut callback: F)
@@ -106,10 +103,10 @@ impl MazeFiller {
         }
     }
 
-    pub fn push_if_unscouted(&mut self, u: usize, v: usize, img: &RGBImage, color: (u8, u8, u8)) {
+    pub fn push_if_unscouted(&mut self, u: usize, v: usize, img: &BoolImage) {
         let x = u * self.x_res;
         let y = v * self.y_res;
-        if solid_cell(img, color, x, y, self.x_res, self.y_res) {
+        if solid_cell(img, x, y, self.x_res, self.y_res) {
             let s_idx = u + v * self.ncols;
             if !self.scouted[s_idx] {
                 self.perimeter.push((u, v));
@@ -138,6 +135,8 @@ impl MazeFiller {
         &mut self.map[u + v * self.ncols]
     }
 
+    /// The `point_list` will be filled with points whose coordinates are in image space.
+    /// They must still be converted to stitch space by the caller.
     pub fn stitch_from(&self, point_list: &mut Vec<(f32, f32)>, u: usize, v: usize, phase: usize) {
         if let Some(cell) = self.map_at(u, v) {
             let x1 = (u * self.x_res) as f32;
@@ -181,17 +180,10 @@ impl MazeFiller {
     }
 }
 
-pub fn solid_cell(
-    img: &RGBImage,
-    color: (u8, u8, u8),
-    x0: usize,
-    y0: usize,
-    width: usize,
-    height: usize,
-) -> bool {
+pub fn solid_cell(img: &BoolImage, x0: usize, y0: usize, width: usize, height: usize) -> bool {
     for y in y0..min(y0 + height, img.height as usize) {
         for x in x0..min(x0 + width, img.width as usize) {
-            if !img.match_at(x as i32, y as i32, color) {
+            if !img[(x as i32, y as i32)] {
                 return false;
             }
         }
@@ -201,8 +193,7 @@ pub fn solid_cell(
 }
 
 pub fn find_first_solid_cell(
-    img: &RGBImage,
-    color: (u8, u8, u8),
+    img: &BoolImage,
     x_res: usize,
     y_res: usize,
 ) -> Option<(usize, usize)> {
@@ -210,7 +201,7 @@ pub fn find_first_solid_cell(
     while y < img.height as usize {
         let mut x: usize = 0;
         while x < img.width as usize {
-            if solid_cell(img, color, x, y, x_res, y_res) {
+            if solid_cell(img, x, y, x_res, y_res) {
                 return Some((x, y));
             }
             //println!("not at {},{}", x,y);
@@ -223,10 +214,11 @@ pub fn find_first_solid_cell(
 }
 
 pub fn baste_maze(
-    img: &RGBImage,
-    color: (u8, u8, u8),
+    img: &BoolImage,
     x_res: usize,
     y_res: usize,
+    (x_scale, y_scale): (f32, f32),
+    (exit_x, exit_y): (f32, f32),
 ) -> Vec<(f32, f32)> {
     //println!("baste_maze()");
 
@@ -237,14 +229,14 @@ pub fn baste_maze(
     let nrows = (img.height as f32 / y_res as f32).ceil() as usize;
     let mut maze = MazeFiller::new(ncols, nrows, x_res, y_res);
 
-    if let Some((x0, y0)) = find_first_solid_cell(img, color, x_res, y_res) {
+    if let Some((x0, y0)) = find_first_solid_cell(img, x_res, y_res) {
         //println!("first solid cell at {},{}", x0,y0);
         let u = x0 / x_res;
         let v = y0 / y_res;
         let blockiness = (u, v);
 
         maze.set_first_cell(u, v);
-        maze.scout_adjacent_cells(u, v, img, color);
+        maze.scout_adjacent_cells(u, v, img);
 
         while !maze.perimeter.is_empty() {
             let choice = rng.gen_range(0, maze.perimeter.len());
@@ -266,7 +258,7 @@ pub fn baste_maze(
                 panic!("how did {},{} get on the boundary?", u, v);
             }
 
-            maze.scout_adjacent_cells(u, v, img, color);
+            maze.scout_adjacent_cells(u, v, img);
         }
 
         // build stitch list
@@ -274,5 +266,176 @@ pub fn baste_maze(
         maze.stitch_from(&mut point_list, blockiness.0, blockiness.1, 0);
     }
 
-    point_list
+    // maze is stitched, now to get the canyon run
+
+    BasteCanyonOptimizer::bridge_baste_to_flood(
+        &point_list,
+        img,
+        (x_scale, y_scale),
+        (exit_x, exit_y),
+    )
+}
+
+#[derive(Clone, Debug)]
+pub enum NearestMazeStitch {
+    Nope,
+    Some(usize, f32),
+}
+
+pub struct BasteCanyonOptimizer<'a> {
+    maze: &'a [(f32, f32)],
+    img: &'a BoolImage,
+    scale: (f32, f32),
+    nearest_maze_stitch: Vec<NearestMazeStitch>,
+}
+
+impl<'a> BasteCanyonOptimizer<'a> {
+    pub fn new(
+        maze: &'a [(f32, f32)],
+        img: &'a BoolImage,
+        scale: (f32, f32),
+    ) -> BasteCanyonOptimizer<'a> {
+        let mut nearest_maze_stitch =
+            vec![NearestMazeStitch::Nope; (img.width * img.height) as usize];
+
+        for (idx, coord) in maze.iter().enumerate() {
+            for row in 0..img.height {
+                let dy = (coord.1 - row as f32) * scale.1;
+                for col in 0..img.width {
+                    if img[(col, row)] {
+                        let dx = (coord.0 - col as f32) * scale.0;
+                        let distance = L2(dx, dy);
+
+                        let cell = &mut nearest_maze_stitch[(row * img.width + col) as usize];
+                        match cell {
+                            NearestMazeStitch::Nope => {
+                                *cell = NearestMazeStitch::Some(idx, distance)
+                            }
+                            NearestMazeStitch::Some(_, old_distance) => {
+                                if distance < *old_distance {
+                                    *cell = NearestMazeStitch::Some(idx, distance)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        BasteCanyonOptimizer {
+            maze,
+            img,
+            scale,
+            nearest_maze_stitch,
+        }
+    }
+
+    pub fn at(&self, col: i32, row: i32) -> NearestMazeStitch {
+        if col >= 0 && col < self.img.width && row >= 0 && row < self.img.height {
+            self.nearest_maze_stitch[(row * self.img.width + col) as usize].clone()
+        } else {
+            NearestMazeStitch::Nope
+        }
+    }
+
+    /// `maze` coordinates are in image space and must be converted to stitch space using `scale`.
+    /// `exit` is in stitch space, not image space
+    pub fn bridge_baste_to_flood(
+        maze: &[(f32, f32)],
+        img: &BoolImage,
+        scale: (f32, f32),
+        exit: (f32, f32),
+    ) -> Vec<(f32, f32)> {
+        let start = Instant::now();
+        let optimizer = BasteCanyonOptimizer::new(maze, img, scale);
+        let cell_x = (exit.0 / scale.0).round() as i32;
+        let cell_y = (-exit.1 / scale.1).round() as i32;
+
+        let result = astar(
+            &(cell_x, cell_y),
+            |node| optimizer.neighbors(*node),
+            |n| optimizer.heuristic(*n),
+            |n| optimizer.success(*n),
+        );
+
+        let duration = start.elapsed();
+        println!("baste optimization {:?}", duration);
+
+        // XXX finish me
+
+        let multi: Vec<Box<dyn Iterator<Item = (f32, f32)>>> = if let Some((path, _)) = &result {
+            let bridge_end = path.last().unwrap();
+            let tmp = optimizer.at(bridge_end.0, bridge_end.1);
+            let cut_point = match tmp {
+                NearestMazeStitch::Nope => 0,
+                NearestMazeStitch::Some(cut_point, _) => cut_point,
+            };
+            let (p1, p2) = maze.split_at(cut_point);
+
+            let bridge = path.iter().rev().map(|(x, y)| ((*x) as f32, (*y) as f32));
+            vec![
+                Box::new(p2.iter().copied()),
+                Box::new(p1.iter().copied()),
+                Box::new(bridge),
+            ]
+        } else {
+            vec![Box::new(maze.iter().copied())]
+        };
+        multi
+            .into_iter()
+            .flatten()
+            .map(|(x, y)| (x * scale.0, -y * scale.1))
+            .collect()
+    }
+
+    pub fn neighbors(&self, node: (i32, i32)) -> Vec<((i32, i32), Cost)> {
+        [
+            (-1, -1),
+            (0, -1),
+            (1, -1),
+            (-1, 0),
+            (1, 0),
+            (-1, 1),
+            (0, 1),
+            (1, 1),
+        ]
+        .iter()
+        .filter_map(|(dx, dy)| {
+            let x = node.0 + dx;
+            let y = node.1 + dy;
+            if let NearestMazeStitch::Some(_, _) = self.at(x, y) {
+                let cost = L2(*dx as f32 * self.scale.0, *dy as f32 * self.scale.1);
+                Some(((x, y), cost.into()))
+            } else {
+                None
+            }
+        })
+        .collect::<Vec<_>>()
+    }
+
+    pub fn heuristic(&self, node: (i32, i32)) -> Cost {
+        if let NearestMazeStitch::Some(_, cost) = self.at(node.0, node.1) {
+            cost.into()
+        } else {
+            panic!("how did I end up in this cell? {:?}", node)
+        }
+    }
+
+    pub fn success(&self, node: (i32, i32)) -> bool {
+        if let NearestMazeStitch::Some(idx, _) = self.at(node.0, node.1) {
+            let stitch = self.maze[idx];
+            (stitch.0 - node.0 as f32).abs() <= 1. && (stitch.1 - node.1 as f32).abs() <= 1.
+        } else {
+            if false {
+                for y in (node.1 - 2)..(node.1 + 3) {
+                    for x in (node.0 - 2)..(node.0 + 3) {
+                        println!("at {},{} is {:?}", x, y, self.at(x, y));
+                    }
+                }
+                panic!("how did I end up in this cell? {:?} ", node)
+            }
+
+            false
+        }
+    }
 }

@@ -37,6 +37,10 @@ impl StitchTreeNode {
         }
     }
 
+    pub fn first(&self) -> Option<&(f32, f32)> {
+        self.iter().next()
+    }
+
     pub fn last_point(&self) -> Option<(f32, f32)> {
         self.ref_last_point().copied()
     }

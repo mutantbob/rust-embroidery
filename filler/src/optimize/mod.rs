@@ -316,6 +316,13 @@ impl<T> AdjacentRegion<T> {
             FirstUncracked(list) | Regular(list) => list.len(),
         }
     }
+
+    pub fn iter<'a>(&'a self) -> Box<dyn Iterator<Item = &'a T> + 'a> {
+        match self {
+            AdjacentRegion::None => Box::new(std::iter::empty()),
+            AdjacentRegion::FirstUncracked(v) | AdjacentRegion::Regular(v) => Box::new(v.iter()),
+        }
+    }
 }
 
 impl<T> Index<usize> for AdjacentRegion<T> {
@@ -326,6 +333,15 @@ impl<T> Index<usize> for AdjacentRegion<T> {
             AdjacentRegion::None => panic!("index out of bounds, there are no elements"),
             FirstUncracked(list) | Regular(list) => &list[index],
         }
+    }
+}
+
+impl<'a, T> IntoIterator for &'a AdjacentRegion<T> {
+    type Item = &'a T;
+    type IntoIter = Box<dyn Iterator<Item = &'a T> + 'a>;
+
+    fn into_iter(self) -> <Self as IntoIterator>::IntoIter {
+        self.iter()
     }
 }
 
