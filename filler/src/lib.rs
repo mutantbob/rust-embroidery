@@ -1,11 +1,12 @@
 use std::fs::File;
 use std::io::{ErrorKind, Write};
 
+use crate::canyon_params::CanyonParams;
 use crate::optimize::FloodStitchPlan2;
 pub use baste_maze::baste_maze;
 #[cfg(feature = "canyon-debug")]
 use canyon_debug::SVGCanyonDebug;
-use canyon_navigator::{CanyonGeometry, CanyonGeometryPlus, CanyonParams};
+use canyon_navigator::{CanyonGeometry, CanyonGeometryPlus};
 use embroidery_stitcher::{EmbroideryStitcher, StitchSink};
 use flood_fill::L2;
 use flood_stitch_plan::{FloodStitchPlan, StitchTreeNode};
@@ -17,6 +18,7 @@ pub mod baste_maze;
 #[cfg(feature = "canyon-debug")]
 pub mod canyon_debug;
 pub mod canyon_navigator;
+pub mod canyon_params;
 pub mod cracked_row;
 pub mod flood_fill;
 pub mod flood_stitch_plan;

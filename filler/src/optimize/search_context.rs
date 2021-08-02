@@ -1,6 +1,7 @@
 #[cfg(feature = "canyon-debug")]
 use crate::canyon_debug::SVGCanyonDebug;
-use crate::canyon_navigator::{CanyonGeometryPlus, CanyonParams};
+use crate::canyon_navigator::CanyonGeometryPlus;
+use crate::canyon_params::CanyonParams;
 use crate::cracked_row::{Crack, CrackDirection};
 use crate::flood_fill::{FloodStitchRegion, L2};
 use crate::flood_stitch_plan::touching;

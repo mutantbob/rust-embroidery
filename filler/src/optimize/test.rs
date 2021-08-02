@@ -1,4 +1,5 @@
-use crate::canyon_navigator::{CanyonGeometryPlus, CanyonParams};
+use crate::canyon_navigator::CanyonGeometryPlus;
+use crate::canyon_params::CanyonParams;
 use crate::flood_fill::test::{rectangular_pixel_run, tatami4};
 use crate::flood_fill::FloodStitchRegion;
 use crate::flood_stitch_plan::StitchTreeNode;

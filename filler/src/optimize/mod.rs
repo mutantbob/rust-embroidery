@@ -1,4 +1,5 @@
-use crate::canyon_navigator::{calculate_run, CanyonGeometryPlus, CanyonParams};
+use crate::canyon_navigator::{calculate_run, CanyonGeometryPlus};
+use crate::canyon_params::CanyonParams;
 use crate::cracked_row::index_to_crack;
 use crate::flood_fill::FloodStitchRegion;
 use crate::flood_stitch_plan::{StitchTree, StitchTreeNode};
