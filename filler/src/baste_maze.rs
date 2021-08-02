@@ -60,10 +60,9 @@ struct MazeFiller {
 
 impl MazeFiller {
     pub fn new(ncols: usize, nrows: usize, x_res: usize, y_res: usize) -> MazeFiller {
-        let mut map = Vec::new();
-        for _i in 0..ncols * nrows {
-            map.push(None);
-        }
+        let map = std::iter::repeat_with(|| None)
+            .take(ncols * nrows)
+            .collect();
         MazeFiller {
             ncols,
             nrows,
