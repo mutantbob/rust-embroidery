@@ -358,14 +358,16 @@ pub fn image_to_stitches3(
                 (plan.pitch / x_scale * 8.) as usize,
                 8,
                 (x_scale, plan.pitch),
-                (*x0, *y0),
+                Some((*x0, *y0)),
             );
 
             stitch_points.extend(tack);
 
             if true {
-                let end = stitch_points.last().unwrap();
-                println!("end of bridge {:?} -vs- {},{}", end, x0, y0);
+                match stitch_points.last() {
+                    Some(end) => println!("end of bridge {:?} -vs- {},{}", end, x0, y0),
+                    None => println!("no baste bridge"),
+                }
             }
         }
 

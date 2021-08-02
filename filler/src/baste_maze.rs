@@ -217,7 +217,7 @@ pub fn baste_maze(
     x_res: usize,
     y_res: usize,
     (x_scale, y_scale): (f32, f32),
-    (exit_x, exit_y): (f32, f32),
+    exit: Option<(f32, f32)>,
 ) -> Vec<(f32, f32)> {
     //println!("baste_maze()");
 
@@ -267,12 +267,16 @@ pub fn baste_maze(
 
     // maze is stitched, now to get the canyon run
 
-    BasteCanyonOptimizer::bridge_baste_to_flood(
-        &point_list,
-        img,
-        (x_scale, y_scale),
-        (exit_x, exit_y),
-    )
+    match exit {
+        None => point_list,
+        Some(exit) =>
+            BasteCanyonOptimizer::bridge_baste_to_flood(
+                &point_list,
+                img,
+                (x_scale, y_scale),
+                exit,
+            )
+    }
 }
 
 #[derive(Clone, Debug)]

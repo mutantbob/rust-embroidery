@@ -283,7 +283,7 @@ pub fn image_to_stitches(
         let tack: Vec<(f32, f32)> =
             baste_maze(&BoolImage::equals(&img, color), (plan.pitch / x_scale * 8.) as usize, 8,
                        (x_scale, plan.pitch),
-                       (0.,0.) // XXX wrong
+                       None
             );
         let tack: Vec<(f32, f32)> = tack
             .iter()
@@ -348,7 +348,7 @@ pub fn bridge_from_baste_maze_to_flood_start(
             "calculate regions_from_point_to_plan_start(); starting at {}",
             region_sequence.tag
         );
-        if let Some(route) = params.regions_from_point_to_plan_start(tack[idx0], &region_sequence) {
+        if let Some(route) = params.regions_from_point_to_plan_start_old(tack[idx0], &region_sequence) {
             let geom = CanyonGeometry::concat(&route);
             #[cfg(feature = "canyon-debug")]
             let mut diag = SVGCanyonDebug::new();
