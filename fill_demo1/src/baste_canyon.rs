@@ -1,10 +1,6 @@
-extern crate filler;
-extern crate embroidery_stitcher;
-
-use filler::{BoolImage, save_as_PBM};
-use filler::old::bridge_from_baste_maze_to_flood_start;
-use filler::baste_maze::{BasteCanyonOptimizer};
-use embroidery_stitcher::{EmbroideryStitcher, ThreadColor, StitchSink};
+use embroidery_stitcher::{EmbroideryStitcher, StitchSink, ThreadColor};
+use filler::baste_maze::BasteCanyonOptimizer;
+use filler::{save_as_PBM, BoolImage};
 
 fn coordinates_for(width: usize, height:usize) -> impl Iterator<Item=(usize, usize)>
 {
@@ -39,7 +35,7 @@ fn main()
         pixels
     };
 
-    save_as_PBM(&img, "/tmp/baste_canyon.pbm");
+    save_as_PBM(&img, "/tmp/baste_canyon.pbm")?;
 
     let x_scale = 0.4;
     let y_scale = 0.4;

@@ -3,7 +3,8 @@ extern crate filler;
 extern crate image;
 
 use embroidery_stitcher::{EmbroideryStitcher, StitchSink, ThreadColor};
-use filler::canyon_navigator::{CanyonGeometry, CanyonGeometryPlus, CanyonParams};
+use filler::canyon_navigator::{CanyonGeometry, CanyonGeometryPlus};
+use filler::canyon_params::CanyonParams;
 use filler::cracked_row::{crack_stitch_points, CrackDirection};
 use filler::flood_fill::FloodStitchRegion;
 use filler::old::sequence_regions;

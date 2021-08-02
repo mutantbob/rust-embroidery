@@ -1,6 +1,6 @@
 extern crate filler;
 
-use filler::canyon_navigator::CanyonParams;
+use filler::canyon_params::CanyonParams;
 use filler::flood_fill::FloodStitchRegion;
 use filler::optimize::search_context::SearchContext;
 use filler::pixel_run::PixelRun;
