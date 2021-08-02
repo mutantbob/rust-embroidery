@@ -1,7 +1,17 @@
 use std::fs::File;
 use std::io::{ErrorKind, Write};
 
+use crate::optimize::FloodStitchPlan2;
+pub use baste_maze::baste_maze;
+#[cfg(feature = "canyon-debug")]
+use canyon_debug::SVGCanyonDebug;
+use canyon_navigator::{CanyonGeometry, CanyonGeometryPlus, CanyonParams};
 use embroidery_stitcher::{EmbroideryStitcher, StitchSink};
+use flood_fill::L2;
+use flood_stitch_plan::{FloodStitchPlan, StitchTreeNode};
+use optimize::optimize_stitches;
+#[cfg(not(feature = "canyon-debug"))]
+use svg_diag::SVGCanyonDiagram;
 
 pub mod baste_maze;
 #[cfg(feature = "canyon-debug")]
@@ -14,18 +24,6 @@ pub mod old;
 pub mod optimize;
 pub mod pixel_run;
 pub mod svg_diag;
-
-use crate::optimize::FloodStitchPlan2;
-pub use baste_maze::baste_maze;
-#[cfg(feature = "canyon-debug")]
-use canyon_debug::SVGCanyonDebug;
-use canyon_navigator::{CanyonGeometry, CanyonGeometryPlus, CanyonParams};
-use flood_fill::L2;
-use flood_stitch_plan::{FloodStitchPlan, StitchTreeNode};
-use optimize::optimize_stitches;
-// use svg_diag::CanyonDiagnostic;
-#[cfg(not(feature = "canyon-debug"))]
-use svg_diag::SVGCanyonDiagram;
 
 ///
 /// If you are having problems with
@@ -645,6 +643,18 @@ pub fn save_as_PPM(
     f.write_all(rgbs3)?;
     println!("wrote {}", file_name);
 
+    Ok(())
+}
+
+#[allow(non_snake_case)]
+pub fn save_as_PBM(img: &BoolImage, ofname: &str) -> Result<(), std::io::Error> {
+    let mut f = File::create(ofname)?;
+    writeln!(f, "P1\n{} {}", img.width, img.height)?;
+    for val in &img.pixels {
+        write!(f, "{}", if *val { "1 " } else { "0 " })?;
+    }
+    writeln!(f)?;
+    println!("wrote {}", ofname);
     Ok(())
 }
 

@@ -287,6 +287,7 @@ pub struct BasteCanyonOptimizer<'a> {
     img: &'a BoolImage,
     scale: (f32, f32),
     nearest_maze_stitch: Vec<NearestMazeStitch>,
+    edgeness: Vec<bool>,
 }
 
 impl<'a> BasteCanyonOptimizer<'a> {
@@ -298,6 +299,8 @@ impl<'a> BasteCanyonOptimizer<'a> {
         let mut nearest_maze_stitch =
             vec![NearestMazeStitch::Nope; (img.width * img.height) as usize];
 
+        let mut edgeness = vec![false; (img.width * img.height) as usize];
+
         for (idx, coord) in maze.iter().enumerate() {
             for row in 0..img.height {
                 let dy = (coord.1 - row as f32) * scale.1;
@@ -306,7 +309,8 @@ impl<'a> BasteCanyonOptimizer<'a> {
                         let dx = (coord.0 - col as f32) * scale.0;
                         let distance = L2(dx, dy);
 
-                        let cell = &mut nearest_maze_stitch[(row * img.width + col) as usize];
+                        let index = (row * img.width + col) as usize;
+                        let cell = &mut nearest_maze_stitch[index];
                         match cell {
                             NearestMazeStitch::Nope => {
                                 *cell = NearestMazeStitch::Some(idx, distance)
@@ -317,9 +321,26 @@ impl<'a> BasteCanyonOptimizer<'a> {
                                 }
                             }
                         }
+                        //
+
+                        edgeness[index] = Self::edgeness_of(img, col, row);
                     }
                 }
             }
+        }
+
+        if false {
+            save_as_PBM(img, "/tmp/orig.pbm").unwrap();
+
+            save_as_PBM(
+                &BoolImage {
+                    width: img.width,
+                    height: img.height,
+                    pixels: edgeness.clone(),
+                },
+                "/tmp/edgeness.pbm",
+            )
+            .unwrap();
         }
 
         BasteCanyonOptimizer {
@@ -327,7 +348,28 @@ impl<'a> BasteCanyonOptimizer<'a> {
             img,
             scale,
             nearest_maze_stitch,
+            edgeness,
         }
+    }
+
+    pub fn edgeness_of(img: &BoolImage, col: i32, row: i32) -> bool {
+        [
+            (-1, -1),
+            (0, -1),
+            (1, -1),
+            (-1, 0),
+            (1, 0),
+            (-1, 1),
+            (0, 1),
+            (1, 1),
+        ]
+        .iter()
+        .any(|(dx, dy)| {
+            let x = col + dx;
+            let y = row + dy;
+            x>=0 && x < img.width && y>=0 && y<img.height && // in bounds
+                    !img[(x,y)] // the cell is blank
+        })
     }
 
     pub fn at(&self, col: i32, row: i32) -> NearestMazeStitch {
@@ -335,6 +377,14 @@ impl<'a> BasteCanyonOptimizer<'a> {
             self.nearest_maze_stitch[(row * self.img.width + col) as usize].clone()
         } else {
             NearestMazeStitch::Nope
+        }
+    }
+
+    pub fn edgeness_at(&self, col: i32, row: i32) -> bool {
+        if col >= 0 && col < self.img.width && row >= 0 && row < self.img.height {
+            self.edgeness[(row * self.img.width + col) as usize]
+        } else {
+            false
         }
     }
 
@@ -388,29 +438,33 @@ impl<'a> BasteCanyonOptimizer<'a> {
             .collect()
     }
 
+    #[allow(clippy::collapsible_else_if)]
     pub fn neighbors(&self, node: (i32, i32)) -> Vec<((i32, i32), Cost)> {
-        [
-            (-1, -1),
-            (0, -1),
-            (1, -1),
-            (-1, 0),
-            (1, 0),
-            (-1, 1),
-            (0, 1),
-            (1, 1),
-        ]
-        .iter()
-        .filter_map(|(dx, dy)| {
-            let x = node.0 + dx;
-            let y = node.1 + dy;
-            if let NearestMazeStitch::Some(_, _) = self.at(x, y) {
-                let cost = L2(*dx as f32 * self.scale.0, *dy as f32 * self.scale.1);
-                Some(((x, y), cost.into()))
-            } else {
-                None
-            }
-        })
-        .collect::<Vec<_>>()
+        //println!("neighbors of {:?}", node);
+        let jump = 4.;
+        let x_quant = 1.max((jump / self.scale.0).floor() as i32);
+        let y_quant = 1.max((jump / self.scale.1).floor() as i32);
+        //println!("quant {}, {} ", x_quant, y_quant);
+        let edge_penalty = self.scale.0.max(self.scale.1);
+        let stitch_penalty = 0.1 * self.scale.0.min(self.scale.1);
+
+        ((-y_quant)..(y_quant + 1))
+            .map(|dy| ((-x_quant)..(x_quant + 1)).map(move |dx| (dx, dy)))
+            .flatten()
+            .filter_map(|(dx, dy)| {
+                let x = node.0 + dx;
+                let y = node.1 + dy;
+
+                if let Some(penalty) = self.valid_line(node, (dx, dy), edge_penalty) {
+                    let cost = stitch_penalty
+                        + L2(dx as f32 * self.scale.0, dy as f32 * self.scale.1)
+                        + penalty;
+                    Some(((x, y), cost.into()))
+                } else {
+                    None
+                }
+            })
+            .collect::<Vec<_>>()
     }
 
     pub fn heuristic(&self, node: (i32, i32)) -> Cost {
@@ -437,5 +491,86 @@ impl<'a> BasteCanyonOptimizer<'a> {
 
             false
         }
+    }
+
+    /// Returns None if the line segment from `anchor` to `anchor+delta` touches a hole.
+    /// Returns Some(penalty) if the line segment does not go through a hole.
+    /// The penalty in the `Option` is zero unless the line segment touches an edge pixel.
+    fn valid_line(&self, anchor: (i32, i32), delta: (i32, i32), edge_penalty: f32) -> Option<f32> {
+        let (dx, dy) = delta;
+        let (x, y) = anchor;
+
+        if let NearestMazeStitch::Nope = self.at(x + dx, y + dy) {
+            return None;
+        }
+
+        let mut edgeness = self.edgeness_at(x + dx, y + dy);
+
+        #[allow(clippy::collapsible_else_if)]
+        let points: Box<dyn Iterator<Item = (i32, i32)>> = if dx.abs() > dy.abs() {
+            if dx < 0 {
+                Box::new(
+                    (1..(-dx))
+                        .map(|i| {
+                            let x2 = x - i;
+                            let y2 = y as f32 - i as f32 * dy as f32 / dx as f32;
+
+                            let y2a = y2.floor() as i32;
+                            let y2b = y2.ceil() as i32;
+
+                            vec![(x2, y2a), (x2, y2b)]
+                        })
+                        .flatten(),
+                )
+            } else {
+                Box::new(
+                    (1..(dx))
+                        .map(|i| {
+                            let x2 = x + i;
+                            let y2 = y as f32 + i as f32 * dy as f32 / dx as f32;
+
+                            let y2a = y2.floor() as i32;
+                            let y2b = y2.ceil() as i32;
+
+                            vec![(x2, y2a), (x2, y2b)]
+                        })
+                        .flatten(),
+                )
+            }
+        } else {
+            if dy < 0 {
+                Box::new(
+                    (1..(-dy))
+                        .map(|i| {
+                            let y2 = y - i;
+                            let x2 = x as f32 - i as f32 * dx as f32 / dy as f32;
+
+                            vec![(x2.floor() as i32, y2), (x2.ceil() as i32, y2)]
+                        })
+                        .flatten(),
+                )
+            } else {
+                Box::new(
+                    (1..dy)
+                        .map(|i| {
+                            let y2 = y + i;
+                            let x2 = x as f32 + i as f32 * dx as f32 / dy as f32;
+
+                            vec![(x2.floor() as i32, y2), (x2.ceil() as i32, y2)]
+                        })
+                        .flatten(),
+                )
+            }
+        };
+
+        for (x2, y2) in points {
+            if let NearestMazeStitch::Nope = self.at(x2, y2) {
+                return None;
+            }
+            edgeness = edgeness || self.edgeness_at(x2, y2);
+        }
+
+        let penalty = if edgeness { edge_penalty } else { 0. };
+        Some(penalty)
     }
 }
