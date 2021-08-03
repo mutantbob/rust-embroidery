@@ -7,7 +7,6 @@ use filler::canyon_navigator::{CanyonGeometry, CanyonGeometryPlus};
 use filler::canyon_params::CanyonParams;
 use filler::cracked_row::{crack_stitch_points, CrackDirection};
 use filler::flood_fill::FloodStitchRegion;
-use filler::old::sequence_regions;
 use filler::optimize::{optimize_stitches, AdjacentRegion, FloodStitchPlan2};
 use filler::pixel_run::PixelRun;
 use filler::svg_diag::SVGCanyonDiagram;
@@ -296,23 +295,35 @@ fn mission_backfill_test_1(csv_fname: &str, svg_fname: &str) -> Result<(), Error
 
     let regions = backfill_regions_1();
 
-    let (idea, _orphans) = sequence_regions(regions, &None, &mut None).unwrap();
+    optimize_and_stitch_regions(&mut es, pitch, pitch, regions)?;
 
-    let region_sequence = idea.into_plan(true, true);
+    es.next_color()?;
+
+    Ok(())
+}
+
+fn optimize_and_stitch_regions(
+    mut es: &mut EmbroideryStitcher,
+    pitch: f32,
+    x_scale: f32,
+    regions: Vec<FloodStitchRegion>,
+) -> Result<(), std::io::Error> {
+    let x = optimize_stitches(regions, None);
 
     let plan = StitchFillPlan::new(0.0, pitch, StitchFillPattern::tatami(4.), 0.);
 
-    let tree = region_sequence.stitch_(
-        &plan,
-        pitch,
-        CanyonGeometryPlus::None,
-        &mut SVGCanyonDiagram::none(),
-    );
-    println!("stitch tree {:#?}", tree);
-
-    stitch_point_iter(&mut es, tree)?;
-
-    es.next_color()?;
+    for fsp in x {
+        let node = fsp.stitch(
+            CanyonGeometryPlus::None,
+            &plan,
+            &CanyonParams {
+                scale_x: x_scale,
+                scale_y: plan.pitch,
+                run_quantum: 4.0,
+            },
+        );
+        stitch_point_iter(&mut es, node)?;
+    }
 
     Ok(())
 }
@@ -358,20 +369,7 @@ fn mission_backfill_test_2(csv_fname: &str, svg_fname: &str) -> Result<(), Error
 
     let regions = backfill_regions_2();
 
-    let (idea, _orphans) = sequence_regions(regions, &None, &mut None).unwrap();
-    let region_sequence = idea.into_plan(true, true);
-
-    let plan = StitchFillPlan::new(0.0, pitch, StitchFillPattern::tatami(4.), 0.);
-
-    let tree = region_sequence.stitch_(
-        &plan,
-        pitch,
-        CanyonGeometryPlus::None,
-        &mut SVGCanyonDiagram::none(),
-    );
-    println!("stitch tree {:#?}", tree);
-
-    stitch_point_iter(&mut es, tree)?;
+    optimize_and_stitch_regions(&mut es, pitch, pitch, regions)?;
 
     es.next_color()?;
 
@@ -420,20 +418,7 @@ fn mission_backfill_test_3(csv_fname: &str, svg_fname: &str) -> Result<(), Error
 
     let regions = backfill_regions_3();
 
-    let (idea, _orphans) = sequence_regions(regions, &None, &mut None).unwrap();
-    let region_sequence = idea.into_plan(true, true);
-
-    let plan = StitchFillPlan::new(0.0, pitch, StitchFillPattern::tatami(4.), 0.);
-
-    let tree = region_sequence.stitch_(
-        &plan,
-        pitch,
-        CanyonGeometryPlus::None,
-        &mut SVGCanyonDiagram::none(),
-    );
-    println!("stitch tree {:#?}", tree);
-
-    stitch_point_iter(&mut es, tree)?;
+    optimize_and_stitch_regions(&mut es, pitch, pitch, regions)?;
 
     es.next_color()?;
 

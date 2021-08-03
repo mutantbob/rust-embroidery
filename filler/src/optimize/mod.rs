@@ -715,7 +715,7 @@ pub fn optimize_stitches(
     }
 }
 
-fn zip_weirdly(
+pub fn zip_weirdly(
     regions: &[FloodStitchRegion],
     plans: Vec<Option<RegionPlanCandidate>>,
 ) -> Vec<Option<(RegionPlanCandidate, FloodStitchRegion)>> {
@@ -748,7 +748,7 @@ fn convert_one_contiguous(
     }
 }
 
-fn convert(
+pub fn convert(
     plan: &mut Vec<Option<(RegionPlanCandidate, FloodStitchRegion)>>,
     roots: &[usize],
 ) -> Vec<FloodStitchPlan2> {

@@ -269,13 +269,9 @@ pub fn baste_maze(
 
     match exit {
         None => point_list,
-        Some(exit) =>
-            BasteCanyonOptimizer::bridge_baste_to_flood(
-                &point_list,
-                img,
-                (x_scale, y_scale),
-                exit,
-            )
+        Some(exit) => {
+            BasteCanyonOptimizer::bridge_baste_to_flood(&point_list, img, (x_scale, y_scale), exit)
+        }
     }
 }
 

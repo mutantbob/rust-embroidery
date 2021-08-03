@@ -76,7 +76,7 @@ impl<'a> Hash for RefCostKey<'a> {
 /// allowing the individual nodes to occupy less RAM because they only have indices
 /// instead of entire copies of FloodStitchRegion.
 pub struct SearchContext {
-    pub(crate) regions: Vec<FloodStitchRegion>,
+    pub regions: Vec<FloodStitchRegion>,
     pub(super) params: CanyonParams,
     pub start_xy: Option<(f32, f32)>,
     cost_cache: RefCell<DualKeyHashMap<CostKey, PlanCostLog>>,
