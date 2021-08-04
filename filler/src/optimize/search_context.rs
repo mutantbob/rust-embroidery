@@ -8,12 +8,13 @@ use crate::flood_stitch_plan::touching;
 use crate::optimize::dual_key_hash_map::{AlternateKey, DualKeyHashMap};
 use crate::optimize::AdjacentRegion::{FirstUncracked, Regular};
 use crate::optimize::{
-    first_neighbor, left_to_right_for_row, region_plan_candidates, AdjacentRegion, Cost, Node,
-    PlanCostLog, RegionPlanCandidate, TravelAccumulator,
+    convert, first_neighbor, left_to_right_for_row, region_plan_candidates, zip_weirdly,
+    AdjacentRegion, Cost, Node, PlanCostLog, RegionPlanCandidate, TravelAccumulator,
 };
 use crate::svg_diag::CanyonDiagnostic;
 #[cfg(not(feature = "canyon-debug"))]
 use crate::svg_diag::SVGCanyonDiagram;
+use crate::FloodStitchPlan2;
 use crate::Narrator;
 use pathfinding::directed::astar::astar;
 use pathfinding::num_traits::Zero;
@@ -127,74 +128,30 @@ impl SearchContext {
         )
     }
 
+    pub fn node_to_plan(&self, win: Node) -> Vec<FloodStitchPlan2> {
+        match win {
+            Node::A(roots, plans) => {
+                let mut tmp = zip_weirdly(&self.regions, plans);
+                convert(&mut tmp, &roots)
+            }
+            _ => panic!("stitch optimize result is void ?"),
+        }
+    }
+
     pub(super) fn neighbors_of(&self, node: &Node) -> Vec<(Node, Cost)> {
         //println!("neighbors_of() {{");
         let rval = match node {
-            Node::Void => {
-                let mut rval: Vec<(Node, Cost)> = Vec::with_capacity(self.regions.len() * 4);
-
-                for region in 0..self.regions.len() {
-                    for row_increasing in [false, true].iter() {
-                        for l2r in [false, true].iter() {
-                            let plans: Vec<Option<RegionPlanCandidate>> =
-                                first_neighbor(region, self.regions.len(), *row_increasing, *l2r);
-                            rval.push((Node::A(vec![region], plans), Cost::zero()));
-                        }
-                    }
-                }
-                rval
-            }
+            Node::Void => self.all_starting_options(),
             Node::A(roots, things) => {
-                let mut rval: Vec<(Node, Cost)> = Vec::new();
-
-                for region in 0..self.regions.len() {
-                    if things[region].is_some() {
-                        let curr = self.regions[region].clone();
-                        for other_idx in 0..self.regions.len() {
-                            //println!("neighbor check {} vs {}", region, other_idx);
-                            if things[other_idx].is_none() {
-                                let other = &self.regions[other_idx];
-                                // println!("check touching?");
-                                if touching(&curr, other) {
-                                    // println!("below");
-                                    self.maybe_add_below(roots, things, region, other_idx, |nc| {
-                                        rval.push(nc)
-                                    })
-                                } else if touching(other, &curr) {
-                                    // println!("above");
-                                    self.maybe_add_above(roots, things, region, other_idx, |nc| {
-                                        rval.push(nc)
-                                    })
-                                } else {
-                                    // println!("no");
-                                }
-                            }
-                        }
-                    }
-                }
+                let mut rval = if true {
+                    self.neighbors_bulk(roots, things)
+                } else {
+                    self.neighbors_granular(roots, things)
+                };
 
                 if rval.is_empty() {
                     // there must be discontiguous regions
-
-                    let unstitched: Vec<usize> = (0..self.regions.len())
-                        .filter(|&region| things[region].is_none())
-                        .collect();
-
-                    for other_idx in unstitched {
-                        for rpc in region_plan_candidates(other_idx, false) {
-                            let mut new_roots = roots.clone();
-                            new_roots.push(rpc.this_region);
-                            let mut new_things = things.clone();
-                            new_things[other_idx] = Some(rpc);
-
-                            let old_cost: f32 = self.cost_for(&roots, &things).into();
-                            let new_cost: f32 = self.cost_for(&new_roots, &new_things).into();
-                            let cost2 = new_cost - old_cost;
-                            let node2 = Node::A(new_roots, new_things);
-
-                            rval.push((node2, Cost::new(cost2)));
-                        }
-                    }
+                    self.find_discontiguous_region(&roots, &things, &mut rval)
                 }
 
                 rval
@@ -207,16 +164,200 @@ impl SearchContext {
         rval
     }
 
-    fn maybe_add_below<F>(
+    fn all_starting_options(&self) -> Vec<(Node, Cost)> {
+        let mut rval: Vec<(Node, Cost)> = Vec::with_capacity(self.regions.len() * 4);
+
+        for region in 0..self.regions.len() {
+            for l2r in std::iter::once(true) {
+                for row_increasing in [false, true].iter() {
+                    let plans: Vec<Option<RegionPlanCandidate>> =
+                        first_neighbor(region, self.regions.len(), *row_increasing, l2r);
+                    rval.push((Node::A(vec![region], plans), Cost::zero()));
+                }
+            }
+        }
+        rval
+    }
+
+    fn find_discontiguous_region(
+        &self,
+        roots: &[usize],
+        things: &[Option<RegionPlanCandidate>],
+        sink: &mut Vec<(Node, Cost)>,
+    ) {
+        let unstitched: Vec<usize> = (0..self.regions.len())
+            .filter(|&region| things[region].is_none())
+            .collect();
+
+        for other_idx in unstitched {
+            for rpc in region_plan_candidates(other_idx, false) {
+                let mut new_roots = Vec::from(roots);
+                new_roots.push(rpc.this_region);
+                let mut new_things = Vec::from(things);
+                new_things[other_idx] = Some(rpc);
+
+                let old_cost: f32 = self.cost_for(&roots, &things).into();
+                let new_cost: f32 = self.cost_for(&new_roots, &new_things).into();
+                let cost2 = new_cost - old_cost;
+                let node2 = Node::A(new_roots, new_things);
+
+                sink.push((node2, Cost::new(cost2)));
+            }
+        }
+    }
+
+    fn neighbors_granular(
+        &self,
+        roots: &[usize],
+        things: &[Option<RegionPlanCandidate>],
+    ) -> Vec<(Node, Cost)> {
+        let mut rval: Vec<(Node, Cost)> = Vec::new();
+
+        for region in 0..self.regions.len() {
+            if things[region].is_some() {
+                let curr = self.regions[region].clone();
+                for other_idx in 0..self.regions.len() {
+                    //println!("neighbor check {} vs {}", region, other_idx);
+                    if things[other_idx].is_none() {
+                        let other = &self.regions[other_idx];
+                        // println!("check touching?");
+                        if touching(&curr, other) {
+                            // println!("below");
+                            rval.extend(self.maybe_add_below(roots, things, region, other_idx));
+                        } else if touching(other, &curr) {
+                            // println!("above");
+                            rval.extend(self.maybe_add_above(roots, things, region, other_idx));
+                        } else {
+                            // println!("no");
+                        }
+                    }
+                }
+            }
+        }
+        rval
+    }
+
+    fn neighbors_bulk(
+        &self,
+        roots: &[usize],
+        things: &[Option<RegionPlanCandidate>],
+    ) -> Vec<(Node, Cost)> {
+        let mut rval: Vec<(Node, Cost)> = Vec::new();
+
+        for region in 0..self.regions.len() {
+            if things[region].is_some() {
+                rval.extend(self.bulk_below(region, roots, things));
+                rval.extend(self.bulk_above(region, roots, things));
+            }
+        }
+        rval
+    }
+
+    pub(crate) fn bulk_above(
+        &self,
+        region: usize,
+        roots: &[usize],
+        things: &[Option<RegionPlanCandidate>],
+    ) -> Vec<(Node, Cost)> {
+        self.bulk_direction(
+            region,
+            roots,
+            things,
+            |other, curr| touching(other, curr),
+            |roots, things, region, other_idx| {
+                self.maybe_add_above(roots, things, region, other_idx)
+            },
+        )
+    }
+
+    pub(crate) fn bulk_below(
+        &self,
+        region: usize,
+        roots: &[usize],
+        things: &[Option<RegionPlanCandidate>],
+    ) -> Vec<(Node, Cost)> {
+        self.bulk_direction(
+            region,
+            roots,
+            things,
+            |other, curr| touching(curr, other),
+            |roots, things, region, other_idx| {
+                self.maybe_add_below(roots, things, region, other_idx)
+            },
+        )
+    }
+
+    pub(crate) fn bulk_direction<FT, FA>(
+        &self,
+        region: usize,
+        roots: &[usize],
+        things: &[Option<RegionPlanCandidate>],
+        touch_predicate: FT,
+        candidates_callback: FA,
+    ) -> Vec<(Node, Cost)>
+    where
+        FT: Fn(&FloodStitchRegion, &FloodStitchRegion) -> bool,
+        FA: Fn(&[usize], &[Option<RegionPlanCandidate>], usize, usize) -> Vec<(Node, Cost)>,
+    {
+        let mut bootstrap = Some((Node::A(roots.to_vec(), things.to_vec()), 0.0.into()));
+        let mut rval = vec![];
+
+        let curr = &self.regions[region];
+
+        for (other_idx, other) in self.regions.iter().enumerate() {
+            //println!("neighbor check {} vs {}", region, other_idx);
+            if things[other_idx].is_none() {
+                // println!("check touching?");
+                if touch_predicate(other, curr) {
+                    //println!("{} above {}", other_idx, region);
+                    let old = if let Some(node) = bootstrap.take() {
+                        vec![node]
+                    } else {
+                        rval
+                    };
+                    //println!("extending {} onto {:?}", other_idx, &old);
+                    rval = Vec::new();
+                    for (nq, _) in old.iter() {
+                        match nq {
+                            Node::A(roots2, things2) => {
+                                rval.extend(candidates_callback(
+                                    &roots2, &things2, region, other_idx,
+                                ));
+                            }
+                            Node::Void => panic!("how?"),
+                            Node::Illegal => {
+                                rval.push((Node::Illegal, Cost::from(-1.0)));
+                            }
+                        }
+                    }
+
+                    //check_for_duplicates(&rval);
+                }
+            }
+        }
+
+        let old_cost: f32 = self.cost_for(roots, things).into();
+        rval.into_iter()
+            .filter_map(|(node, cost)| match node {
+                Node::A(roots2, things2) => {
+                    let new_cost: f32 = self.cost_for(&roots2, &things2).into();
+                    Some((Node::A(roots2, things2), (new_cost - old_cost).into()))
+                }
+                Node::Void => None,
+                Node::Illegal => Some((Node::Illegal, cost)),
+            })
+            .collect()
+    }
+
+    fn maybe_add_below(
         &self,
         roots: &[usize],
         things: &[Option<RegionPlanCandidate>],
         region: usize,
         other_idx: usize,
-        mut sink: F,
-    ) where
-        F: FnMut((Node, Cost)),
-    {
+    ) -> Vec<(Node, Cost)> {
+        let mut rval = vec![];
+
         let parent = things[region].as_ref().unwrap();
         for other_candidate in region_plan_candidates(other_idx, !parent.row_increasing) {
             let already_tail_escape = if let Some(&last_idx_below) = parent.below.last() {
@@ -259,24 +400,24 @@ impl SearchContext {
                     let cost = self.cost_for(roots, &tmp);
                     let cost_new: f32 = cost.into();
                     let cost = (cost_new - cost_orig).into();
-                    sink((Node::A(Vec::from(roots), tmp), cost));
+                    rval.push((Node::A(Vec::from(roots), tmp), cost));
                 }
             } else if already_tail_escape {
-                sink((Node::Illegal, Cost::new(0.0)))
+                rval.push((Node::Illegal, Cost::new(0.0)))
             }
         }
+        rval
     }
 
-    fn maybe_add_above<F>(
+    fn maybe_add_above(
         &self,
         roots: &[usize],
         things: &[Option<RegionPlanCandidate>],
         region: usize,
         other_idx: usize,
-        mut sink: F,
-    ) where
-        F: FnMut((Node, Cost)),
-    {
+    ) -> Vec<(Node, Cost)> {
+        let mut rval = Vec::new();
+
         let parent = things[region].as_ref().unwrap();
         for other_candidate in region_plan_candidates(other_idx, parent.row_increasing) {
             let already_tail_escape = if let Some(&last_idx_above) = parent.above.last() {
@@ -312,12 +453,13 @@ impl SearchContext {
                     let cost_new: f32 = cost.into();
                     let cost = (cost_new - cost_orig).into();
 
-                    sink((Node::A(roots.to_owned(), tmp), cost));
+                    rval.push((Node::A(roots.to_owned(), tmp), cost));
                 }
             } else if already_tail_escape {
-                sink((Node::Illegal, Cost::new(0.0)))
+                rval.push((Node::Illegal, Cost::new(0.0)))
             }
         }
+        rval
     }
 
     pub(super) fn finished(&self, node: &Node) -> bool {
@@ -347,40 +489,49 @@ impl SearchContext {
             return (*cost).clone();
         }
 
-        let mut prev = None;
+        let cost_log = vec![];
 
-        let mut cost_log = vec![];
-
-        if let Some(start_xy) = self.start_xy {
-            if let Some(root0) = roots.first() {
-                let tmp: &RegionPlanCandidate = plans[*root0].as_ref().unwrap();
-                let xy = tmp.first_stitch_point(&self.regions[*root0], &self.params);
-                let distance = L2(xy.0 - start_xy.0, xy.1 - start_xy.1);
-                let cost: PlanCostLog = PlanCostLog::Canyon(distance);
-                cost_log.push(cost);
-            }
-        };
-
-        for root in roots {
-            let (cost, end_xy) = self.cost_for_one(*root, CanyonGeometryPlus::None, plans);
-
-            cost_log.push(cost);
-
-            if let Some((x, y)) = prev {
-                let (x1, y1) = self.first_stitch_point(*root, plans);
-                let d = L2(x - x1, y - y1);
-                //println!("discontiguous hop {}", d);
-                cost_log.push(PlanCostLog::InterCrack(d));
-            }
-
-            prev = Some(end_xy);
-        }
+        let cost_log = self.cost_for_tail_recursive(roots, plans, None, cost_log);
 
         let rval = PlanCostLog::CrackSum(cost_log);
-        self.cost_cache
-            .borrow_mut()
-            .insert(key.into_value(), rval.clone());
+        let mut cost_cache = self.cost_cache.borrow_mut();
+        /* if cost_cache.len() > 50000 {
+            #[cfg(debug_assertions)]
+            println!(
+                "cache overload, resetting (don't panic, this is just a memory-saving measure)"
+            );
+            cost_cache.clear();
+        }*/
+        cost_cache.insert(key.into_value(), rval.clone());
         rval
+    }
+
+    fn cost_for_tail_recursive(
+        &self,
+        roots: &[usize],
+        plans: &[Option<RegionPlanCandidate>],
+        prev: Option<(f32, f32)>,
+        mut cost_log: Vec<PlanCostLog>,
+    ) -> Vec<PlanCostLog> {
+        match roots.first() {
+            Some(root0) => {
+                if let Some(start_xy) = prev {
+                    // let tmp: &RegionPlanCandidate = plans[*root0].as_ref().unwrap();
+                    let xy = self.first_stitch_point(*root0, plans);
+                    //first_stitch_point(&self.regions[*root0], &self.params, tmp.row_increasing, tmp.left_to_right0.unwrap());
+                    let distance = L2(xy.0 - start_xy.0, xy.1 - start_xy.1);
+                    let cost: PlanCostLog = PlanCostLog::Canyon(distance);
+                    cost_log.push(cost);
+                }
+
+                let (cost, end_xy) = self.cost_for_one(*root0, CanyonGeometryPlus::None, plans);
+
+                cost_log.push(cost);
+
+                self.cost_for_tail_recursive(&roots[1..], plans, Some(end_xy), cost_log)
+            }
+            None => cost_log,
+        }
     }
 
     pub(super) fn first_stitch_point(

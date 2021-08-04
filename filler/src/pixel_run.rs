@@ -1,4 +1,4 @@
-use crate::RGBImage;
+use crate::{BoolImage, RGBImage};
 
 #[derive(Debug, Clone, Copy)]
 pub struct PixelRun {
@@ -63,14 +63,18 @@ impl VisitedMap {
     }
 }
 
-#[allow(clippy::collapsible_else_if)]
 pub fn find_horiz_runs(img: &RGBImage, color: (u8, u8, u8)) -> Vec<PixelRun> {
+    find_horiz_runs_bw(&BoolImage::equals(img, color))
+}
+
+#[allow(clippy::collapsible_else_if)]
+pub fn find_horiz_runs_bw(img: &BoolImage) -> Vec<PixelRun> {
     let mut rval = Vec::new();
     for row in 0..img.height {
         let mut run_start: Option<i32> = None;
 
         for col in 0..img.width {
-            if img.match_at(col, row, color) {
+            if img[(col, row)] {
                 if run_start.is_none() {
                     run_start = Some(col);
                 }

@@ -1,19 +1,19 @@
 use crate::baste_maze;
-use crate::canyon_navigator::{CanyonGeometryPlus};
+use crate::canyon_navigator::CanyonGeometryPlus;
 use crate::flood_fill::{FloodStitchRegion, ScaleInfo};
 use crate::flood_stitch_plan::spans_touching;
 use crate::flood_stitch_plan::FloodStitchIdea;
 use crate::stitch_baste_ending_near;
 use crate::svg_diag::{CanyonDiagnostic, NoCanyonDiagram, SVGRegionDebug};
+use crate::BoolImage;
 use crate::CanyonGeometry;
+use crate::CanyonParams;
 use crate::FloodStitchPlan;
 use crate::Narrator;
 use crate::StitchTreeNode;
 use crate::{flood_fill, RGBImage, SVGCanyonDiagram, StitchFillPlan};
 use embroidery_stitcher::{EmbroideryStitcher, StitchSink};
 use std::cmp::Ordering;
-use crate::CanyonParams;
-use crate::BoolImage;
 
 pub fn stitch_point_list(
     es: &mut EmbroideryStitcher,
@@ -280,11 +280,13 @@ pub fn image_to_stitches(
     let mut region_debug = SVGRegionDebug::new("/tmp/sequence.svg").ok();
 
     let mut tack = if do_baste_maze {
-        let tack: Vec<(f32, f32)> =
-            baste_maze(&BoolImage::equals(&img, color), (plan.pitch / x_scale * 8.) as usize, 8,
-                       (x_scale, plan.pitch),
-                       None
-            );
+        let tack: Vec<(f32, f32)> = baste_maze(
+            &BoolImage::equals(&img, color),
+            (plan.pitch / x_scale * 8.) as usize,
+            8,
+            (x_scale, plan.pitch),
+            None,
+        );
         let tack: Vec<(f32, f32)> = tack
             .iter()
             .map(|xy| (xy.0 * x_scale, -xy.1 * plan.pitch))
@@ -348,7 +350,9 @@ pub fn bridge_from_baste_maze_to_flood_start(
             "calculate regions_from_point_to_plan_start(); starting at {}",
             region_sequence.tag
         );
-        if let Some(route) = params.regions_from_point_to_plan_start_old(tack[idx0], &region_sequence) {
+        if let Some(route) =
+            params.regions_from_point_to_plan_start_old(tack[idx0], &region_sequence)
+        {
             let geom = CanyonGeometry::concat(&route);
             #[cfg(feature = "canyon-debug")]
             let mut diag = SVGCanyonDebug::new();

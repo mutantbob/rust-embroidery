@@ -2,6 +2,7 @@ use std::fs::File;
 use std::io::{ErrorKind, Write};
 
 use crate::canyon_params::CanyonParams;
+use crate::flood_fill::FloodStitchRegion;
 use crate::optimize::FloodStitchPlan2;
 pub use baste_maze::baste_maze;
 #[cfg(feature = "canyon-debug")]
@@ -330,8 +331,26 @@ pub fn image_to_stitches3(
     prev_xy: Option<(f32, f32)>,
     do_baste_maze: bool,
 ) {
+    image_to_stitches4(
+        stitch_points,
+        BoolImage::equals(&img, color),
+        plan,
+        x_scale,
+        prev_xy,
+        do_baste_maze,
+    )
+}
+
+pub fn image_to_stitches4(
+    stitch_points: &mut Vec<(f32, f32)>,
+    img: BoolImage,
+    plan: &StitchFillPlan,
+    x_scale: f32,
+    prev_xy: Option<(f32, f32)>,
+    do_baste_maze: bool,
+) {
     println!("regionize");
-    let regions = flood_fill::regionize(&img, color);
+    let regions = flood_fill::regionize_bw(&img);
     //println!("{:?}", regions);
 
     //let region_debug = SVGRegionDebug::new("/tmp/sequence.svg").ok();
@@ -377,44 +396,61 @@ pub fn image_to_stitches3(
 
 fn paint_flood_plan(plan: &FloodStitchPlan2, (width, height): (usize, usize)) -> BoolImage {
     let mut rval = BoolImage::new(width as i32, height as i32);
-
     paint_flood_plan_recurse(plan, &mut rval);
-
     rval
 }
 
 fn paint_flood_plan_recurse(plan: &FloodStitchPlan2, target: &mut BoolImage) {
     let region = &plan.region;
-    for (subrow, x_span) in region.x_spans.iter().enumerate() {
-        let row = subrow + region.min_row as usize;
-        let base = row * target.width as usize;
-        if x_span.1 >= target.width {
-            panic!(" I guessed wrong {} >= {}", x_span.1, target.width);
-        }
-        if row >= target.height as usize {
-            panic!(" I guessed wrong {} >= {}", row, target.height);
-        }
-        for x in x_span.0..(x_span.1 + 1) {
-            let b2 = base + x as usize;
-            if b2 >= target.pixels.len() {
-                panic!(
-                    "wat? {},{} -vs- {}x{} = {}",
-                    x,
-                    row,
-                    target.width,
-                    target.height,
-                    target.pixels.len()
-                )
-            }
-            target.pixels[b2] = true
-        }
-    }
+    paint_regions_into([region], target);
 
     for other in &plan.above {
         paint_flood_plan_recurse(&other, target);
     }
     for other in &plan.below {
         paint_flood_plan_recurse(&other, target);
+    }
+}
+
+pub fn paint_regions<'a, I>(regions: I, (width, height): (usize, usize)) -> BoolImage
+where
+    I: IntoIterator<Item = &'a FloodStitchRegion>,
+{
+    let mut rval = BoolImage::new(width as i32, height as i32);
+    paint_regions_into(regions, &mut rval);
+    rval
+}
+
+fn paint_regions_into<'a, I>(regions: I, rval: &mut BoolImage)
+where
+    I: IntoIterator<Item = &'a FloodStitchRegion>,
+{
+    for region in regions {
+        for (subrow, x_span) in region.x_spans.iter().enumerate() {
+            let row = subrow + region.min_row as usize;
+            let base = row * rval.width as usize;
+            assert!(x_span.0 >= 0, "min_x<0");
+            if x_span.1 >= rval.width {
+                panic!(" I guessed wrong {} >= {}", x_span.1, rval.width);
+            }
+            if row >= rval.height as usize {
+                panic!(" I guessed wrong {} >= {}", row, rval.height);
+            }
+            for x in x_span.0..(x_span.1 + 1) {
+                let b2 = base + x as usize;
+                if b2 >= rval.pixels.len() {
+                    panic!(
+                        "wat? {},{} -vs- {}x{} = {}",
+                        x,
+                        row,
+                        rval.width,
+                        rval.height,
+                        rval.pixels.len()
+                    )
+                }
+                rval.pixels[b2] = true
+            }
+        }
     }
 }
 

@@ -678,9 +678,9 @@ fn first_neighbor(
 
 fn region_plan_candidates(idx: usize, tail_escape_forbidden: bool) -> Vec<RegionPlanCandidate> {
     vec![
-        RegionPlanCandidate::blank(idx, false, false, tail_escape_forbidden),
+        // RegionPlanCandidate::blank(idx, false, false, tail_escape_forbidden),
         RegionPlanCandidate::blank(idx, false, true, tail_escape_forbidden),
-        RegionPlanCandidate::blank(idx, true, false, tail_escape_forbidden),
+        // RegionPlanCandidate::blank(idx, true, false, tail_escape_forbidden),
         RegionPlanCandidate::blank(idx, true, true, tail_escape_forbidden),
     ]
 }
