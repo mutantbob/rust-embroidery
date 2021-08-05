@@ -6,7 +6,7 @@ use crate::flood_fill::FloodStitchRegion;
 use crate::flood_stitch_plan::{FloodStitchIdea, StitchTreeNode};
 use crate::svg_diag::SVGCanyonDiagram;
 use crate::tests::rectangular_pixel_run;
-use crate::Narrator;
+use crate::{paint_regions, save_as_PBM, Narrator};
 
 #[test]
 fn test1() {

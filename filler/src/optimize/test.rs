@@ -8,7 +8,7 @@ use crate::optimize::{
     convert, first_neighbor, left_to_right_for_row, optimize_stitches, zip_weirdly, AdjacentRegion,
     Cost, FloodStitchPlan2, Node, RegionPlanCandidate,
 };
-use crate::{StitchFillPattern, StitchFillPlan};
+use crate::{Narrator, StitchFillPattern, StitchFillPlan};
 use assert_approx_eq::assert_approx_eq;
 use embroidery_stitcher::{EmbroideryStitcher, StitchSink, ThreadColor};
 
@@ -62,23 +62,35 @@ fn test_cost_1() {
 
     let ctx = SearchContext::for_testing(regions);
 
+    let mut narrator = Narrator::none();
+
     let plans = vec![Some(RegionPlanCandidate::blank(0, true, true, false))];
     {
-        let (cost, end_xy) = ctx.cost_for_one(0, CanyonGeometryPlus::None, &plans);
+        let (cost, end_xy) = ctx.cost_for_one(0, CanyonGeometryPlus::None, &plans, &mut narrator);
         assert_xy_eq!(end_xy, 0.0, -0.9);
         let cost: f32 = cost.into();
         assert_eq!(cost, 0.0);
     }
 
     {
-        let (cost, end_xy) = ctx.cost_for_one(0, CanyonGeometryPlus::Start((0.5, 1.0)), &plans);
+        let (cost, end_xy) = ctx.cost_for_one(
+            0,
+            CanyonGeometryPlus::Start((0.5, 1.0)),
+            &plans,
+            &mut narrator,
+        );
         assert_xy_eq!(end_xy, 0.0, -0.9);
         let cost: f32 = cost.into();
         assert_approx_eq!(cost, 125.0f32.sqrt() * 0.1);
     }
 
     {
-        let (cost, end_xy) = ctx.cost_for_one(0, CanyonGeometryPlus::Start((0.0, -0.1)), &plans);
+        let (cost, end_xy) = ctx.cost_for_one(
+            0,
+            CanyonGeometryPlus::Start((0.0, -0.1)),
+            &plans,
+            &mut narrator,
+        );
         assert_xy_eq!(end_xy, 0.0, -0.9);
         let cost: f32 = cost.into();
         assert_approx_eq!(cost, 0.1);
@@ -91,23 +103,35 @@ fn test_cost_2() {
 
     let ctx = SearchContext::for_testing(regions);
 
+    let mut narrator = Narrator::none();
+
     let plans = vec![Some(RegionPlanCandidate::blank(0, false, true, false))];
     {
-        let (cost, end_xy) = ctx.cost_for_one(0, CanyonGeometryPlus::None, &plans);
+        let (cost, end_xy) = ctx.cost_for_one(0, CanyonGeometryPlus::None, &plans, &mut narrator);
         assert_xy_eq!(end_xy, 0.0, 0.0);
         let cost: f32 = cost.into();
         assert_eq!(cost, 0.0);
     }
 
     {
-        let (cost, end_xy) = ctx.cost_for_one(0, CanyonGeometryPlus::Start((0.5, 0.1)), &plans);
+        let (cost, end_xy) = ctx.cost_for_one(
+            0,
+            CanyonGeometryPlus::Start((0.5, 0.1)),
+            &plans,
+            &mut narrator,
+        );
         assert_xy_eq!(end_xy, 0.0, 0.0);
         let cost: f32 = cost.into();
         assert_approx_eq!(cost, 125.0f32.sqrt() * 0.1);
     }
 
     {
-        let (cost, end_xy) = ctx.cost_for_one(0, CanyonGeometryPlus::Start((0.0, -1.0)), &plans);
+        let (cost, end_xy) = ctx.cost_for_one(
+            0,
+            CanyonGeometryPlus::Start((0.0, -1.0)),
+            &plans,
+            &mut narrator,
+        );
         assert_xy_eq!(end_xy, 0.0, 0.0);
         let cost: f32 = cost.into();
         assert_approx_eq!(cost, 0.10);
@@ -422,6 +446,7 @@ fn test_crack_cost_1() {
             }),
             Some(RegionPlanCandidate::blank(1, false, true, false)),
         ],
+        &mut Narrator::none(),
     );
     assert_xy_eq!(end_xy, 0.0, -0.9);
     println!("crack cost 1 is {:#?}", cost);
@@ -453,6 +478,7 @@ fn test_crack_cost_2() {
             }),
             Some(RegionPlanCandidate::blank(1, false, false, false)),
         ],
+        &mut Narrator::none(),
     );
     assert_xy_eq!(end_xy, 0.0, -0.9);
     let cost: f32 = cost.into();
@@ -490,6 +516,7 @@ fn test_crack_cost_3() {
                 tail_escape_forbidden: false,
             }),
         ],
+        &mut Narrator::none(),
     );
     assert_xy_eq!(end_xy, 0.5, -1.0);
     let cost: f32 = cost.into();
@@ -527,6 +554,7 @@ fn test_crack_cost_4() {
                 tail_escape_forbidden: false,
             }),
         ],
+        &mut Narrator::none(),
     );
     assert_xy_eq!(end_xy, 0.5, -1.0);
     let cost: f32 = cost.into();
@@ -791,6 +819,7 @@ fn test_escape_cost_1() {
             }),
             Some(RegionPlanCandidate::blank(1, true, false, false)),
         ],
+        &mut Narrator::none(),
     );
     assert_xy_eq!(end_xy, 1.0, -1.9);
     let cost: f32 = cost.into();
@@ -821,6 +850,7 @@ fn test_escape_cost_2() {
             }),
             Some(RegionPlanCandidate::blank(1, true, false, false)),
         ],
+        &mut Narrator::none(),
     );
     assert_xy_eq!(end_xy, 0.8, -1.9);
     println!("cost {:#?}", cost);
@@ -852,6 +882,7 @@ fn test_escape_cost_3() {
             }),
             Some(RegionPlanCandidate::blank(1, true, false, false)),
         ],
+        &mut Narrator::none(),
     );
     assert_xy_eq!(end_xy, 0.8, -1.9);
     println!("cost {:#?}", cost);
@@ -889,7 +920,8 @@ fn test_canyon_chain_1() {
         }),
         Some(RegionPlanCandidate::blank(2, false, true, false)),
     ];
-    let (cost, end_xy) = ctx.cost_for_one(0, CanyonGeometryPlus::None, &plans);
+    let (cost, end_xy) =
+        ctx.cost_for_one(0, CanyonGeometryPlus::None, &plans, &mut Narrator::none());
     assert_xy_eq!(end_xy, 0.0, -0.9);
     println!("canyon chain 1 cost is {:#?}", cost);
     let cost: f32 = cost.into();
@@ -1101,6 +1133,8 @@ fn exp2() {
 
     let ctx = SearchContext::for_testing(regions);
 
+    let mut narrator = Narrator::none();
+
     let (c1, end_xy) = ctx.cost_for_one(
         0,
         CanyonGeometryPlus::None,
@@ -1116,6 +1150,7 @@ fn exp2() {
             Some(RegionPlanCandidate::blank(1, false, true, false)),
             Some(RegionPlanCandidate::blank(2, false, false, false)),
         ],
+        &mut narrator,
     );
     assert_xy_eq!(end_xy, 0.0, -0.9);
     let c1: f32 = c1.into();
@@ -1136,6 +1171,7 @@ fn exp2() {
             Some(RegionPlanCandidate::blank(1, false, true, false)),
             Some(RegionPlanCandidate::blank(2, false, false, false)),
         ],
+        &mut narrator,
     );
     assert_xy_eq!(end_xy, 1.0, -0.9);
     let c2: f32 = c2.into();
@@ -1156,6 +1192,7 @@ fn exp2() {
             Some(RegionPlanCandidate::blank(1, false, true, false)),
             Some(RegionPlanCandidate::blank(2, false, false, false)),
         ],
+        &mut narrator,
     );
     assert_xy_eq!(end_xy, 1.0, -0.9);
     let c3: f32 = c3.into();
@@ -1335,7 +1372,8 @@ fn test_sliver_1() {
         }),
         Some(RegionPlanCandidate::blank(2, false, true, false)),
     ];
-    let (cost, end_xy) = ctx.cost_for_one(1, CanyonGeometryPlus::None, &plans);
+    let (cost, end_xy) =
+        ctx.cost_for_one(1, CanyonGeometryPlus::None, &plans, &mut Narrator::none());
     assert_xy_eq!(end_xy, 1.0, -1.0);
 
     println!("cost {:#?}", cost);
