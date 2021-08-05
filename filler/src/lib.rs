@@ -355,7 +355,7 @@ pub fn image_to_stitches4(
 
     //let region_debug = SVGRegionDebug::new("/tmp/sequence.svg").ok();
 
-    let flood_plans = optimize_stitches(regions, prev_xy);
+    let flood_plans = optimize_stitches(regions, prev_xy, (x_scale, plan.pitch));
 
     for flood_plan in flood_plans {
         let node = flood_plan.stitch(

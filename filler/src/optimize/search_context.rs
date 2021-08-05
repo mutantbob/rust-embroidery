@@ -172,7 +172,20 @@ impl SearchContext {
                 for row_increasing in [false, true].iter() {
                     let plans: Vec<Option<RegionPlanCandidate>> =
                         first_neighbor(region, self.regions.len(), *row_increasing, l2r);
-                    rval.push((Node::A(vec![region], plans), Cost::zero()));
+                    let cost = match self.start_xy {
+                        None => Cost::zero(),
+                        Some(xy) => {
+                            let xy2 = self.first_stitch_point(region, &plans);
+                            //println!("first_stitch_point = {:?} for\n{:#?}\n{:#?}", xy2, &plans[region], &self.regions[region]);
+                            //let xy2 = (xy2.0*self.params.scale_x, xy2.1 * self.params.scale_y);
+                            let dx = xy.0 - xy2.0;
+                            let dy = xy.1 - xy2.1;
+                            let dist = L2(dx, dy);
+                            println!("cost {:?} .. {:?} = {}", xy, xy2, dist);
+                            Cost::from(dist)
+                        }
+                    };
+                    rval.push((Node::A(vec![region], plans), cost));
                 }
             }
         }

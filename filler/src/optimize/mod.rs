@@ -690,14 +690,14 @@ fn region_plan_candidates(idx: usize, tail_escape_forbidden: bool) -> Vec<Region
 pub fn optimize_stitches(
     regions: Vec<FloodStitchRegion>,
     prev_xy: Option<(f32, f32)>,
+    scale: (f32, f32),
 ) -> Vec<FloodStitchPlan2> {
     let ctx = SearchContext::new(
         regions,
         CanyonParams {
-            // XXX improve this
-            scale_x: 0.1,
-            scale_y: 0.1,
-            run_quantum: 0.4,
+            scale_x: scale.0,
+            scale_y: scale.1,
+            run_quantum: 0.4, // XXX improve this
         },
         prev_xy,
     );
