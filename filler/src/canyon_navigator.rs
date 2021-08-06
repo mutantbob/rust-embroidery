@@ -208,6 +208,7 @@ pub(crate) fn calc_dxdys<D>(
     scale_x: f32,
     scale_y: f32,
     diag: &mut D,
+    narrator: &mut Narrator,
 ) -> Result<(f32, f32), String>
 where
     D: CanyonDiagnostic,
@@ -218,13 +219,26 @@ where
     let dy = y1 - y0;
 
     diag.log_ray((x1, y1), (x2, y0));
-
+    narrator.maybe_log(|| {
+        format!(
+            "y0={};\ty1 = {} = -({}+{})*{}",
+            y0, y1, region.min_row, row, scale_y
+        )
+    });
     if dy == 0. {
-        println!("doomed canyon run {:?}", region);
+        narrator.maybe_log(|| "doom".into());
+        panic!(
+            "doomed canyon run {:?} vs {:?}*{:?} \n{:?}",
+            (x0, y0),
+            (region.x_spans[row].0, region.min_row + row as i32),
+            (scale_x, scale_y),
+            region
+        );
         let message = format!(
             "calc_dxdys y{} == y{} ; -({}+{})*{}",
             y1, y0, region.min_row, row, scale_y
         );
+        //panic!("{}", message);
         diag.flag_doom(&message, region, row, x0, y0, x1, y1, x2);
         return Err(message);
     }

@@ -509,6 +509,12 @@ impl SearchContext {
         } else {
             Narrator::new("/tmp/cost-for-one.txt")
         };
+        narrator.maybe_log(|| {
+            format!(
+                "roots {:?}\nplans {:#?}\nregions {:#?}\n",
+                roots, plans, self.regions
+            )
+        });
 
         let cost_log = self.cost_for_tail_recursive(roots, plans, None, cost_log, &mut narrator);
 
@@ -675,6 +681,7 @@ impl SearchContext {
                 diag.set_start_point(&geom, *start_xy, |xy| {
                     (xy.0 * params.scale_x, xy.1 * params.scale_y)
                 });
+                narrator.maybe_log(|| format!("scale = ({}, {})", params.scale_x, params.scale_y));
                 let node = params.calculate_run(*start_xy, geom, narrator, diag);
                 let stitches = node.into_point_list();
                 let stitches = Self::first_list_and_last(

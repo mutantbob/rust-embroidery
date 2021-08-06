@@ -4,9 +4,10 @@ use crate::canyon_navigator::{
 };
 use crate::flood_fill::FloodStitchRegion;
 use crate::flood_stitch_plan::{FloodStitchIdea, StitchTreeNode};
-use crate::svg_diag::SVGCanyonDiagram;
+use crate::svg_diag::{NoCanyonDiagram, SVGCanyonDiagram};
 use crate::tests::rectangular_pixel_run;
 use crate::{paint_regions, save_as_PBM, Narrator};
+use embroidery_stitcher::{EmbroideryStitcher, StitchSink, ThreadColor};
 
 #[test]
 fn test1() {
@@ -322,4 +323,226 @@ fn test_horiz_2() {
         StitchTreeNode::Plain(_) => panic!("expected Canyon, not {:?}", "Plain"),
         StitchTreeNode::SubRegion(_, _) => panic!("expected Canyon, not {:?}", "SubRegion"),
     }
+}
+
+#[test]
+fn test_problem_2() -> Result<(), std::io::Error> {
+    let start_xy = (19.832401, -52.513966);
+    let geom = CanyonGeometry {
+        min_row: 168,
+        row_count: 31,
+        x_spans: vec![
+            (71, 144),
+            (70, 144),
+            (70, 144),
+            (70, 144),
+            (70, 144),
+            (70, 144),
+            (69, 144),
+            (69, 144),
+            (69, 144),
+            (70, 144),
+            (70, 144),
+            (70, 144),
+            (70, 144),
+            (70, 144),
+            (71, 144),
+            (71, 143),
+            (71, 143),
+            (71, 143),
+            (71, 142),
+            (72, 142),
+            (124, 142),
+            (126, 141),
+            (127, 141),
+            (127, 140),
+            (128, 140),
+            (128, 139),
+            (128, 138),
+            (128, 138),
+            (127, 137),
+            (127, 136),
+            (125, 136),
+        ],
+        row_increasing: false,
+        row0_left_to_right: true,
+    };
+
+    if true {
+        let img = paint_regions(
+            &[FloodStitchRegion {
+                min_row: geom.min_row,
+                row_count: geom.row_count,
+                x_spans: geom.x_spans.clone(),
+            }],
+            (200, 250),
+        );
+        save_as_PBM(&img, "/tmp/test_problem_2.pbm")?;
+    }
+
+    let params = CanyonParams {
+        scale_x: 0.2793296,
+        scale_y: 0.2793296,
+        run_quantum: 0.4,
+    };
+
+    let mut narrator = Narrator::new("/tmp/test_problem_2.txt");
+
+    params.calculate_run(start_xy, &geom, &mut narrator, &mut NoCanyonDiagram::new());
+
+    Ok(())
+}
+
+#[test]
+fn test_problem_3() -> Result<(), std::io::Error> {
+    let params = CanyonParams {
+        scale_x: 0.2793296,
+        scale_y: 0.2793296,
+        run_quantum: 4.0,
+    };
+    let start = (38.0, -52.234634);
+    let geom = CanyonGeometry {
+        min_row: 188,
+        row_count: 11,
+        x_spans: vec![
+            (124, 142),
+            (126, 141),
+            (127, 141),
+            (127, 140),
+            (128, 140),
+            (128, 139),
+            (128, 138),
+            (128, 138),
+            (127, 137),
+            (127, 136),
+            (125, 136),
+        ],
+        row_increasing: false,
+        row0_left_to_right: true,
+    };
+
+    if true {
+        let img = paint_regions(
+            &[FloodStitchRegion {
+                min_row: geom.min_row,
+                row_count: geom.row_count,
+                x_spans: geom.x_spans.clone(),
+            }],
+            (200, 250),
+        );
+        save_as_PBM(&img, "/tmp/test_problem_3.pbm")?;
+    }
+
+    let mut narrator = Narrator::new("/tmp/test_problem_3.txt");
+
+    params.calculate_run(start, &geom, &mut narrator, &mut NoCanyonDiagram::new());
+
+    Ok(())
+}
+
+#[test]
+fn test_problem_3b() -> Result<(), std::io::Error> {
+    let geom = CanyonGeometry {
+        min_row: 100,
+        row_count: 41,
+        x_spans: (0..41)
+            .map(|i| if i == 0 { (0, 50) } else { (20, 30) })
+            .collect(),
+        row_increasing: true,
+        row0_left_to_right: true,
+    };
+    let params = CanyonParams {
+        scale_x: 0.2,
+        scale_y: 0.2,
+        run_quantum: 4.0,
+    };
+    let start = (
+        params.x_for_col(20),
+        params.y_for_row(geom.min_row + geom.x_spans.len() as i32 - 1),
+    );
+
+    let mut narrator = Narrator::new("/tmp/test_problem_3b.txt");
+
+    let fsp = geom.first_stitch_point(|row| params.y_for_row(row), params.scale_x);
+
+    println!(
+        "first stitch point {:?} is ({},{})",
+        fsp,
+        fsp.0 / params.scale_x,
+        -fsp.1 / params.scale_y
+    );
+
+    let answer = params.calculate_run(start, &geom, &mut narrator, &mut NoCanyonDiagram::new());
+
+    if let Some(lcp) = answer.iter().last() {
+        println!(
+            "last canyon point {:?} is ({},{})",
+            lcp,
+            lcp.0 / params.scale_x,
+            -lcp.1 / params.scale_y
+        );
+    }
+
+    let mut es = EmbroideryStitcher::new(
+        vec![ThreadColor::new(0, 0, 0, 0, "black")],
+        "/tmp/test_problem_3b.csv",
+    )?;
+
+    es.stitch_multi_iter(answer, false)?;
+
+    Ok(())
+}
+
+#[test]
+fn test_problem_3c() -> Result<(), std::io::Error> {
+    let geom = CanyonGeometry {
+        min_row: 100,
+        row_count: 41,
+        x_spans: (0..41)
+            .rev()
+            .map(|i| if i == 0 { (0, 50) } else { (20, 30) })
+            .collect(),
+        row_increasing: false,
+        row0_left_to_right: true,
+    };
+    let params = CanyonParams {
+        scale_x: 0.2,
+        scale_y: 0.2,
+        run_quantum: 4.0,
+    };
+
+    println!("final row of canyon {:?}", geom.x_spans.last().unwrap());
+
+    let start = (params.x_for_col(30), params.y_for_row(geom.min_row));
+
+    let mut narrator = Narrator::new("/tmp/test_problem_3c.txt");
+
+    let fsp = geom.first_stitch_point(|row| params.y_for_row(row), params.scale_x);
+
+    println!(
+        "first stitch point {:?} is ({},{})",
+        fsp,
+        fsp.0 / params.scale_x,
+        -fsp.1 / params.scale_y
+    );
+
+    let answer = params.calculate_run(start, &geom, &mut narrator, &mut NoCanyonDiagram::new());
+
+    if let Some(lcp) = answer.iter().last() {
+        println!(
+            "last canyon point {:?} is ({},{})",
+            lcp,
+            lcp.0 / params.scale_x,
+            -lcp.1 / params.scale_y
+        );
+    }
+
+    let mut es = EmbroideryStitcher::new(
+        vec![ThreadColor::new(0, 0, 0, 0, "black")],
+        "/tmp/test_problem_3c.csv",
+    )?;
+
+    es.stitch_multi_iter(answer, false)?;
+
+    Ok(())
 }

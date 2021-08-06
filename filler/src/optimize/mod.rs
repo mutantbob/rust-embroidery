@@ -369,7 +369,7 @@ impl FloodStitchPlan2 {
     ) -> StitchTreeNode {
         let mut pieces: Vec<StitchTreeNode> = vec![];
 
-        let mut narrator = Narrator::new(&format!("/tmp/narrator{}.svg", self.tag));
+        let mut narrator = Narrator::new(&format!("/tmp/narrator{}.txt", self.tag));
 
         let canyon_pre2 = if self.row_increasing {
             canyon_pre.combine_canyon_prelude_forward(

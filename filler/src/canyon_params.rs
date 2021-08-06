@@ -29,7 +29,7 @@ impl CanyonParams {
         D: CanyonDiagnostic,
     {
         //println!("{:?}", meta);
-        narrator.maybe_log(|| format!("calculate_run( start={:?},", start_xy));
+        narrator.maybe_log(|| format!("calculate_run({:?}, start={:?},", self, start_xy));
         narrator.maybe_log(|| format!("\t{:?},...)", &meta));
 
         let mut point_list = Vec::new();
@@ -98,12 +98,20 @@ impl CanyonParams {
         start_xy: (f32, f32),
         plan: &CanyonGeometry,
         row2: usize,
+        narrator: &mut Narrator,
     ) -> Option<CanyonResult> {
         let next_row = plan.x_spans[row2];
         let x1 = self.x_for_col(next_row.0);
         let x2 = self.x_for_col(next_row.1);
 
         let (x0, y0) = start_xy;
+
+        narrator.maybe_log(|| {
+            format!(
+                "must be horizontal? (,{:?}, , {}) ; {}, {:?} ->({}, {})",
+                start_xy, row2, x0, next_row, x1, x2
+            )
+        });
 
         if x0 < x1 {
             let x9 = (x0 + self.run_quantum).min(0.5 * (x1 + x2));
@@ -151,43 +159,63 @@ impl CanyonParams {
 
         let y1 = y_for_subrow(0);
         let mut row0 = max(0, 1 + ((y1 - y0) / self.scale_y + 0.00001).floor() as i32) as usize;
-        narrator.maybe_log(|| format!("row for {}-{} = ({}-1) *{}  ", y1, y0, row0, self.scale_y));
-        /*println!(
-            "row for {}-{} = ({}-1) *{}  ;\t <{}",
-            y1, y0, row0, self.scale_y, plan.row_count
-        );*/
+        narrator.maybe_log(|| {
+            format!(
+                "row for {}-{} = ({}-1) *{}  ;\t <{}",
+                y1, y0, row0, self.scale_y, plan.row_count
+            )
+        });
+        narrator.maybe_log(|| format!("row0={}; plan.row_count={}", row0, plan.row_count));
         if row0 < plan.row_count {
             if let Some(answer) = self.must_be_horizontal(start_xy, plan, row0) {
-                //println!("must be horizontal {:?}", &answer);
+                narrator.maybe_log(|| format!("must be horizontal {:?}", &answer));
                 return answer;
             }
 
-            let (mut min_dxdy, mut max_dxdy) =
-                match calc_dxdys(x0, y0, &plan, row0, self.scale_x, self.scale_y, diag) {
-                    Ok(minmax) => minmax,
-                    Err(_msg) => {
-                        row0 += 1;
-                        if row0 < plan.row_count {
-                            calc_dxdys(x0, y0, &plan, row0, self.scale_x, self.scale_y, diag)
-                                .unwrap()
+            narrator.maybe_log(|| "pants".into());
+
+            let (mut min_dxdy, mut max_dxdy) = match calc_dxdys(
+                x0,
+                y0,
+                &plan,
+                row0,
+                self.scale_x,
+                self.scale_y,
+                diag,
+                narrator,
+            ) {
+                Ok(minmax) => minmax,
+                Err(_msg) => {
+                    row0 += 1;
+                    if row0 < plan.row_count {
+                        calc_dxdys(
+                            x0,
+                            y0,
+                            &plan,
+                            row0,
+                            self.scale_x,
+                            self.scale_y,
+                            diag,
+                            narrator,
+                        )
+                        .unwrap()
+                    } else {
+                        let (x9, y9) =
+                            plan.first_stitch_point(|row| self.y_for_row(row), self.scale_x);
+                        if true {
+                            return CanyonResult::HomeRun(x9, y9);
                         } else {
-                            let (x9, y9) = plan.first_stitch_point(
-                                |row| -(row as f32 * self.scale_y),
-                                self.scale_x,
-                            );
-                            if true {
-                                return CanyonResult::HomeRun(x9, y9);
-                            } else {
-                                panic!("{}", _msg)
-                            }
+                            panic!("{}", _msg)
                         }
                     }
-                };
+                }
+            };
 
             if row0 < plan.row_count {
                 for i in (row0)..plan.row_count {
                     let (min, max) =
-                        calc_dxdys(x0, y0, &plan, i, self.scale_x, self.scale_y, diag).unwrap();
+                        calc_dxdys(x0, y0, &plan, i, self.scale_x, self.scale_y, diag, narrator)
+                            .unwrap();
                     narrator.maybe_log(|| format!("dx/dy in [{} .. {}]", min, max));
 
                     if max < min_dxdy {
@@ -216,10 +244,11 @@ impl CanyonParams {
                 }
             }
 
-            return self.handle_tail(start_xy, plan, min_dxdy, max_dxdy);
+            narrator
+                .maybe_log(|| format!("handle_tail({:?}, , {}, {})", start_xy, min_dxdy, max_dxdy));
+            return self.handle_tail(start_xy, plan, min_dxdy, max_dxdy, narrator);
         } else {
-            let (x9, y9) =
-                plan.first_stitch_point(|row| -(row as f32 * self.scale_y), self.scale_x);
+            let (x9, y9) = plan.first_stitch_point(|row| self.y_for_row(row), self.scale_x);
             return CanyonResult::HomeRun(x9, y9);
         }
     }
@@ -238,7 +267,7 @@ impl CanyonParams {
     {
         let (x0, y0) = start_xy;
         narrator.maybe_log(|| format!("one_pass_decreasing(,{:?},", start_xy));
-        let y_for_world = |row: i32| -(row as f32 * self.scale_y);
+        let y_for_world = |row: i32| self.y_for_row(row);
         let y_for_subrow = |row| y_for_world(plan.min_row + row);
 
         let y1 = y_for_subrow(0);
@@ -253,17 +282,27 @@ impl CanyonParams {
         if row0 >= 0 && 0. != y1b - y0 {
             let row0 = row0 as usize;
 
-            if let Some(answer) = self.must_be_horizontal(start_xy, plan, row0) {
+            if let Some(answer) = self.must_be_horizontal(start_xy, plan, row0, narrator) {
                 //println!("must be horizontal {:?}", &answer);
                 return answer;
             }
 
-            let (mut min_dxdy, mut max_dxdy) =
-                calc_dxdys(x0, y0, &plan, row0, self.scale_x, self.scale_y, diag).unwrap();
+            let (mut min_dxdy, mut max_dxdy) = calc_dxdys(
+                x0,
+                y0,
+                &plan,
+                row0,
+                self.scale_x,
+                self.scale_y,
+                diag,
+                narrator,
+            )
+            .unwrap();
 
             for i in (1..row0).rev() {
                 let (min, max) =
-                    calc_dxdys(x0, y0, &plan, i, self.scale_x, self.scale_y, diag).unwrap();
+                    calc_dxdys(x0, y0, &plan, i, self.scale_x, self.scale_y, diag, narrator)
+                        .unwrap();
 
                 if max < min_dxdy {
                     let y2 = y_for_subrow(i as i32);
@@ -285,7 +324,7 @@ impl CanyonParams {
                 }
             }
 
-            return self.handle_tail(start_xy, plan, min_dxdy, max_dxdy);
+            return self.handle_tail(start_xy, plan, min_dxdy, max_dxdy, narrator);
         } else {
             let (x9, y9) = plan.first_stitch_point(y_for_world, self.scale_x);
             return CanyonResult::HomeRun(x9, y9);
@@ -299,16 +338,15 @@ impl CanyonParams {
         plan: &CanyonGeometry,
         min_dxdy: f32,
         max_dxdy: f32,
-        // narrator: &mut Narrator
+        narrator: &mut Narrator,
     ) -> CanyonResult {
         // narrator.maybe_log(||format!("handle_tail({:?},,{},{}", start_xy, min_dxdy, max_dxdy));
 
-        let (x9, y9) =
-            plan.first_stitch_point(|row| (0. - row as f32 * self.scale_y), self.scale_x);
+        let (x9, y9) = plan.first_stitch_point(|row| self.y_for_row(row), self.scale_x);
         // narrator.maybe_log(||format!("region first_stitch_point = {},{} / canyon end", x9,y9));
 
         let dxdy = (x9 - start_xy.0) / (y9 - start_xy.1);
-        // narrator.maybe_log(||format!("dxdy   {} <=? {} <=? {}", min_dxdy, dxdy, max_dxdy));
+        narrator.maybe_log(|| format!("dxdy   {} <=? {} <=? {}", min_dxdy, dxdy, max_dxdy));
 
         if dxdy < min_dxdy {
             return CanyonResult::HitCorner(min_dxdy, y9);
@@ -327,9 +365,7 @@ impl CanyonParams {
         let row: i32 = (-start_y / self.scale_y).round() as i32 - region.min_row;
         if 0 <= row && row < region.row_count as i32 {
             let x_span = region.x_spans[row as usize];
-            if x_span.0 as f32 * self.scale_x <= start_x
-                && start_x <= x_span.1 as f32 * self.scale_x
-            {
+            if self.x_for_col(x_span.0) <= start_x && start_x <= self.x_for_col(x_span.1) {
                 //the start_x,start_y happens inside the region
                 return true;
             }
