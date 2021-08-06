@@ -149,11 +149,12 @@ impl CanyonParams {
             }
         }
 
+        let final_row = plan.row_count as i32 - 1;
         narrator.maybe_log(|| {
             format!(
                 "goal is row {}; y {}",
                 plan.row_count - 1,
-                y_for_subrow(plan.row_count as i32 - 1)
+                y_for_subrow(final_row)
             )
         });
 
@@ -165,9 +166,11 @@ impl CanyonParams {
                 y1, y0, row0, self.scale_y, plan.row_count
             )
         });
+        let goal_y = y_for_subrow(final_row);
         narrator.maybe_log(|| format!("row0={}; plan.row_count={}", row0, plan.row_count));
-        if row0 < plan.row_count {
-            if let Some(answer) = self.must_be_horizontal(start_xy, plan, row0) {
+        narrator.maybe_log(|| format!("goal_y-y0 = {}-{} = {}", goal_y, y0, (goal_y - y0)));
+        if row0 < plan.row_count && 0. != goal_y - y0 {
+            if let Some(answer) = self.must_be_horizontal(start_xy, plan, row0, narrator) {
                 narrator.maybe_log(|| format!("must be horizontal {:?}", &answer));
                 return answer;
             }
