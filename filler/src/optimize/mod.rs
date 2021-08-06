@@ -16,6 +16,8 @@ use std::ops::Index;
 pub mod dual_key_hash_map;
 pub mod search_context;
 
+pub static RESTRICT_L2R: bool = false;
+
 //
 
 /// Since rust *really* doesn't want you to treat f32 as Eq,
@@ -677,12 +679,19 @@ fn first_neighbor(
 }
 
 fn region_plan_candidates(idx: usize, tail_escape_forbidden: bool) -> Vec<RegionPlanCandidate> {
-    vec![
-        // RegionPlanCandidate::blank(idx, false, false, tail_escape_forbidden),
-        RegionPlanCandidate::blank(idx, false, true, tail_escape_forbidden),
-        // RegionPlanCandidate::blank(idx, true, false, tail_escape_forbidden),
-        RegionPlanCandidate::blank(idx, true, true, tail_escape_forbidden),
-    ]
+    if RESTRICT_L2R {
+        vec![
+            RegionPlanCandidate::blank(idx, false, true, tail_escape_forbidden),
+            RegionPlanCandidate::blank(idx, true, true, tail_escape_forbidden),
+        ]
+    } else {
+        vec![
+            RegionPlanCandidate::blank(idx, false, false, tail_escape_forbidden),
+            RegionPlanCandidate::blank(idx, true, false, tail_escape_forbidden),
+            RegionPlanCandidate::blank(idx, false, true, tail_escape_forbidden),
+            RegionPlanCandidate::blank(idx, true, true, tail_escape_forbidden),
+        ]
+    }
 }
 
 //

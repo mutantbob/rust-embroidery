@@ -5,8 +5,8 @@ use crate::flood_fill::FloodStitchRegion;
 use crate::flood_stitch_plan::StitchTreeNode;
 use crate::optimize::search_context::SearchContext;
 use crate::optimize::{
-    convert, first_neighbor, left_to_right_for_row, optimize_stitches, zip_weirdly, AdjacentRegion,
-    Cost, FloodStitchPlan2, Node, RegionPlanCandidate,
+    convert, left_to_right_for_row, optimize_stitches, zip_weirdly, AdjacentRegion, Cost,
+    FloodStitchPlan2, Node, RegionPlanCandidate, RESTRICT_L2R,
 };
 use crate::{Narrator, StitchFillPattern, StitchFillPlan};
 use assert_approx_eq::assert_approx_eq;
@@ -184,7 +184,7 @@ fn test_neighbors_1() {
     );
     let neighbors = ctx.neighbors_of(&node1);
 
-    assert_eq!(neighbors.len(), 2*1);
+    assert_eq!(neighbors.len(), if RESTRICT_L2R { 2 } else { 4 });
 
     assert_region_both_directions(&neighbors, 1);
 }
@@ -207,7 +207,7 @@ fn test_neighbors_2() {
     );
     let neighbors = ctx.neighbors_of(&node1);
 
-    assert_eq!(neighbors.len(), 2*1);
+    assert_eq!(neighbors.len(), if RESTRICT_L2R { 2 } else { 4 });
 
     assert_region_both_directions(&neighbors, 0);
 
@@ -242,7 +242,7 @@ fn test_neighbors_3() {
     );
     let neighbors = ctx.neighbors_of(&node1);
 
-    assert_eq!(neighbors.len(), 1*2);
+    assert_eq!(neighbors.len(), if RESTRICT_L2R { 2 } else { 4 });
 
     assert_region_row_direction(&neighbors, 1, false);
 }
@@ -262,7 +262,7 @@ fn test_neighbors_4() {
     );
     let neighbors = ctx.neighbors_of(&node1);
 
-    assert_eq!(neighbors.len(), 2*1);
+    assert_eq!(neighbors.len(), if RESTRICT_L2R { 2 } else { 4 });
 
     assert_region_row_direction(&neighbors, 1, true);
 }
@@ -340,7 +340,7 @@ fn test_neighbors_6() {
     );
     let neighbors = ctx.neighbors_of(&node1);
 
-    assert_eq!(neighbors.len(), 2*1);
+    assert_eq!(neighbors.len(), if RESTRICT_L2R { 2 } else { 4 });
 
     assert_region_both_directions(&neighbors, 2);
 }
@@ -418,7 +418,7 @@ fn test_neighbors_8() {
     );
     let neighbors = ctx.neighbors_of(&node1);
 
-    assert_eq!(neighbors.len(), 2*1);
+    assert_eq!(neighbors.len(), if RESTRICT_L2R { 2 } else { 4 });
 
     assert_region_both_directions(&neighbors, 2);
 }
@@ -1329,7 +1329,7 @@ fn test_unconnected_1() {
         vec![Some(RegionPlanCandidate::blank(0, true, true, false)), None],
     ));
 
-    assert_eq!(neighbors.len(), 2*1);
+    assert_eq!(neighbors.len(), if RESTRICT_L2R { 2 } else { 4 });
 
     let solution = ctx.astar();
 
