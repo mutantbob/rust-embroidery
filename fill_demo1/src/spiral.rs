@@ -68,7 +68,7 @@ fn baste_canyon(width: usize, height: usize, img: &BoolImage, x_scale: f32, y_sc
         vec![ThreadColor::new(0, 0, 255, 0, "green")],
         "/tmp/spiral.csv",
     )?;
-    es.set_svg("/tmp/spiral.svg")?;
+    es.set_svg_auto()?;
 
     es.stitch_multi_iter(
         result,

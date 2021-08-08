@@ -1233,7 +1233,6 @@ fn test_stitch_subset() {
 #[test]
 fn mission_backfill_exp_4() -> Result<(), std::io::Error> {
     let csv_fname = "/tmp/backfill4.csv";
-    let svg_fname = "/tmp/backfill4.svg";
     let mut es: EmbroideryStitcher = EmbroideryStitcher::new(
         vec![
             ThreadColor::new(1, 255, 0, 0, "red"),
@@ -1242,7 +1241,7 @@ fn mission_backfill_exp_4() -> Result<(), std::io::Error> {
         csv_fname,
     )?;
 
-    es.set_svg(svg_fname)?;
+    es.set_svg_auto()?;
     es.stroke_width = 0.1;
 
     let r0 = FloodStitchRegion::new(&rectangular_pixel_run(20, 30, 0, 10));

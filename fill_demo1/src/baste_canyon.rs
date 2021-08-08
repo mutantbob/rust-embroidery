@@ -49,7 +49,7 @@ fn main() -> Result<(), std::io::Error> {
         vec![ThreadColor::new(0, 0, 255, 0, "green")],
         "/tmp/baste_canyon.csv",
     )?;
-    es.set_svg("/tmp/baste_canyon.svg")?;
+    es.set_svg_auto()?;
 
     es.stitch_multi_iter(
         result,

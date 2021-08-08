@@ -76,8 +76,7 @@ fn stitch_to_file(
 ) -> Result<(), std::io::Error> {
     let mut es = EmbroideryStitcher::new(vec![ThreadColor::new(0, 0, 0, 0, "black")], ofname)?;
 
-    let svg_fname = ofname.replace(".csv", ".svg");
-    es.set_svg(&svg_fname)?;
+    es.set_svg_auto()?;
 
     let plans = node_to_plan(&ctx, x);
 

@@ -242,7 +242,7 @@ pub fn dump_stitches_(node: StitchTreeNode, basename: &str) -> Result<(), std::i
         vec![ThreadColor::new(1, 0, 0, 255, "blue")],
         &format!("{}.csv", basename),
     )?;
-    let _ = es.set_svg(&format!("{}.svg", basename));
+    let _ = es.set_svg_auto();
 
     es.stitch_multi_iter(node, false)
 }

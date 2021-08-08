@@ -1,5 +1,5 @@
 use std::fs::File;
-use std::io::Error;
+use std::io::{Error, ErrorKind};
 use std::io::ErrorKind::*;
 use std::io::Write;
 use svg_parser::SVGParser;
@@ -210,6 +210,18 @@ impl EmbroideryStitcher {
 "#","UNKNOWN encompasses instructions that may not be supported currently."
 "#","[X] and [Y] are absolute coordinates in millimeters (mm)."
 "##
+    }
+
+    pub fn set_svg_auto(&mut self)->Result<(), Error>
+    {
+        if  self.csv_fname.to_ascii_lowercase().ends_with(".csv") {
+            let len = self.csv_fname.len();
+            let basename = &self.csv_fname[..len-4];
+            let svg_fname = format!("{}.svg", basename);
+            self.set_svg(&svg_fname)
+        } else {
+            Err(Error::new(ErrorKind::InvalidInput, format!("unable to guess SVG filename from {}", self.csv_fname)))
+        }
     }
 
     pub fn set_svg(&mut self, fname: &str) -> Result<(), Error> {

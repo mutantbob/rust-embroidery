@@ -275,7 +275,7 @@ pub mod test {
 
         let mut es =
             EmbroideryStitcher::new(vec![ThreadColor::new(1, 0, 0, 255, "blue")], "/tmp/x.csv")?;
-        let _ = es.set_svg("/tmp/x.svg");
+        let _ = es.set_svg_auto();
 
         es.stitch_multi_iter(node, false)
     }
