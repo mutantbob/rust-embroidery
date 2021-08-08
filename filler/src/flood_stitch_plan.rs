@@ -695,7 +695,7 @@ impl FloodStitchPlan {
             narrator.maybe_log(|| {
                 format!("others[{}] = p{} : cracked run {:?}", si, succ.tag, partial)
             });
-            if canyon_prelude.incompatible(&succ) {
+            if canyon_prelude.incompatible(succ) {
                 if canyon_prelude.canyon_pre.is_some() && si > 0 {
                     panic!("i need to understand how this is possible");
                 }

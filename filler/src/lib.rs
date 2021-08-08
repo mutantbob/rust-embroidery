@@ -402,13 +402,13 @@ fn paint_flood_plan(plan: &FloodStitchPlan2, (width, height): (usize, usize)) ->
 
 fn paint_flood_plan_recurse(plan: &FloodStitchPlan2, target: &mut BoolImage) {
     let region = &plan.region;
-    paint_regions_into([region], target);
+    paint_regions_into(vec![region], target);
 
     for other in &plan.above {
-        paint_flood_plan_recurse(&other, target);
+        paint_flood_plan_recurse(other, target);
     }
     for other in &plan.below {
-        paint_flood_plan_recurse(&other, target);
+        paint_flood_plan_recurse(other, target);
     }
 }
 
@@ -459,7 +459,7 @@ pub fn stitch_baste_ending_near(
     flood_stitch_start: (f32, f32),
     stitch_points: &mut Vec<(f32, f32)>,
 ) -> Option<usize> {
-    if let Some(idx0) = index_of_closest_point(&tack, flood_stitch_start) {
+    if let Some(idx0) = index_of_closest_point(tack, flood_stitch_start) {
         println!("{:?} closest to {:?}", tack[idx0], flood_stitch_start);
         let count = tack.len();
 
@@ -802,7 +802,7 @@ impl<'a, 'b, 'z> Write for NarratorWithPrefix<'a, 'b, 'z> {
                 cursor += idx + 1;
                 self.need_prefix = true;
             } else {
-                self.base.write_all(&subset)?;
+                self.base.write_all(subset)?;
                 break;
             }
         }

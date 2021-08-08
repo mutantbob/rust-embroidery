@@ -152,7 +152,7 @@ impl SearchContext {
 
                 if rval.is_empty() {
                     // there must be discontiguous regions
-                    self.find_discontiguous_region(&roots, &things, &mut rval)
+                    self.find_discontiguous_region(roots, things, &mut rval)
                 }
 
                 rval
@@ -172,11 +172,11 @@ impl SearchContext {
         match node {
             Node::Void => rval.push_str("void"),
             Node::A(roots, plans) => {
-                rval.push_str("[");
+                rval.push('[');
                 for root in roots {
-                    Self::compact_tree_notation_root(*root, &plans, &mut rval);
+                    Self::compact_tree_notation_root(*root, plans, &mut rval);
                 }
-                rval.push_str("]");
+                rval.push(']');
             }
             Node::Illegal => rval.push_str("illegal"),
         }
@@ -191,21 +191,21 @@ impl SearchContext {
     ) {
         sink.push_str(&format!("{}", root));
         let plan = plans[root].as_ref().unwrap();
-        sink.push_str(if plan.left_to_right0 { "L" } else { "R" });
-        sink.push_str(if plan.row_increasing { "+" } else { "-" });
+        sink.push(if plan.left_to_right0 { 'L' } else { 'R' });
+        sink.push(if plan.row_increasing { '+' } else { '-' });
         if !plan.above.is_empty() {
             sink.push_str("A[");
             for r2 in &plan.above {
                 Self::compact_tree_notation_root(*r2, plans, sink);
             }
-            sink.push_str("]");
+            sink.push(']');
         }
         if !plan.below.is_empty() {
             sink.push_str("B[");
             for r2 in &plan.below {
                 Self::compact_tree_notation_root(*r2, plans, sink);
             }
-            sink.push_str("]")
+            sink.push(']')
         }
     }
 
@@ -254,7 +254,7 @@ impl SearchContext {
                 let mut new_things = Vec::from(things);
                 new_things[other_idx] = Some(rpc);
 
-                let old_cost: f32 = self.cost_for(&roots, &things).into();
+                let old_cost: f32 = self.cost_for(roots, things).into();
                 let new_cost: f32 = self.cost_for(&new_roots, &new_things).into();
                 let cost2 = new_cost - old_cost;
                 let node2 = Node::A(new_roots, new_things);
@@ -379,7 +379,7 @@ impl SearchContext {
                         match nq {
                             Node::A(roots2, things2) => {
                                 rval.extend(candidates_callback(
-                                    &roots2, &things2, region, other_idx,
+                                    roots2, things2, region, other_idx,
                                 ));
                             }
                             Node::Void => panic!("how?"),
@@ -453,7 +453,7 @@ impl SearchContext {
                         parent.above = new_chain; // this is for a sliver
                     }
 
-                    let cost = self.cost_for(roots, &things);
+                    let cost = self.cost_for(roots, things);
                     let cost_orig: f32 = cost.into();
                     let cost = self.cost_for(roots, &tmp);
                     let cost_new: f32 = cost.into();
@@ -505,7 +505,7 @@ impl SearchContext {
                     // XXX what if multiple regions stitch out instead of the final one stitching out?
                     parent.above = new_above;
 
-                    let cost = self.cost_for(roots, &things);
+                    let cost = self.cost_for(roots, things);
                     let cost_orig: f32 = cost.into();
                     let cost = self.cost_for(roots, &tmp);
                     let cost_new: f32 = cost.into();
@@ -668,7 +668,7 @@ impl SearchContext {
                 &curr_plan.above,
                 curr_plan.left_to_right_for_row(0),
                 curr_region.x_spans[0],
-                &regions,
+                regions,
                 q,
                 curr_region.min_row,
                 narrator,
@@ -683,7 +683,7 @@ impl SearchContext {
                 &curr_plan.below,
                 curr_plan.left_to_right_for_row(r9),
                 curr_region.x_spans[r9],
-                &regions,
+                regions,
                 q,
                 curr_region.min_row + r9 as i32,
                 narrator,
@@ -726,7 +726,7 @@ impl SearchContext {
             CanyonGeometryPlus::None => 0.0,
             CanyonGeometryPlus::Start(_) => unimplemented!(),
             CanyonGeometryPlus::Complex(start_xy, geom) => {
-                diag.set_start_point(&geom, *start_xy, |xy| {
+                diag.set_start_point(geom, *start_xy, |xy| {
                     (xy.0 * params.scale_x, xy.1 * params.scale_y)
                 });
                 narrator.maybe_log(|| format!("scale = ({}, {})", params.scale_x, params.scale_y));

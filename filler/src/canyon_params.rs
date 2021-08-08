@@ -38,9 +38,9 @@ impl CanyonParams {
             // this next bit is backwards, because if the region is stitched row_increasing,
             // then the canyon run to get there will be row_decreasing?
             let cr: CanyonResult = if meta.row_increasing {
-                self.one_pass_decreasing(start_xy, &meta, narrator, diag)
+                self.one_pass_decreasing(start_xy, meta, narrator, diag)
             } else {
-                self.one_pass_increasing(start_xy, &meta, narrator, diag)
+                self.one_pass_increasing(start_xy, meta, narrator, diag)
             };
             narrator.maybe_log(|| format!("one_pass({}) = {:?}", meta.row_increasing, cr));
             match cr {
@@ -180,7 +180,7 @@ impl CanyonParams {
             let (mut min_dxdy, mut max_dxdy) = match calc_dxdys(
                 x0,
                 y0,
-                &plan,
+                plan,
                 row0,
                 self.scale_x,
                 self.scale_y,
@@ -194,7 +194,7 @@ impl CanyonParams {
                         calc_dxdys(
                             x0,
                             y0,
-                            &plan,
+                            plan,
                             row0,
                             self.scale_x,
                             self.scale_y,
@@ -217,7 +217,7 @@ impl CanyonParams {
             if row0 < plan.row_count {
                 for i in (row0)..plan.row_count {
                     let (min, max) =
-                        calc_dxdys(x0, y0, &plan, i, self.scale_x, self.scale_y, diag, narrator)
+                        calc_dxdys(x0, y0, plan, i, self.scale_x, self.scale_y, diag, narrator)
                             .unwrap();
                     narrator.maybe_log(|| format!("dx/dy in [{} .. {}]", min, max));
 
@@ -293,7 +293,7 @@ impl CanyonParams {
             let (mut min_dxdy, mut max_dxdy) = calc_dxdys(
                 x0,
                 y0,
-                &plan,
+                plan,
                 row0,
                 self.scale_x,
                 self.scale_y,
@@ -304,7 +304,7 @@ impl CanyonParams {
 
             for i in (1..row0).rev() {
                 let (min, max) =
-                    calc_dxdys(x0, y0, &plan, i, self.scale_x, self.scale_y, diag, narrator)
+                    calc_dxdys(x0, y0, plan, i, self.scale_x, self.scale_y, diag, narrator)
                         .unwrap();
 
                 if max < min_dxdy {
@@ -401,8 +401,7 @@ impl CanyonParams {
         }
 
         for successor in orig.successors.iter() {
-            if let Some(rval) =
-                self.regions_from_point_to_idea_start((start_x, start_y), &successor)
+            if let Some(rval) = self.regions_from_point_to_idea_start((start_x, start_y), successor)
             {
                 let mut r2 = hollow_copy(orig);
                 r2.successors.push(rval);
@@ -435,8 +434,7 @@ impl CanyonParams {
         }
 
         for successor in orig.successors.iter() {
-            if let Some(rval) =
-                self.regions_from_point_to_idea_start((start_x, start_y), &successor)
+            if let Some(rval) = self.regions_from_point_to_idea_start((start_x, start_y), successor)
             {
                 let mut r2 = hollow_copy(orig);
                 r2.successors.push(rval);

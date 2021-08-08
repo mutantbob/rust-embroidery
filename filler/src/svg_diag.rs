@@ -28,7 +28,7 @@ impl SVGRegionDebug {
         let mut svg = SVGRegionDebug::new(fname)?;
 
         for strip in strips.iter() {
-            svg.dump_strip(&strip)?;
+            svg.dump_strip(strip)?;
         }
 
         Ok(())

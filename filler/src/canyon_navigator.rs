@@ -227,20 +227,23 @@ where
     });
     if dy == 0. {
         narrator.maybe_log(|| "doom".into());
-        panic!(
-            "doomed canyon run {:?} vs {:?}*{:?} \n{:?}",
-            (x0, y0),
-            (region.x_spans[row].0, region.min_row + row as i32),
-            (scale_x, scale_y),
-            region
-        );
-        let message = format!(
-            "calc_dxdys y{} == y{} ; -({}+{})*{}",
-            y1, y0, region.min_row, row, scale_y
-        );
-        //panic!("{}", message);
-        diag.flag_doom(&message, region, row, x0, y0, x1, y1, x2);
-        return Err(message);
+        if true {
+            panic!(
+                "doomed canyon run {:?} vs {:?}*{:?} \n{:?}",
+                (x0, y0),
+                (region.x_spans[row].0, region.min_row + row as i32),
+                (scale_x, scale_y),
+                region
+            );
+        } else {
+            let message = format!(
+                "calc_dxdys y{} == y{} ; -({}+{})*{}",
+                y1, y0, region.min_row, row, scale_y
+            );
+            //panic!("{}", message);
+            diag.flag_doom(&message, region, row, x0, y0, x1, y1, x2);
+            return Err(message);
+        }
     }
     let a_dxdy = (x1 - x0) / dy;
     //println!("{} = ({}-{})/({}-{})", a_dxdy, x1, x0, y1, y0);
@@ -368,7 +371,7 @@ impl CanyonGeometryPlus {
                 });
                 CanyonGeometryPlus::Complex(
                     xy,
-                    CanyonGeometry::from_single_region(&region, row_increasing, row0_left_to_right),
+                    CanyonGeometry::from_single_region(region, row_increasing, row0_left_to_right),
                 )
             }
             CanyonGeometryPlus::Complex(start_xy, canyon_pre) => {
@@ -382,7 +385,7 @@ impl CanyonGeometryPlus {
 
                 CanyonGeometryPlus::Complex(
                     start_xy,
-                    canyon_pre.preconcatenated(&region, row_increasing),
+                    canyon_pre.preconcatenated(region, row_increasing),
                 )
             }
         }
@@ -409,7 +412,7 @@ impl CanyonGeometryPlus {
                 });
                 CanyonGeometryPlus::Complex(
                     xy,
-                    CanyonGeometry::from_single_region(&region, row_increasing, row0_left_to_right),
+                    CanyonGeometry::from_single_region(region, row_increasing, row0_left_to_right),
                 )
             }
             CanyonGeometryPlus::Complex(start_xy, canyon_pre) => {

@@ -20,7 +20,7 @@ pub fn stitch_point_list(
     point_list: &mut Vec<(f32, f32)>,
 ) -> Result<(), std::io::Error> {
     let mut first: bool = true;
-    for p in (&point_list).iter() {
+    for p in point_list.iter() {
         if first {
             es.jump(*p)?;
             first = false;
@@ -240,9 +240,9 @@ pub fn assemble_contiguous_regions(
     let mut handled = vec![false; regions.len()];
     let mut ideas: Vec<FloodStitchIdea> = Vec::new();
     loop {
-        let first_idx = find_index_of_least(&regions, &handled, |a, b| a.min_row.cmp(&b.min_row));
+        let first_idx = find_index_of_least(regions, &handled, |a, b| a.min_row.cmp(&b.min_row));
         if let Some(first_idx) = first_idx {
-            let idea = recurse_region_sequence(&regions, &mut handled, first_idx);
+            let idea = recurse_region_sequence(regions, &mut handled, first_idx);
             if !degenerate(&idea) {
                 ideas.push(idea)
             } else {
@@ -259,7 +259,7 @@ pub fn assemble_contiguous_regions(
         }
 
         for idea in &ideas {
-            let _ = svg.dump_flood_plan(&idea, scale_info);
+            let _ = svg.dump_flood_plan(idea, scale_info);
         }
     }
     ideas
@@ -351,7 +351,7 @@ pub fn bridge_from_baste_maze_to_flood_start(
             region_sequence.tag
         );
         if let Some(route) =
-            params.regions_from_point_to_plan_start_old(tack[idx0], &region_sequence)
+            params.regions_from_point_to_plan_start_old(tack[idx0], region_sequence)
         {
             let geom = CanyonGeometry::concat(&route);
             #[cfg(feature = "canyon-debug")]

@@ -108,7 +108,7 @@ pub fn find_horiz_runs_old(img: &RGBImage, color: (u8, u8, u8)) -> Vec<Vec<Pixel
     let mut visited = VisitedMap::new(img.width, img.height);
     let mut rval = Vec::new();
     loop {
-        match find_contiguous_horiz_runs(&img, &color, &mut visited) {
+        match find_contiguous_horiz_runs(img, &color, &mut visited) {
             None => {
                 println!("found {} discontiguous pixel regions", rval.len());
                 return rval;
@@ -119,23 +119,23 @@ pub fn find_horiz_runs_old(img: &RGBImage, color: (u8, u8, u8)) -> Vec<Vec<Pixel
 }
 
 fn find_contiguous_horiz_runs(
-    img: &&RGBImage,
+    img: &RGBImage,
     color: &(u8, u8, u8),
     mut visited: &mut VisitedMap,
 ) -> Option<Vec<PixelRun>> {
-    let addr = find_first_pixel(&img, &color, &mut visited)?;
+    let addr = find_first_pixel(img, color, &mut visited)?;
 
-    let (found, mut searches) = find_first_run(addr.0, addr.1, &img, *color, &mut visited);
+    let (found, mut searches) = find_first_run(addr.0, addr.1, img, *color, &mut visited);
     //println!(" first pixel run {:?}", &found);
     //println!(" searches = {:?}", &searches);
     visited.mark_visited(&found);
     let mut all_found = vec![found];
     while !searches.is_empty() {
         let next = searches.pop().unwrap();
-        let (found, mut more) = search_for_more_runs(&next, &img, *color, &mut visited);
+        let (found, mut more) = search_for_more_runs(&next, img, *color, &mut visited);
         for run in found.iter() {
             //println!("found more {:?}", run);
-            visited.mark_visited(&run);
+            visited.mark_visited(run);
             all_found.push(*run);
         }
 

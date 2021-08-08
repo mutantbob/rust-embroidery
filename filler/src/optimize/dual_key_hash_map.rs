@@ -114,7 +114,7 @@ impl<K: Hash + Eq, V, S: BuildHasher> DualKeyHashMap<K, V, S> {
         let hash = make_hash::<M, M, S>(&self.hash_builder, k);
         match self
             .base
-            .get(hash, |(k2, _)| <M as AlternateKey<K>>::eq(k, &k2))
+            .get(hash, |(k2, _)| <M as AlternateKey<K>>::eq(k, k2))
         {
             Some(&(_, ref v)) => Some(v),
             None => None,
