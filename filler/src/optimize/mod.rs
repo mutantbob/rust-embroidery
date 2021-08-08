@@ -16,7 +16,7 @@ use std::ops::Index;
 pub mod dual_key_hash_map;
 pub mod search_context;
 
-pub static RESTRICT_L2R: bool = false;
+pub static RESTRICT_L2R: bool = true;
 
 //
 
@@ -40,7 +40,7 @@ impl Cost {
         }
     }
 
-    fn val(&self) -> f32 {
+    pub fn val(&self) -> f32 {
         let ptr = &self.really_a_float as *const i32;
         let ptr = ptr as *const f32;
         unsafe { *ptr }
@@ -196,7 +196,7 @@ impl TravelAccumulator {
 //
 
 #[derive(Debug, Clone)]
-enum PlanCostLog {
+pub enum PlanCostLog {
     Canyon(f32),
     CrackSum(Vec<PlanCostLog>),
     InterCrack(f32),
@@ -317,6 +317,13 @@ impl<T> AdjacentRegion<T> {
         match self {
             AdjacentRegion::None => 0,
             FirstUncracked(list) | Regular(list) => list.len(),
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        match self {
+            AdjacentRegion::None => true,
+            FirstUncracked(list) | Regular(list) => list.is_empty(),
         }
     }
 
@@ -706,13 +713,13 @@ pub fn optimize_stitches(
         CanyonParams {
             scale_x: scale.0,
             scale_y: scale.1,
-            run_quantum: 0.4, // XXX improve this
+            run_quantum: 4., // XXX improve this
         },
         prev_xy,
     );
 
     let (mut nodes, cost) = ctx.astar().unwrap();
-    println!("{:?}", cost.val());
+    println!("stitch routing cost {:?}", cost.val());
     let win = nodes.pop().unwrap();
 
     match win {

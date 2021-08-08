@@ -138,7 +138,8 @@ impl SearchContext {
         }
     }
 
-    pub(super) fn neighbors_of(&self, node: &Node) -> Vec<(Node, Cost)> {
+    pub fn neighbors_of(&self, node: &Node) -> Vec<(Node, Cost)> {
+        //println!("neighbors_of({})", Self::compact_tree_notation(node));
         //println!("neighbors_of() {{");
         let rval = match node {
             Node::Void => self.all_starting_options(),
@@ -161,7 +162,51 @@ impl SearchContext {
         if false {
             println!("}}");
         }
+
         rval
+    }
+
+    pub fn compact_tree_notation(node: &Node) -> String {
+        let mut rval = String::new();
+
+        match node {
+            Node::Void => rval.push_str("void"),
+            Node::A(roots, plans) => {
+                rval.push_str("[");
+                for root in roots {
+                    Self::compact_tree_notation_root(*root, &plans, &mut rval);
+                }
+                rval.push_str("]");
+            }
+            Node::Illegal => rval.push_str("illegal"),
+        }
+
+        rval
+    }
+
+    pub fn compact_tree_notation_root(
+        root: usize,
+        plans: &[Option<RegionPlanCandidate>],
+        sink: &mut String,
+    ) {
+        sink.push_str(&format!("{}", root));
+        let plan = plans[root].as_ref().unwrap();
+        sink.push_str(if plan.left_to_right0 { "L" } else { "R" });
+        sink.push_str(if plan.row_increasing { "+" } else { "-" });
+        if !plan.above.is_empty() {
+            sink.push_str("A[");
+            for r2 in &plan.above {
+                Self::compact_tree_notation_root(*r2, plans, sink);
+            }
+            sink.push_str("]");
+        }
+        if !plan.below.is_empty() {
+            sink.push_str("B[");
+            for r2 in &plan.below {
+                Self::compact_tree_notation_root(*r2, plans, sink);
+            }
+            sink.push_str("]")
+        }
     }
 
     fn all_starting_options(&self) -> Vec<(Node, Cost)> {
@@ -181,7 +226,7 @@ impl SearchContext {
                             let dx = xy.0 - xy2.0;
                             let dy = xy.1 - xy2.1;
                             let dist = L2(dx, dy);
-                            println!("cost {:?} .. {:?} = {}", xy, xy2, dist);
+                            println!("cost r{} {:?} .. {:?} = {}", region, xy, xy2, dist);
                             Cost::from(dist)
                         }
                     };
@@ -475,7 +520,7 @@ impl SearchContext {
         rval
     }
 
-    pub(super) fn finished(&self, node: &Node) -> bool {
+    pub fn finished(&self, node: &Node) -> bool {
         match node {
             Node::A(_, regions) => {
                 if false {
@@ -491,11 +536,7 @@ impl SearchContext {
         }
     }
 
-    pub(super) fn cost_for(
-        &self,
-        roots: &[usize],
-        plans: &[Option<RegionPlanCandidate>],
-    ) -> PlanCostLog {
+    pub fn cost_for(&self, roots: &[usize], plans: &[Option<RegionPlanCandidate>]) -> PlanCostLog {
         let key = RefCostKey::from_ref(roots, plans);
         if let Some(cost) = self.cost_cache.borrow().get2(&key) {
             *self.cache_hit_count.borrow_mut() += 1;

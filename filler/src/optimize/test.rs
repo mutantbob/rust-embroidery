@@ -304,7 +304,7 @@ fn test_neighbors_5() {
         if let Node::Illegal = node {
             // hooray
         } else {
-            panic!("was not Node::Illegal")
+            panic!("was not Node::Illegal {:#?}\n{:?}", node, _cost)
         }
     }
 }
@@ -1426,7 +1426,7 @@ fn test_sliver_neighbor_1() {
                 }
             }
         } else {
-            panic!("not Node::A")
+            panic!("not Node::A \n{:?}", n2);
         }
     }
 
@@ -1626,7 +1626,8 @@ fn test_problem_1() {
         },
     ];
 
-    let ctx = SearchContext::for_testing(regions);
+    let mut ctx = SearchContext::for_testing(regions);
+    ctx.start_xy = Some((0., 0.));
 
     let (mut nodes, _cost) = ctx.astar().unwrap();
 
@@ -1661,13 +1662,13 @@ fn test_problem_1() {
 
             match node {
                 StitchTreeNode::SubRegion(root, tree) => {
-                    assert_eq!(3, root);
+                    assert_eq!(2, root);
                     //assert_eq!(6, tree.nodes.len());
                     let tail = tree.nodes.first().unwrap();
 
                     match tail {
                         StitchTreeNode::SubRegion(root2, _tree2) => {
-                            assert_eq!(0, *root2);
+                            assert_eq!(1, *root2);
                         }
                         _ => {
                             println!("BAD stitch tree tail is {:#?}", tail);
@@ -1766,7 +1767,7 @@ fn test_covid_sequencing() {
                 Some(RegionPlanCandidate {
                     this_region: 0,
                     row_increasing: true,
-                    left_to_right0: false,
+                    left_to_right0: true,//false,
                     above: AdjacentRegion::None,
                     below: AdjacentRegion::None,
                     tail_escape_forbidden: true,
@@ -1787,7 +1788,7 @@ fn test_covid_sequencing() {
             let nx = first_neighbor(root, ctx.regions.len(), true, true);
             let n1 = ctx.neighbors_of(&Node::A(vec![root], nx));
             println!("neighbors {:#?}", n1);
-            assert_eq!(&n2, &n1[0].0);
+            assert_eq!(&n2, &n1[1].0);
         }
 
         {
