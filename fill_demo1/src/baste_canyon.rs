@@ -52,7 +52,7 @@ fn main() -> Result<(), std::io::Error> {
     es.set_svg("/tmp/baste_canyon.svg")?;
 
     es.stitch_multi_iter(
-        result.iter().map(|(x, y)| (*x * x_scale, -*y * y_scale)),
+        result,
         false,
     )?;
 

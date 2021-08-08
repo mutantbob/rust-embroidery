@@ -308,7 +308,7 @@ fn optimize_and_stitch_regions(
     x_scale: f32,
     regions: Vec<FloodStitchRegion>,
 ) -> Result<(), std::io::Error> {
-    let x = optimize_stitches(regions, None);
+    let x = optimize_stitches(regions, None, (x_scale, pitch));
 
     let plan = StitchFillPlan::new(0.0, pitch, StitchFillPattern::tatami(4.), 0.);
 
@@ -452,11 +452,11 @@ fn mission_backfill_test_3b(csv_fname: &str, svg_fname: &str) -> Result<(), Erro
 
     let regions = backfill_regions_3();
 
-    let x = optimize_stitches(regions, None).pop().unwrap();
+    let pitch = 0.27;
+    let x = optimize_stitches(regions, None, (pitch, pitch)).pop().unwrap();
 
     println!("backfill 3 b stitch plan {:#?}", x);
 
-    let pitch = 0.27;
     let plan = StitchFillPlan::new(0.0, pitch, StitchFillPattern::tatami(4.), 0.);
 
     let param = CanyonParams {
