@@ -543,7 +543,7 @@ impl SearchContext {
             return (*cost).clone();
         }
 
-        let cost_log = vec![];
+        let mut cost_log = vec![];
 
         let mut narrator = if true {
             Narrator::none()
@@ -556,6 +556,13 @@ impl SearchContext {
                 roots, plans, self.regions
             )
         });
+
+        if let Some((x1, y1)) = self.start_xy {
+            if let Some(root0) = roots.first() {
+                let (x2, y2) = self.first_stitch_point(*root0, plans);
+                cost_log.push(PlanCostLog::Canyon(L2(x1 - x2, y1 - y2)));
+            }
+        }
 
         let cost_log = self.cost_for_tail_recursive(roots, plans, None, cost_log, &mut narrator);
 
