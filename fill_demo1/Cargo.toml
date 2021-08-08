@@ -20,3 +20,7 @@ name="hole_test"
 [[bin]]
 path="src/baste_canyon.rs"
 name="baste_canyon"
+
+[[bin]]
+path="src/spiral.rs"
+name="spiral"
