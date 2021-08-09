@@ -14,8 +14,7 @@ use crate::optimize::{
 use crate::svg_diag::CanyonDiagnostic;
 #[cfg(not(feature = "canyon-debug"))]
 use crate::svg_diag::SVGCanyonDiagram;
-use crate::FloodStitchPlan2;
-use crate::Narrator;
+use crate::{FloodStitchPlan2, Narrator};
 use pathfinding::directed::astar::astar;
 use pathfinding::num_traits::Zero;
 use std::cell::RefCell;
@@ -557,14 +556,7 @@ impl SearchContext {
             )
         });
 
-        if let Some((x1, y1)) = self.start_xy {
-            if let Some(root0) = roots.first() {
-                let (x2, y2) = self.first_stitch_point(*root0, plans);
-                cost_log.push(PlanCostLog::Canyon(L2(x1 - x2, y1 - y2)));
-            }
-        }
-
-        let cost_log = self.cost_for_tail_recursive(roots, plans, None, cost_log, &mut narrator);
+        let cost_log = self.cost_for_tail_recursive(roots, plans, self.start_xy, cost_log, &mut narrator);
 
         let rval = PlanCostLog::CrackSum(cost_log);
         let mut cost_cache = self.cost_cache.borrow_mut();
@@ -595,6 +587,7 @@ impl SearchContext {
                     //first_stitch_point(&self.regions[*root0], &self.params, tmp.row_increasing, tmp.left_to_right0.unwrap());
                     let distance = L2(xy.0 - start_xy.0, xy.1 - start_xy.1);
                     let cost: PlanCostLog = PlanCostLog::Canyon(distance);
+                    narrator.maybe_log(|| format!("inter-adjacent cost {:?}", cost));
                     cost_log.push(cost);
                 }
 
