@@ -128,6 +128,10 @@ impl<K: Hash + Eq, V, S: BuildHasher> DualKeyHashMap<K, V, S> {
     pub fn is_empty(&self) -> bool {
         self.base.len() < 1
     }
+
+    pub fn clear(&mut self) {
+        self.base.clear()
+    }
 }
 
 #[cfg(test)]

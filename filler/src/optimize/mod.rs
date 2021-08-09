@@ -132,7 +132,7 @@ pub fn left_to_right_for_row(subrow: usize, row_increasing: bool, left_to_right0
 }
 
 impl RegionPlanCandidate {
-    fn blank(
+    pub fn blank(
         idx: usize,
         row_increasing: bool,
         left_to_right0: bool,

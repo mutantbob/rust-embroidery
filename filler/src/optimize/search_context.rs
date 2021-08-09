@@ -20,6 +20,8 @@ use pathfinding::num_traits::Zero;
 use std::cell::RefCell;
 use std::hash::{Hash, Hasher};
 
+pub static mut ASTAR_KLUDGE: Option<Box<dyn Fn() -> Node>> = None;
+
 #[derive(Eq, PartialEq, Hash, Clone)]
 pub(crate) struct CostKey {
     pub(crate) roots: Vec<usize>,
@@ -119,8 +121,15 @@ impl SearchContext {
     /// # }
     /// ```
     pub fn astar(&self) -> Option<(Vec<Node>, Cost)> {
+        let start_node = unsafe {
+            match &ASTAR_KLUDGE {
+                None => Node::Void,
+                Some(f) => f(),
+            }
+        };
+
         astar(
-            &Node::Void,
+            &start_node,
             |n| self.neighbors_of(n),
             |_| 0.0.into(),
             |n| self.finished(n),
@@ -533,6 +542,12 @@ impl SearchContext {
             Node::Void => self.regions.is_empty(),
             Node::Illegal => false,
         }
+    }
+
+    pub fn clear_cache(&self)
+    {
+        let mut cost_cache = self.cost_cache.borrow_mut();
+        cost_cache.clear();
     }
 
     pub fn cost_for(&self, roots: &[usize], plans: &[Option<RegionPlanCandidate>]) -> PlanCostLog {
