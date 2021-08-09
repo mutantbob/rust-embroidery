@@ -83,6 +83,7 @@ pub struct SearchContext {
     pub start_xy: Option<(f32, f32)>,
     cost_cache: RefCell<DualKeyHashMap<CostKey, PlanCostLog>>,
     cache_hit_count: RefCell<usize>,
+    pub left_to_right_options: Vec<bool>,
 }
 
 impl SearchContext {
@@ -97,7 +98,13 @@ impl SearchContext {
             start_xy,
             cost_cache: RefCell::new(Default::default()),
             cache_hit_count: RefCell::new(0),
+            left_to_right_options: vec![true, false],
         }
+    }
+
+    pub fn with_l2ro(mut self, options: Vec<bool>) -> Self {
+        self.left_to_right_options = options;
+        self
     }
 
     pub fn for_testing(regions: Vec<FloodStitchRegion>) -> SearchContext {
@@ -256,7 +263,7 @@ impl SearchContext {
             .collect();
 
         for other_idx in unstitched {
-            for rpc in region_plan_candidates(other_idx, false) {
+            for rpc in region_plan_candidates(other_idx, false, self.left_to_right_options()) {
                 let mut new_roots = Vec::from(roots);
                 new_roots.push(rpc.this_region);
                 let mut new_things = Vec::from(things);
@@ -425,7 +432,11 @@ impl SearchContext {
         let mut rval = vec![];
 
         let parent = things[region].as_ref().unwrap();
-        for other_candidate in region_plan_candidates(other_idx, !parent.row_increasing) {
+        for other_candidate in region_plan_candidates(
+            other_idx,
+            !parent.row_increasing,
+            self.left_to_right_options(),
+        ) {
             let already_tail_escape = if let Some(&last_idx_below) = parent.below.last() {
                 let last_below: &RegionPlanCandidate = things[last_idx_below].as_ref().unwrap();
                 last_below.row_increasing
@@ -485,7 +496,11 @@ impl SearchContext {
         let mut rval = Vec::new();
 
         let parent = things[region].as_ref().unwrap();
-        for other_candidate in region_plan_candidates(other_idx, parent.row_increasing) {
+        for other_candidate in region_plan_candidates(
+            other_idx,
+            parent.row_increasing,
+            self.left_to_right_options(),
+        ) {
             let already_tail_escape = if let Some(&last_idx_above) = parent.above.last() {
                 let last_above: &RegionPlanCandidate = things[last_idx_above].as_ref().unwrap();
                 //println!("last_above.row_increasing={}", last_above.row_increasing);
@@ -530,7 +545,7 @@ impl SearchContext {
 
     pub fn finished(&self, node: &Node) -> bool {
         match node {
-            Node::A(_, regions) => {
+            Node::A(_roots, regions) => {
                 if false {
                     let unfinished = regions.iter().any(|r| r.is_none());
                     !unfinished
@@ -557,7 +572,7 @@ impl SearchContext {
             return (*cost).clone();
         }
 
-        let mut cost_log = vec![];
+        let cost_log = vec![];
 
         let mut narrator = if true {
             Narrator::none()
@@ -571,7 +586,8 @@ impl SearchContext {
             )
         });
 
-        let cost_log = self.cost_for_tail_recursive(roots, plans, self.start_xy, cost_log, &mut narrator);
+        let cost_log =
+            self.cost_for_tail_recursive(roots, plans, self.start_xy, cost_log, &mut narrator);
 
         let rval = PlanCostLog::CrackSum(cost_log);
         let mut cost_cache = self.cost_cache.borrow_mut();
@@ -995,5 +1011,9 @@ impl SearchContext {
 
     pub fn cache_hits(&self) -> usize {
         *self.cache_hit_count.borrow()
+    }
+
+    pub fn left_to_right_options(&'_ self) -> impl Iterator<Item = bool> + '_ {
+        self.left_to_right_options.iter().copied()
     }
 }

@@ -6,7 +6,7 @@ use crate::flood_stitch_plan::StitchTreeNode;
 use crate::optimize::search_context::SearchContext;
 use crate::optimize::{
     convert, left_to_right_for_row, optimize_stitches, zip_weirdly, AdjacentRegion, Cost,
-    FloodStitchPlan2, Node, RegionPlanCandidate, RESTRICT_L2R,
+    FloodStitchPlan2, Node, RegionPlanCandidate,
 };
 use crate::{Narrator, StitchFillPattern, StitchFillPlan};
 use assert_approx_eq::assert_approx_eq;
@@ -18,7 +18,7 @@ fn test1() {
 
     let pitch = 0.27;
     let x_scale = pitch;
-    let plans = optimize_stitches(regions, None, (x_scale, pitch));
+    let plans = optimize_stitches(regions, None, (x_scale, pitch), None);
     println!("{:#?}", plans);
 
     let stitch_plan = StitchFillPlan::new(0.0, pitch, StitchFillPattern::tatami(4.0), 0.0);
@@ -45,7 +45,7 @@ fn test2() {
         FloodStitchRegion::new(&rectangular_pixel_run(8, 15, 10, 20)),
     ];
 
-    let x = optimize_stitches(regions, None, (0.1, 0.1));
+    let x = optimize_stitches(regions, None, (0.1, 0.1), None);
     println!("{:#?}", x);
 }
 
@@ -184,7 +184,7 @@ fn test_neighbors_1() {
     );
     let neighbors = ctx.neighbors_of(&node1);
 
-    assert_eq!(neighbors.len(), if RESTRICT_L2R { 2 } else { 4 });
+    assert_eq!(neighbors.len(), 4);
 
     assert_region_both_directions(&neighbors, 1);
 }
@@ -207,7 +207,7 @@ fn test_neighbors_2() {
     );
     let neighbors = ctx.neighbors_of(&node1);
 
-    assert_eq!(neighbors.len(), if RESTRICT_L2R { 2 } else { 4 });
+    assert_eq!(neighbors.len(), 4);
 
     assert_region_both_directions(&neighbors, 0);
 
@@ -242,7 +242,7 @@ fn test_neighbors_3() {
     );
     let neighbors = ctx.neighbors_of(&node1);
 
-    assert_eq!(neighbors.len(), if RESTRICT_L2R { 2 } else { 4 });
+    assert_eq!(neighbors.len(), 4);
 
     assert_region_row_direction(&neighbors, 1, false);
 }
@@ -262,7 +262,7 @@ fn test_neighbors_4() {
     );
     let neighbors = ctx.neighbors_of(&node1);
 
-    assert_eq!(neighbors.len(), if RESTRICT_L2R { 2 } else { 4 });
+    assert_eq!(neighbors.len(), 4);
 
     assert_region_row_direction(&neighbors, 1, true);
 }
@@ -340,7 +340,7 @@ fn test_neighbors_6() {
     );
     let neighbors = ctx.neighbors_of(&node1);
 
-    assert_eq!(neighbors.len(), if RESTRICT_L2R { 2 } else { 4 });
+    assert_eq!(neighbors.len(), 4);
 
     assert_region_both_directions(&neighbors, 2);
 }
@@ -418,7 +418,7 @@ fn test_neighbors_8() {
     );
     let neighbors = ctx.neighbors_of(&node1);
 
-    assert_eq!(neighbors.len(), if RESTRICT_L2R { 2 } else { 4 });
+    assert_eq!(neighbors.len(), 4);
 
     assert_region_both_directions(&neighbors, 2);
 }
@@ -1119,7 +1119,7 @@ fn exp1() {
 
     //let ctx = SearchContext::for_testing(regions);
 
-    let x = optimize_stitches(regions, None, (0.1, 0.1));
+    let x = optimize_stitches(regions, None, (0.1, 0.1), None);
     println!("{:#?}", x);
 }
 
@@ -1328,7 +1328,7 @@ fn test_unconnected_1() {
         vec![Some(RegionPlanCandidate::blank(0, true, true, false)), None],
     ));
 
-    assert_eq!(neighbors.len(), if RESTRICT_L2R { 2 } else { 4 });
+    assert_eq!(neighbors.len(), 4);
 
     let solution = ctx.astar();
 
@@ -1661,13 +1661,13 @@ fn test_problem_1() {
 
             match node {
                 StitchTreeNode::SubRegion(root, tree) => {
-                    assert_eq!(2, root);
+                    assert_eq!(1 /*2*/, root);
                     //assert_eq!(6, tree.nodes.len());
                     let tail = tree.nodes.first().unwrap();
 
                     match tail {
                         StitchTreeNode::SubRegion(root2, _tree2) => {
-                            assert_eq!(1, *root2);
+                            assert_eq!(0 /*1*/, *root2);
                         }
                         _ => {
                             println!("BAD stitch tree tail is {:#?}", tail);

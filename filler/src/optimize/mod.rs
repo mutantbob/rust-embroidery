@@ -16,8 +16,6 @@ use std::ops::Index;
 pub mod dual_key_hash_map;
 pub mod search_context;
 
-pub static RESTRICT_L2R: bool = true;
-
 //
 
 /// Since rust *really* doesn't want you to treat f32 as Eq,
@@ -685,20 +683,23 @@ fn first_neighbor(
         .collect()
 }
 
-fn region_plan_candidates(idx: usize, tail_escape_forbidden: bool) -> Vec<RegionPlanCandidate> {
-    if RESTRICT_L2R {
-        vec![
-            RegionPlanCandidate::blank(idx, false, true, tail_escape_forbidden),
-            RegionPlanCandidate::blank(idx, true, true, tail_escape_forbidden),
-        ]
-    } else {
-        vec![
-            RegionPlanCandidate::blank(idx, false, false, tail_escape_forbidden),
-            RegionPlanCandidate::blank(idx, true, false, tail_escape_forbidden),
-            RegionPlanCandidate::blank(idx, false, true, tail_escape_forbidden),
-            RegionPlanCandidate::blank(idx, true, true, tail_escape_forbidden),
-        ]
-    }
+fn region_plan_candidates<'a, I>(
+    idx: usize,
+    tail_escape_forbidden: bool,
+    left_to_right_options: I,
+) -> impl Iterator<Item = RegionPlanCandidate> + 'a
+where
+    I: 'a + IntoIterator<Item = bool>,
+{
+    left_to_right_options
+        .into_iter()
+        .map(move |left_to_right0| {
+            vec![
+                RegionPlanCandidate::blank(idx, false, left_to_right0, tail_escape_forbidden),
+                RegionPlanCandidate::blank(idx, true, left_to_right0, tail_escape_forbidden),
+            ]
+        })
+        .flatten()
 }
 
 //
@@ -707,8 +708,9 @@ pub fn optimize_stitches(
     regions: Vec<FloodStitchRegion>,
     prev_xy: Option<(f32, f32)>,
     scale: (f32, f32),
+    restrict_l2r: Option<bool>,
 ) -> Vec<FloodStitchPlan2> {
-    let ctx = SearchContext::new(
+    let mut ctx = SearchContext::new(
         regions,
         CanyonParams {
             scale_x: scale.0,
@@ -717,6 +719,10 @@ pub fn optimize_stitches(
         },
         prev_xy,
     );
+
+    if let Some(l2r) = restrict_l2r {
+        ctx.left_to_right_options = vec![l2r];
+    }
 
     let (mut nodes, cost) = ctx.astar().unwrap();
     println!("stitch routing cost {:?}", cost.val());

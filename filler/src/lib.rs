@@ -333,29 +333,31 @@ pub fn image_to_stitches3(
 ) {
     image_to_stitches4(
         stitch_points,
-        BoolImage::equals(&img, color),
+        &BoolImage::equals(&img, color),
         plan,
         x_scale,
         prev_xy,
+        None,
         do_baste_maze,
     )
 }
 
 pub fn image_to_stitches4(
     stitch_points: &mut Vec<(f32, f32)>,
-    img: BoolImage,
+    img: &BoolImage,
     plan: &StitchFillPlan,
     x_scale: f32,
     prev_xy: Option<(f32, f32)>,
+    restrict_l2r: Option<bool>,
     do_baste_maze: bool,
 ) {
     println!("regionize");
-    let regions = flood_fill::regionize_bw(&img);
+    let regions = flood_fill::regionize_bw(img);
     //println!("{:?}", regions);
 
     //let region_debug = SVGRegionDebug::new("/tmp/sequence.svg").ok();
 
-    let flood_plans = optimize_stitches(regions, prev_xy, (x_scale, plan.pitch));
+    let flood_plans = optimize_stitches(regions, prev_xy, (x_scale, plan.pitch), restrict_l2r);
 
     for flood_plan in flood_plans {
         let node = flood_plan.stitch(
