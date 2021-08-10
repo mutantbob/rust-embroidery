@@ -1,6 +1,6 @@
 use crate::canyon_navigator::{calculate_run, CanyonGeometryPlus};
 use crate::canyon_params::CanyonParams;
-use crate::cracked_row::index_to_crack;
+use crate::cracked_row::{index_to_crack, CrackDirection};
 use crate::flood_fill::FloodStitchRegion;
 use crate::flood_stitch_plan::{StitchTree, StitchTreeNode};
 use crate::optimize::search_context::SearchContext;
@@ -518,33 +518,15 @@ impl FloodStitchPlan2 {
                 let (_x, _dir) = &cracks[0];
                 sink.push(children[0].stitch(canyon_pre, stitch_plan, params));
 
-                let mut prev_cursor: usize = 0;
-                for i in 1..cracks.len() {
-                    let crack = &cracks[i];
-                    let plan2 = &children[i];
-                    let cursor = index_to_crack(&first_row_points, *crack);
-                    let cursor = if cursor < 0 {
-                        panic!("negative?!")
-                    } else {
-                        cursor as usize
-                    };
-                    sink.push(StitchTreeNode::Plain(FloodStitchPlan2::stitch_subset(
-                        &first_row_points,
-                        prev_cursor,
-                        cursor,
-                    )));
-
-                    sink.push(plan2.stitch(
-                        CanyonGeometryPlus::Start(first_row_points[cursor]),
-                        stitch_plan,
-                        params,
-                    ));
-
-                    prev_cursor = cursor
-                }
-                sink.push(StitchTreeNode::Plain(Vec::from(
-                    &first_row_points[prev_cursor..],
-                )))
+                self.stitch_remaining_cracks(
+                    sink,
+                    children,
+                    first_crack,
+                    params,
+                    stitch_plan,
+                    &mut first_row_points,
+                    &cracks[1..],
+                );
             }
             Regular(cracks) => {
                 if let CanyonGeometryPlus::Complex(start_xy, geom) = canyon_pre {
@@ -559,52 +541,116 @@ impl FloodStitchPlan2 {
                     ))
                 }
 
-                let mut prev_cursor = 0;
-                for (i, crack) in cracks.iter().enumerate() {
-                    let plan2 = &children[i];
-                    let cursor = index_to_crack(&first_row_points, *crack);
-                    let cursor = if cursor < 0 {
-                        panic!("negative?!")
-                    } else {
-                        cursor as usize
-                    };
-                    sink.push(StitchTreeNode::Plain(FloodStitchPlan2::stitch_subset(
-                        &first_row_points,
-                        prev_cursor,
-                        cursor,
-                    )));
+                self.stitch_remaining_cracks(
+                    sink,
+                    children,
+                    first_crack,
+                    params,
+                    stitch_plan,
+                    &mut first_row_points,
+                    &cracks,
+                )
+            }
+        }
+    }
 
-                    sink.push(plan2.stitch(
-                        CanyonGeometryPlus::Start(first_row_points[cursor]),
-                        stitch_plan,
-                        params,
-                    ));
+    fn stitch_remaining_cracks(
+        &self,
+        sink: &mut Vec<StitchTreeNode>,
+        children: &AdjacentRegion<FloodStitchPlan2>,
+        first_crack: bool,
+        params: &CanyonParams,
+        stitch_plan: &StitchFillPlan,
+        first_row_points: &mut Vec<(f32, f32)>,
+        cracks: &[(f32, CrackDirection)],
+    ) {
+        let mut prev_cursor = 0;
 
-                    prev_cursor = cursor
-                }
+        let tail_escape = !first_crack
+            && if let Some(last_child) = children.last() {
+                last_child.is_tail_escape(self.region.min_row)
+            } else {
+                false
+            };
 
-                let ignore_tail = !first_crack
-                    && prev_cursor + 1 >= first_row_points.len()
-                    && match children.last() {
-                        None => false,
-                        Some(last) => last.row_increasing == self.row_increasing,
-                    };
+        println!(
+            "tail escape for r{} -> r{:?} = {}",
+            self.tag,
+            children.last().map(|r| r.tag),
+            tail_escape
+        );
 
-                if ignore_tail {
-                    println!(
-                        "ignoring final redundant stitch of last crack for {}",
-                        self.tag
-                    );
-                } else {
-                    println!(
-                        "crack final stitches [{}..] of {}",
-                        prev_cursor,
-                        first_row_points.len()
-                    );
-                    sink.push(StitchTreeNode::Plain(Vec::from(
-                        &first_row_points[prev_cursor..],
-                    )))
-                }
+        let normal_cracks = if tail_escape {
+            cracks.split_last().unwrap().1
+        } else {
+            cracks
+        };
+        for (i, crack) in normal_cracks.iter().enumerate() {
+            let plan2 = &children[i];
+            let cursor = index_to_crack(first_row_points, *crack);
+            let cursor = if cursor < 0 {
+                panic!("negative?!")
+            } else {
+                cursor as usize
+            };
+            sink.push(StitchTreeNode::Plain(FloodStitchPlan2::stitch_subset(
+                first_row_points,
+                prev_cursor,
+                cursor,
+            )));
+
+            sink.push(plan2.stitch(
+                CanyonGeometryPlus::Start(first_row_points[cursor]),
+                stitch_plan,
+                params,
+            ));
+
+            prev_cursor = cursor
+        }
+
+        if tail_escape {
+            let crack_tail = &first_row_points[prev_cursor..];
+            sink.push(StitchTreeNode::Plain(Vec::from(crack_tail)));
+
+            let last_crack = cracks.last().unwrap();
+            let idx = index_to_crack(first_row_points, *last_crack) as usize;
+
+            let retro = first_row_points[idx..]
+                .iter()
+                .rev()
+                .skip(1)
+                .copied()
+                .collect::<Vec<_>>();
+            let entry = first_row_points[idx];
+            sink.push(StitchTreeNode::Plain(retro));
+            sink.push(children.last().unwrap().stitch(
+                CanyonGeometryPlus::Start(entry),
+                stitch_plan,
+                params,
+            ));
+            println!("tail escape results {:#?}", &sink);
+        } else {
+            let ignore_tail = !first_crack
+                && prev_cursor + 1 >= first_row_points.len()
+                && match children.last() {
+                    None => false,
+                    Some(last) => last.row_increasing == self.row_increasing,
+                };
+
+            if ignore_tail {
+                println!(
+                    "ignoring final redundant stitch of last crack for {}",
+                    self.tag
+                );
+            } else {
+                println!(
+                    "crack final stitches [{}..] of {}",
+                    prev_cursor,
+                    first_row_points.len()
+                );
+                sink.push(StitchTreeNode::Plain(Vec::from(
+                    &first_row_points[prev_cursor..],
+                )))
             }
         }
     }

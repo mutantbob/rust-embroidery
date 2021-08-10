@@ -1822,6 +1822,155 @@ fn test_covid_sequencing() {
 }
 */
 
+#[test]
+fn test_crack_top_escape() {
+    let mut fsp = tail_escape_shape_1();
+    match &mut fsp.above {
+        AdjacentRegion::Regular(ref mut plan0) => match plan0[0].below {
+            AdjacentRegion::Regular(ref mut plans) => plans[0].row_increasing = false,
+            _ => panic!("wat"),
+        },
+        _ => panic!("wat"),
+    };
+
+    let scale_y = 0.2;
+    let scale_x = scale_y;
+    let stitch_fill_plan = cliche_fill_plan(scale_y);
+    let canyon_params = CanyonParams {
+        scale_x,
+        scale_y,
+        run_quantum: 4.0,
+    };
+    let stitches = fsp.stitch(CanyonGeometryPlus::None, &stitch_fill_plan, &canyon_params);
+
+    println!("{:#?}", &stitches);
+
+    match stitches {
+        StitchTreeNode::SubRegion(region, subtree) => {
+            assert_eq!(region, 1);
+
+            let node0 = &subtree.nodes[subtree.nodes.len() - 2];
+            match node0 {
+                StitchTreeNode::SubRegion(region, subtree) => {
+                    assert_eq!(*region, 0);
+
+                    let node3 = subtree.nodes.last().unwrap();
+                    match node3 {
+                        StitchTreeNode::Plain(stitches) => {
+                            let xy = *stitches.first().unwrap();
+                            assert_eq!(xy.0, 50. * scale_x, "wrong X for crack");
+                            assert_eq!(xy.1, -9. * scale_y, "wrong Y for crack");
+                        }
+                        _ => panic!("should have been a plain; not {:?}", node3),
+                    }
+                }
+                _ => panic!("should have been a SubRegion; not {:?}", node0),
+            }
+        }
+        _ => panic!("should have been a SubRegion; not {:?}", stitches),
+    }
+}
+
+#[test]
+fn test_tail_escape_plus() {
+    let fsp = tail_escape_shape_1();
+
+    //assert!(fsp.is_tail_escape(10));
+
+    let scale_y = 0.2;
+    let scale_x = scale_y;
+    let stitch_fill_plan = cliche_fill_plan(scale_y);
+    let canyon_params = CanyonParams {
+        scale_x,
+        scale_y,
+        run_quantum: 4.0,
+    };
+    let stitches = fsp.stitch(CanyonGeometryPlus::None, &stitch_fill_plan, &canyon_params);
+
+    println!("test_tail_escape_plus() stitches {:#?}", &stitches);
+
+    match stitches {
+        StitchTreeNode::SubRegion(region, subtree) => {
+            assert_eq!(region, 1);
+
+            let node0 = subtree.nodes.last().unwrap();
+            match node0 {
+                StitchTreeNode::SubRegion(region, subtree) => {
+                    assert_eq!(*region, 0);
+
+                    let node3 = subtree.nodes.last().unwrap();
+                    match node3 {
+                        StitchTreeNode::SubRegion(region, _subtree) => {
+                            assert_eq!(*region, 3);
+                        }
+                        _ => panic!("should have been a subregion; not {:?}", node3),
+                    }
+
+                    let p12 = &subtree.nodes[(subtree.nodes.len() - 3)..(subtree.nodes.len() - 1)];
+
+                    let xy1 = p12[0].last_point().unwrap();
+                    let xy2 = *p12[1].first().unwrap();
+                    assert_eq!(xy1.1, xy2.1);
+                    assert!((xy1.0 - xy2.0).abs() > scale_x / 2.);
+                }
+                _ => panic!("should have been a subregion; not {:?}", node0),
+            }
+        }
+        _ => panic!("should have been a SubRegion; not {:?}", stitches),
+    }
+}
+
+fn cliche_fill_plan(scale_y: f32) -> StitchFillPlan {
+    StitchFillPlan::new(0., scale_y, StitchFillPattern::tatami(4.), 0.)
+}
+
+fn tail_escape_shape_1() -> FloodStitchPlan2 {
+    let r0 = FloodStitchRegion {
+        min_row: 0,
+        row_count: 10,
+        x_spans: (0..10).map(|_row| (0, 100)).collect(),
+    };
+
+    let r1 = FloodStitchRegion {
+        min_row: 10,
+        row_count: 10,
+        x_spans: (0..10).map(|_row| (-10, 10)).collect(),
+    };
+
+    let r3 = FloodStitchRegion {
+        min_row: 10,
+        row_count: 10,
+        x_spans: (0..10).map(|row| (40 - 2 * row, 60 + 2 * row)).collect(),
+    };
+
+    let fsp3 = FloodStitchPlan2 {
+        tag: 3,
+        row0_left_to_right: false,
+        row_increasing: true,
+        region: r3,
+        above: AdjacentRegion::None,
+        below: AdjacentRegion::None,
+    };
+
+    let fsp0 = FloodStitchPlan2 {
+        tag: 0,
+        row0_left_to_right: false,
+        row_increasing: true,
+        region: r0,
+        above: AdjacentRegion::None,
+        below: AdjacentRegion::Regular(vec![fsp3]),
+    };
+
+    FloodStitchPlan2 {
+        tag: 1,
+        row0_left_to_right: false,
+        row_increasing: false,
+        region: r1,
+        above: AdjacentRegion::Regular(vec![fsp0]),
+        below: AdjacentRegion::None,
+    }
+}
+
 #[cfg(test)]
 mod tail_escape {
     use crate::flood_fill::FloodStitchRegion;

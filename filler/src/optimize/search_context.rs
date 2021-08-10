@@ -585,6 +585,8 @@ impl SearchContext {
             )
         });
 
+        // XXX calculate the cost of the tail_escape backstitch
+
         let cost_log =
             self.cost_for_tail_recursive(roots, plans, self.start_xy, cost_log, &mut narrator);
 
