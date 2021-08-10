@@ -567,10 +567,12 @@ impl FloodStitchPlan {
         plan: &super::StitchFillPlan,
         narrator: &mut Narrator,
     ) -> CrackedRow<FloodStitchPlan> {
-        narrator.maybe_log(|| format!(
-            "cracked_runs_for_row({},...);  [{}+{}) in region {}",
-            subrow, self.region.min_row, self.region.row_count as i32, self.tag
-        ));
+        narrator.maybe_log(|| {
+            format!(
+                "cracked_runs_for_row({},...);  [{}+{}) in region {}",
+                subrow, self.region.min_row, self.region.row_count as i32, self.tag
+            )
+        });
         let cracks = self.cracks_for_row(subrow, x_scale, narrator);
 
         narrator.maybe_log(|| {
@@ -583,11 +585,7 @@ impl FloodStitchPlan {
 
         let l2r = self.row_left_to_right(subrow) == self.row_increasing;
 
-        let rval = cracks.finish(&first_row_points, l2r);
-
-        //println!("result = {:#?}", rval);
-
-        rval
+        cracks.finish(&first_row_points, l2r)
     }
 
     #[allow(clippy::collapsible_if)]
@@ -619,13 +617,15 @@ impl FloodStitchPlan {
         // if self.row_increasing == self.row_left_to_right(subrow) {
         //     others.reverse();
         // }
-        narrator.maybe_log(||format!(
-            "row_left_to_right({}) = {}; row_increasing={}; others = {:?}",
-            subrow,
-            self.row_left_to_right(subrow),
-            self.row_increasing,
-            &others
-        ));
+        narrator.maybe_log(|| {
+            format!(
+                "row_left_to_right({}) = {}; row_increasing={}; others = {:?}",
+                subrow,
+                self.row_left_to_right(subrow),
+                self.row_increasing,
+                &others
+            )
+        });
 
         let row_a = subrow as i32 + self.region.min_row;
         let cracks: Vec<(Crack, FloodStitchPlan)> = others
@@ -645,7 +645,7 @@ impl FloodStitchPlan {
             })
             .collect();
 
-        narrator.maybe_log(||format!("cracks={:?}", &cracks));
+        narrator.maybe_log(|| format!("cracks={:?}", &cracks));
 
         CrackedRow::builder(cracks)
     }

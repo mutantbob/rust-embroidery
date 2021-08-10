@@ -8,6 +8,7 @@ use crate::AffineTransform;
 jni_wrapper_cliche_impl! { RenderTargetRect, "com/purplefrog/batikExperiment/RenderTargetRect" }
 
 impl<'a, 'b> RenderTargetRect<'a, 'b> {
+    /// width, height, theta, cx, cy
     jni_constructor! {'a, 'b, com.purplefrog.batikExperiment.RenderTargetRect(i32, i32, f32, f32, f32)}
 
     jni_field! { width: i32}

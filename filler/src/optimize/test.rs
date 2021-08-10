@@ -2009,16 +2009,15 @@ mod tail_escape {
         } else {
             (AdjacentRegion::Regular(vec![plan3]), AdjacentRegion::None)
         };
-        let plan0 = FloodStitchPlan2 {
+
+        FloodStitchPlan2 {
             tag: 0,
             row0_left_to_right: false,
             row_increasing: parent_row_increasing,
             region: r0,
             above,
             below,
-        };
-
-        plan0
+        }
     }
 
     #[test]

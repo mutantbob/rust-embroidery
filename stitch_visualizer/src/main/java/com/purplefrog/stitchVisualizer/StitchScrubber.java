@@ -162,7 +162,7 @@ public class StitchScrubber
     @Override
     public void resize(double w, double h)
     {
-        System.out.println("resize "+w+" x "+h);
+        //System.out.println("resize "+w+" x "+h);
         setWidth(w);
         setHeight(h);
         draw();
