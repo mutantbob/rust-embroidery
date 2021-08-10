@@ -34,7 +34,7 @@ pub fn build_simple_jvm8(classpath: &str) -> Result<JavaVM, jni::errors::Error> 
     Ok(jvm)
 }
 
-pub fn jvm8_args_with_classpath(classpath: &&str) -> InitArgs {
+pub fn jvm8_args_with_classpath(classpath: &str) -> InitArgs {
     InitArgsBuilder::new()
         .version(JNIVersion::V8)
         .option("-Xcheck:jni")

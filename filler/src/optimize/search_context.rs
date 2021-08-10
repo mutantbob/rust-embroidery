@@ -559,8 +559,7 @@ impl SearchContext {
         }
     }
 
-    pub fn clear_cache(&self)
-    {
+    pub fn clear_cache(&self) {
         let mut cost_cache = self.cost_cache.borrow_mut();
         cost_cache.clear();
     }

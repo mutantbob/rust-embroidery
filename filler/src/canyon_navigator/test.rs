@@ -543,6 +543,7 @@ fn test_problem_3c() -> Result<(), std::io::Error> {
     )?;
 
     es.stitch_multi_iter(answer, false)?;
+    es.stitch(fsp)?;
 
     Ok(())
 }
