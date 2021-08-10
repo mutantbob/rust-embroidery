@@ -22,7 +22,7 @@ public class StitchScrubber
 
     public void handleMouseClick(MouseEvent evt)
     {
-        System.out.println("scrubber click "+evt.getX()+","+evt.getY());
+        //System.out.println("scrubber click "+evt.getX()+","+evt.getY());
 
         double x1 = getDootRadius();
         double x2 = getWidth()-x1;
@@ -38,7 +38,7 @@ public class StitchScrubber
         GraphicsContext g = getGraphicsContext2D();
         double w = getWidth();
         double h = getHeight();
-        System.out.println("draw "+w+" x "+h);
+        //System.out.println("draw "+w+" x "+h);
 
         double r = getDootRadius();
 

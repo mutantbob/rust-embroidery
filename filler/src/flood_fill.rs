@@ -94,7 +94,7 @@ impl RegionAssembler {
         };
 
         let mut curr = self.horiz_runs.remove(idx0);
-        println!("first run : {:?}", curr);
+        //println!("first run : {:?}", curr);
 
         let mut accum = Vec::new();
         let mut rval = Vec::new();

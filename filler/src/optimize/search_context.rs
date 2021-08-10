@@ -241,7 +241,7 @@ impl SearchContext {
                             let dx = xy.0 - xy2.0;
                             let dy = xy.1 - xy2.1;
                             let dist = L2(dx, dy);
-                            println!("cost r{} {:?} .. {:?} = {}", region, xy, xy2, dist);
+                            //println!("cost r{} {:?} .. {:?} = {}", region, xy, xy2, dist);
                             Cost::from(dist)
                         }
                     };

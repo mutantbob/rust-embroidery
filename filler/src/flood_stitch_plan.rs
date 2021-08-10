@@ -567,16 +567,16 @@ impl FloodStitchPlan {
         plan: &super::StitchFillPlan,
         narrator: &mut Narrator,
     ) -> CrackedRow<FloodStitchPlan> {
-        println!(
+        narrator.maybe_log(|| format!(
             "cracked_runs_for_row({},...);  [{}+{}) in region {}",
             subrow, self.region.min_row, self.region.row_count as i32, self.tag
-        );
+        ));
         let cracks = self.cracks_for_row(subrow, x_scale, narrator);
 
-        if true {
+        narrator.maybe_log(|| {
             let plan_row = self.region.min_row + subrow as i32; // the row relative to the stitch plan
-            println!("cracks for row {} = {:?}", plan_row, &cracks);
-        }
+            format!("cracks for row {} = {:?}", plan_row, &cracks)
+        });
 
         let mut first_row_points = Vec::new();
         self.stitch_a_row(subrow, plan, x_scale, &mut first_row_points);
@@ -585,7 +585,7 @@ impl FloodStitchPlan {
 
         let rval = cracks.finish(&first_row_points, l2r);
 
-        println!("result = {:#?}", rval);
+        //println!("result = {:#?}", rval);
 
         rval
     }
@@ -619,13 +619,13 @@ impl FloodStitchPlan {
         // if self.row_increasing == self.row_left_to_right(subrow) {
         //     others.reverse();
         // }
-        println!(
+        narrator.maybe_log(||format!(
             "row_left_to_right({}) = {}; row_increasing={}; others = {:?}",
             subrow,
             self.row_left_to_right(subrow),
             self.row_increasing,
             &others
-        );
+        ));
 
         let row_a = subrow as i32 + self.region.min_row;
         let cracks: Vec<(Crack, FloodStitchPlan)> = others
@@ -645,7 +645,7 @@ impl FloodStitchPlan {
             })
             .collect();
 
-        println!("cracks={:?}", &cracks);
+        narrator.maybe_log(||format!("cracks={:?}", &cracks));
 
         CrackedRow::builder(cracks)
     }
