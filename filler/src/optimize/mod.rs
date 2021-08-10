@@ -657,6 +657,28 @@ impl FloodStitchPlan2 {
     pub fn row_left_to_right(&self, row: usize) -> bool {
         self.row0_left_to_right == (row % 2 == 0)
     }
+
+    pub fn is_tail_escape(&self, parent_min_row: i32) -> bool {
+        let parent_above = parent_min_row < self.region.min_row;
+
+        let row_increasing = self.row_increasing;
+        let final_subregions = if self.row_increasing {
+            &self.below
+        } else {
+            &self.above
+        };
+        let last_subregion_row_increasing = match final_subregions {
+            AdjacentRegion::None => None,
+            AdjacentRegion::Regular(subregions) | AdjacentRegion::FirstUncracked(subregions) => {
+                Some(subregions.last().unwrap().row_increasing)
+            }
+        };
+
+        (match last_subregion_row_increasing {
+            None => false,
+            Some(lsri) => row_increasing == lsri,
+        }) || row_increasing == parent_above
+    }
 }
 
 //

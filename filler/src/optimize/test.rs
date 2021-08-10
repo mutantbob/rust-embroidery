@@ -21,7 +21,7 @@ fn test1() {
     let plans = optimize_stitches(regions, None, (x_scale, pitch), None);
     println!("{:#?}", plans);
 
-    let stitch_plan = StitchFillPlan::new(0.0, pitch, StitchFillPattern::tatami(4.0), 0.0);
+    let stitch_plan = cliche_fill_plan(pitch);
 
     for x in plans {
         let node = x.stitch(
@@ -1278,7 +1278,7 @@ fn mission_backfill_exp_4() -> Result<(), std::io::Error> {
     );
 
     let pitch = 0.27;
-    let stitch_plan = StitchFillPlan::new(0.0, pitch, StitchFillPattern::tatami(4.), 0.);
+    let stitch_plan = cliche_fill_plan(pitch);
 
     let param = CanyonParams {
         scale_x: pitch,
@@ -1821,3 +1821,150 @@ fn test_covid_sequencing() {
     }
 }
 */
+
+#[cfg(test)]
+mod tail_escape {
+    use crate::flood_fill::FloodStitchRegion;
+    use crate::optimize::{
+        //convert, left_to_right_for_row, optimize_stitches, zip_weirdly,
+        AdjacentRegion,   //Cost,
+        FloodStitchPlan2, //Node, RegionPlanCandidate,
+    };
+
+    fn tail_escape_shape2(
+        parent_row_increasing: bool,
+        child_row_increasing: bool,
+        child_below: bool,
+    ) -> FloodStitchPlan2 {
+        let r0 = FloodStitchRegion {
+            min_row: 0,
+            row_count: 10,
+            x_spans: (0..10).map(|_row| (0, 100)).collect(),
+        };
+        let r3 = FloodStitchRegion {
+            min_row: if child_below { 10 } else { -10 },
+            row_count: 10,
+            x_spans: (0..10).map(|row| (40 - 2 * row, 60 + 2 * row)).collect(),
+        };
+        let plan3 = FloodStitchPlan2 {
+            tag: 3,
+            row0_left_to_right: false,
+            row_increasing: child_row_increasing,
+            region: r3,
+            above: AdjacentRegion::None,
+            below: AdjacentRegion::None,
+        };
+
+        let (above, below) = if child_below {
+            (AdjacentRegion::None, AdjacentRegion::Regular(vec![plan3]))
+        } else {
+            (AdjacentRegion::Regular(vec![plan3]), AdjacentRegion::None)
+        };
+        let plan0 = FloodStitchPlan2 {
+            tag: 0,
+            row0_left_to_right: false,
+            row_increasing: parent_row_increasing,
+            region: r0,
+            above,
+            below,
+        };
+
+        plan0
+    }
+
+    #[test]
+    fn test_tail_escape_1111() {
+        assert!(tail_escape_shape2(true, true, true).is_tail_escape(20));
+    }
+
+    #[test]
+    fn test_tail_escape_1101() {
+        assert!(!tail_escape_shape2(true, true, false).is_tail_escape(20));
+    }
+
+    #[test]
+    fn test_tail_escape_1011() {
+        assert!(!tail_escape_shape2(true, false, true).is_tail_escape(20));
+    }
+
+    /* this stitch sequencing is impossible, and the code doesn't notice
+       #[test]
+       fn test_tail_escape_1001() {
+           assert!(std::panic::catch_unwind(
+               || tail_escape_shape2(true, false, false).is_tail_escape(20)
+           )
+               .is_err());
+       }
+
+       #[test]
+       fn test_tail_escape_0111() {
+           assert!(std::panic::catch_unwind(
+               || tail_escape_shape2(false, true, true).is_tail_escape(20)
+           )
+               .is_err());
+       }
+    */
+
+    #[test]
+    fn test_tail_escape_0101() {
+        assert!(tail_escape_shape2(false, true, false).is_tail_escape(20));
+    }
+
+    #[test]
+    fn test_tail_escape_0011() {
+        assert!(tail_escape_shape2(false, false, true).is_tail_escape(20));
+    }
+
+    #[test]
+    fn test_tail_escape_0001() {
+        assert!(tail_escape_shape2(false, false, false).is_tail_escape(20));
+    }
+
+    #[test]
+    fn test_tail_escape_1110() {
+        assert!(tail_escape_shape2(true, true, true).is_tail_escape(-10));
+    }
+
+    #[test]
+    fn test_tail_escape_1100() {
+        assert!(tail_escape_shape2(true, true, false).is_tail_escape(-10));
+    }
+
+    #[test]
+    fn test_tail_escape_1010() {
+        assert!(tail_escape_shape2(true, false, true).is_tail_escape(-10));
+    }
+
+    /* this stitch sequencing is impossible, and the code doesn't notice
+        #[test]
+        fn test_tail_escape_1000() {
+            assert!(std::panic::catch_unwind(
+                || tail_escape_shape2(true, false, false).is_tail_escape(-10)
+            )
+                .is_err());
+        }
+
+        #[test]
+        fn test_tail_escape_0110() {
+            assert!(std::panic::catch_unwind(
+                || tail_escape_shape2(false, true, true).is_tail_escape(-10)
+            )
+                .is_err());
+        }
+    */
+
+    #[test]
+    fn test_tail_escape_0100() {
+        assert!(!tail_escape_shape2(false, true, false).is_tail_escape(-10));
+    }
+
+    #[test]
+    fn test_tail_escape_0010() {
+        assert!(!tail_escape_shape2(false, false, true).is_tail_escape(-10));
+    }
+
+    #[test]
+    fn test_tail_escape_0000() {
+        assert!(tail_escape_shape2(false, false, false).is_tail_escape(-10));
+    }
+}
