@@ -1971,6 +1971,98 @@ fn tail_escape_shape_1() -> FloodStitchPlan2 {
     }
 }
 
+#[test]
+fn test_problem_potter() {
+    let fsp2 = FloodStitchPlan2 {
+        tag: 2,
+        row0_left_to_right: true,
+        row_increasing: false,
+        region: FloodStitchRegion {
+            min_row: 104,
+            row_count: 38,
+            x_spans: vec![
+                (77, 152),
+                (77, 141),
+                (76, 104),
+                (76, 104),
+                (76, 104),
+                (76, 104),
+                (76, 104),
+                (76, 104),
+                (76, 105),
+                (76, 105),
+                (75, 105),
+                (75, 105),
+                (75, 105),
+                (75, 105),
+                (75, 105),
+                (75, 105),
+                (75, 105),
+                (74, 105),
+                (74, 106),
+                (74, 106),
+                (73, 106),
+                (73, 106),
+                (73, 107),
+                (72, 107),
+                (72, 107),
+                (72, 108),
+                (71, 108),
+                (71, 109),
+                (70, 109),
+                (69, 110),
+                (69, 111),
+                (68, 112),
+                (66, 113),
+                (64, 115),
+                (60, 119),
+                (55, 122),
+                (51, 129),
+                (45, 146),
+            ],
+        },
+        above: AdjacentRegion::None,
+        below: AdjacentRegion::FirstUncracked(vec![
+            FloodStitchPlan2 {
+                tag: 4,
+                row0_left_to_right: true,
+                row_increasing: false,
+                region: FloodStitchRegion {
+                    min_row: 142,
+                    row_count: 2,
+                    x_spans: vec![(40, 83), (40, 57)],
+                },
+                above: AdjacentRegion::None,
+                below: AdjacentRegion::None,
+            },
+            FloodStitchPlan2 {
+                tag: 5,
+                row0_left_to_right: false,
+                row_increasing: false,
+                region: FloodStitchRegion {
+                    min_row: 142,
+                    row_count: 2,
+                    x_spans: vec![(98, 146), (127, 146)],
+                },
+                above: AdjacentRegion::None,
+                below: AdjacentRegion::None,
+            },
+        ]),
+    };
+
+    let scale_y = 0.2;
+    let scale_x = scale_y;
+    let stitch_fill_plan = cliche_fill_plan(scale_y);
+    let canyon_params = CanyonParams {
+        scale_x,
+        scale_y,
+        run_quantum: 4.0,
+    };
+    let node = fsp2.stitch(CanyonGeometryPlus::None, &stitch_fill_plan, &canyon_params);
+
+    println!("{:#?}", node);
+}
+
 #[cfg(test)]
 mod tail_escape {
     use crate::flood_fill::FloodStitchRegion;

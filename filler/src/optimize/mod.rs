@@ -331,6 +331,13 @@ impl<T> AdjacentRegion<T> {
             AdjacentRegion::FirstUncracked(v) | AdjacentRegion::Regular(v) => Box::new(v.iter()),
         }
     }
+
+    pub fn as_slice(&'_ self) -> &'_ [T] {
+        match self {
+            AdjacentRegion::None => <&[T]>::default(),
+            FirstUncracked(regions) | Regular(regions) => regions,
+        }
+    }
 }
 
 impl<T> Index<usize> for AdjacentRegion<T> {
@@ -520,7 +527,7 @@ impl FloodStitchPlan2 {
 
                 self.stitch_remaining_cracks(
                     sink,
-                    children,
+                    &(children.as_slice()[1..]),
                     first_crack,
                     params,
                     stitch_plan,
@@ -543,7 +550,7 @@ impl FloodStitchPlan2 {
 
                 self.stitch_remaining_cracks(
                     sink,
-                    children,
+                    children.as_slice(),
                     first_crack,
                     params,
                     stitch_plan,
@@ -557,7 +564,7 @@ impl FloodStitchPlan2 {
     fn stitch_remaining_cracks(
         &self,
         sink: &mut Vec<StitchTreeNode>,
-        children: &AdjacentRegion<FloodStitchPlan2>,
+        children: &[FloodStitchPlan2],
         first_crack: bool,
         params: &CanyonParams,
         stitch_plan: &StitchFillPlan,
@@ -628,7 +635,7 @@ impl FloodStitchPlan2 {
                 stitch_plan,
                 params,
             ));
-            println!("tail escape results {:#?}", &sink);
+            //println!("tail escape results {:#?}", &sink);
         } else {
             let ignore_tail = !first_crack
                 && prev_cursor + 1 >= first_row_points.len()
