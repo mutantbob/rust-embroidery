@@ -325,11 +325,8 @@ impl<T> AdjacentRegion<T> {
         }
     }
 
-    pub fn iter<'a>(&'a self) -> Box<dyn Iterator<Item = &'a T> + 'a> {
-        match self {
-            AdjacentRegion::None => Box::new(std::iter::empty()),
-            AdjacentRegion::FirstUncracked(v) | AdjacentRegion::Regular(v) => Box::new(v.iter()),
-        }
+    pub fn iter(&'_ self) -> impl Iterator<Item = &'_ T> + '_ {
+        self.as_slice().iter()
     }
 
     pub fn as_slice(&'_ self) -> &'_ [T] {
@@ -344,10 +341,7 @@ impl<T> Index<usize> for AdjacentRegion<T> {
     type Output = T;
 
     fn index(&self, index: usize) -> &Self::Output {
-        match self {
-            AdjacentRegion::None => panic!("index out of bounds, there are no elements"),
-            FirstUncracked(list) | Regular(list) => &list[index],
-        }
+        &self.as_slice()[index]
     }
 }
 
@@ -356,13 +350,13 @@ impl<'a, T> IntoIterator for &'a AdjacentRegion<T> {
     type IntoIter = Box<dyn Iterator<Item = &'a T> + 'a>;
 
     fn into_iter(self) -> <Self as IntoIterator>::IntoIter {
-        self.iter()
+        Box::new(self.iter())
     }
 }
 
 //
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct FloodStitchPlan2 {
     pub tag: usize,               // just used in debugging
     pub row0_left_to_right: bool, // what direction would a forward stitch of region.min_row go?
@@ -406,6 +400,7 @@ impl FloodStitchPlan2 {
                     &self.above,
                     self.region.min_row,
                     true,
+                    false,
                     canyon_pre2,
                     params,
                     plan,
@@ -417,6 +412,7 @@ impl FloodStitchPlan2 {
                     &self.below,
                     self.region.min_row + self.region.row_count as i32 - 1,
                     false,
+                    true,
                     CanyonGeometryPlus::None,
                     params,
                     plan,
@@ -428,6 +424,7 @@ impl FloodStitchPlan2 {
                     &self.below,
                     self.region.min_row + self.region.row_count as i32 - 1,
                     true,
+                    false,
                     canyon_pre2,
                     params,
                     plan,
@@ -443,6 +440,7 @@ impl FloodStitchPlan2 {
                     &self.above,
                     self.region.min_row,
                     false,
+                    true,
                     CanyonGeometryPlus::None,
                     params,
                     plan,
@@ -454,6 +452,7 @@ impl FloodStitchPlan2 {
                 &mut pieces,
                 &self.above,
                 self.region.min_row,
+                true,
                 true,
                 canyon_pre2,
                 params,
@@ -472,6 +471,7 @@ impl FloodStitchPlan2 {
         children: &AdjacentRegion<FloodStitchPlan2>,
         world_row: i32,
         first_crack: bool,
+        tail_escape_permitted: bool,
         canyon_pre: CanyonGeometryPlus,
         params: &CanyonParams,
         stitch_plan: &StitchFillPlan,
@@ -529,6 +529,7 @@ impl FloodStitchPlan2 {
                     sink,
                     &(children.as_slice()[1..]),
                     first_crack,
+                    tail_escape_permitted,
                     params,
                     stitch_plan,
                     &mut first_row_points,
@@ -552,6 +553,7 @@ impl FloodStitchPlan2 {
                     sink,
                     children.as_slice(),
                     first_crack,
+                    tail_escape_permitted,
                     params,
                     stitch_plan,
                     &mut first_row_points,
@@ -566,6 +568,7 @@ impl FloodStitchPlan2 {
         sink: &mut Vec<StitchTreeNode>,
         children: &[FloodStitchPlan2],
         first_crack: bool,
+        tail_escape_permitted: bool,
         params: &CanyonParams,
         stitch_plan: &StitchFillPlan,
         first_row_points: &mut Vec<(f32, f32)>,
@@ -573,7 +576,7 @@ impl FloodStitchPlan2 {
     ) {
         let mut prev_cursor = 0;
 
-        let tail_escape = !first_crack
+        let tail_escape = tail_escape_permitted
             && if let Some(last_child) = children.last() {
                 last_child.is_tail_escape(self.region.min_row)
             } else {
@@ -712,25 +715,33 @@ impl FloodStitchPlan2 {
     }
 
     pub fn is_tail_escape(&self, parent_min_row: i32) -> bool {
-        let parent_above = parent_min_row < self.region.min_row;
-
-        let row_increasing = self.row_increasing;
-        let final_subregions = if self.row_increasing {
-            &self.below
-        } else {
-            &self.above
-        };
-        let last_subregion_row_increasing = match final_subregions {
-            AdjacentRegion::None => None,
-            AdjacentRegion::Regular(subregions) | AdjacentRegion::FirstUncracked(subregions) => {
-                Some(subregions.last().unwrap().row_increasing)
+        if self.region.x_spans.len() <= 1 {
+            // degenerate region, 1 stitch row
+            let last_subregion = self.above.as_slice().last();
+            match last_subregion {
+                Some(last_subregion) => {
+                    let last_subregion_above = last_subregion.region.min_row < self.region.min_row;
+                    last_subregion_above != last_subregion.row_increasing
+                }
+                None => false,
             }
-        };
+        } else {
+            let parent_above = parent_min_row < self.region.min_row;
 
-        (match last_subregion_row_increasing {
-            None => false,
-            Some(lsri) => row_increasing == lsri,
-        }) || row_increasing == parent_above
+            let row_increasing = self.row_increasing;
+            let final_subregions = if self.row_increasing {
+                &self.below
+            } else {
+                &self.above
+            };
+            let last_subregion_row_increasing =
+                final_subregions.as_slice().last().map(|r| r.row_increasing);
+
+            (match last_subregion_row_increasing {
+                None => false,
+                Some(lsri) => row_increasing == lsri,
+            }) || row_increasing == parent_above
+        }
     }
 }
 

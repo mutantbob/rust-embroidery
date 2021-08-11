@@ -2207,4 +2207,122 @@ mod tail_escape {
     fn test_tail_escape_0000() {
         assert!(tail_escape_shape2(false, false, false).is_tail_escape(-10));
     }
+
+    fn tail_escape_shape3(
+        self_row_increasing: bool,
+        child_row_increasing: bool,
+        child_below: bool,
+    ) -> FloodStitchPlan2 {
+        let r0 = FloodStitchRegion {
+            min_row: 0,
+            row_count: 1,
+            x_spans: vec![(0, 100)],
+        };
+
+        let r1 = FloodStitchRegion {
+            min_row: if child_below { 1 } else { -10 },
+            row_count: 10,
+            x_spans: (0..10).map(|_row| (50, 100)).collect(),
+        };
+
+        let fsp1 = FloodStitchPlan2 {
+            tag: 1,
+            row0_left_to_right: false,
+            row_increasing: child_row_increasing,
+            region: r1,
+            above: AdjacentRegion::None,
+            below: AdjacentRegion::None,
+        };
+
+        FloodStitchPlan2 {
+            tag: 0,
+            row0_left_to_right: false,
+            row_increasing: self_row_increasing,
+            region: r0,
+            above: AdjacentRegion::Regular(vec![fsp1]), // children of degenerate regions always accumulate in the `above` slot
+            below: AdjacentRegion::None,
+        }
+    }
+
+    #[test]
+    fn test_tail_escape_d1111() {
+        assert!(tail_escape_shape3(true, true, true).is_tail_escape(1))
+    }
+
+    #[test]
+    fn test_tail_escape_d1110() {
+        assert!(tail_escape_shape3(true, true, true).is_tail_escape(-10))
+    }
+
+    #[test]
+    fn test_tail_escape_d1101() {
+        assert!(!tail_escape_shape3(true, true, false).is_tail_escape(1))
+    }
+
+    #[test]
+    fn test_tail_escape_d1100() {
+        assert!(!tail_escape_shape3(true, true, false).is_tail_escape(-10))
+    }
+
+    #[test]
+    fn test_tail_escape_d1011() {
+        assert!(!tail_escape_shape3(true, false, true).is_tail_escape(1))
+    }
+
+    #[test]
+    fn test_tail_escape_d1010() {
+        assert!(!tail_escape_shape3(true, false, true).is_tail_escape(-10))
+    }
+
+    #[test]
+    fn test_tail_escape_d1001() {
+        assert!(tail_escape_shape3(true, false, false).is_tail_escape(1))
+    }
+
+    #[test]
+    fn test_tail_escape_d1000() {
+        assert!(tail_escape_shape3(true, false, false).is_tail_escape(-10))
+    }
+
+    #[test]
+    fn test_tail_escape_d0111() {
+        assert!(tail_escape_shape3(false, true, true).is_tail_escape(1))
+    }
+
+    #[test]
+    fn test_tail_escape_d0110() {
+        assert!(tail_escape_shape3(false, true, true).is_tail_escape(-10))
+    }
+
+    #[test]
+    fn test_tail_escape_d0101() {
+        assert!(!tail_escape_shape3(false, true, false).is_tail_escape(1))
+    }
+
+    #[test]
+    fn test_tail_escape_d0100() {
+        assert!(!tail_escape_shape3(false, true, false).is_tail_escape(-10))
+    }
+
+    #[test]
+    fn test_tail_escape_d0011() {
+        assert!(!tail_escape_shape3(false, false, true).is_tail_escape(1))
+    }
+
+    #[test]
+    fn test_tail_escape_d0010() {
+        assert!(!tail_escape_shape3(false, false, true).is_tail_escape(-10))
+    }
+
+    /* invalid
+    #[test]
+    fn test_tail_escape_d0001() {
+        assert!(!tail_escape_shape3(false, false, false).is_tail_escape(1))
+    }
+
+    #[test]
+    fn test_tail_escape_d0000() {
+        assert!(tail_escape_shape3(false, false, false).is_tail_escape(-10))
+    }
+     */
 }
