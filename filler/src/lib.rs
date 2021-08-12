@@ -670,6 +670,10 @@ impl StitchFillPlan {
     pub fn pattern_cycle_size(&self) -> f32 {
         self.pattern.length
     }
+
+    pub fn tatami(pitch: f32, jump: f32) -> StitchFillPlan {
+        StitchFillPlan::new(0., pitch, StitchFillPattern::tatami(jump), 0.)
+    }
 }
 
 #[allow(non_snake_case)]

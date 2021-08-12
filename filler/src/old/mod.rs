@@ -624,7 +624,7 @@ mod test {
         .unwrap();
 
         let pitch = 1.;
-        let stitch_plan = StitchFillPlan::new(0., pitch, StitchFillPattern::tatami(4.), 0.);
+        let stitch_plan = StitchFillPlan::tatami(pitch, 4.);
         let mut point_list = Vec::new();
         let plan = idea.into_plan(true, true);
         plan.stitch(

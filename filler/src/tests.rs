@@ -86,7 +86,7 @@ fn test_crack_backwards() {
 }
 
 fn fill_plan_a() -> StitchFillPlan {
-    StitchFillPlan::new(0., 1., StitchFillPattern::tatami(4.), 0.)
+    StitchFillPlan::tatami(1., 4.)
 }
 
 #[test]

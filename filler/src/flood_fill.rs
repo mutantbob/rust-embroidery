@@ -257,7 +257,7 @@ pub mod test {
     use crate::flood_stitch_plan::FloodStitchIdea;
     use crate::flood_stitch_plan::StitchTreeNode;
     use crate::pixel_run::PixelRun;
-    use crate::{StitchFillPattern, StitchFillPlan};
+    use crate::StitchFillPlan;
     use embroidery_stitcher::{EmbroideryStitcher, StitchSink};
 
     pub fn rectangular_pixel_run(x1: i32, x2: i32, y1: i32, y2: i32) -> Vec<PixelRun> {
@@ -296,7 +296,7 @@ pub mod test {
     }
 
     pub fn tatami4(pitch: f32) -> StitchFillPlan {
-        StitchFillPlan::new(0., pitch, StitchFillPattern::tatami(4.), 0.)
+        StitchFillPlan::tatami(pitch, 4.)
     }
 
     #[test]

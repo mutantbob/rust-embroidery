@@ -81,7 +81,7 @@ fn stitch_to_file(
     let plans = node_to_plan(&ctx, x);
 
     let stitch_fill_plan =
-        StitchFillPlan::new(0., params.scale_y, StitchFillPattern::tatami(2.), 0.);
+        StitchFillPlan::tatami(params.scale_y, 2.);
 
     for plan in plans {
         //println!("{:#?}", plan);

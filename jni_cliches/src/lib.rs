@@ -1,4 +1,4 @@
-use filler::{StitchFillPattern, StitchFillPlan};
+use filler::StitchFillPlan;
 use jni::objects::{JObject, JValue};
 use jni::{InitArgs, InitArgsBuilder, JNIEnv, JNIVersion, JavaVM};
 
@@ -113,5 +113,5 @@ where
 }
 
 pub fn fill_plan_1(pitch: f32) -> StitchFillPlan {
-    StitchFillPlan::new(0., pitch, StitchFillPattern::tatami(4.), 0.)
+    StitchFillPlan::tatami(pitch, 4.)
 }

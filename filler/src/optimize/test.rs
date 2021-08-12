@@ -8,7 +8,7 @@ use crate::optimize::{
     convert, left_to_right_for_row, optimize_stitches, zip_weirdly, AdjacentRegion, Cost,
     FloodStitchPlan2, Node, RegionPlanCandidate,
 };
-use crate::{Narrator, StitchFillPattern, StitchFillPlan};
+use crate::{Narrator, StitchFillPlan};
 use assert_approx_eq::assert_approx_eq;
 use embroidery_stitcher::{EmbroideryStitcher, StitchSink, ThreadColor};
 
@@ -1975,7 +1975,7 @@ fn test_tail_escape_plus() {
 }
 
 fn cliche_fill_plan(scale_y: f32) -> StitchFillPlan {
-    StitchFillPlan::new(0., scale_y, StitchFillPattern::tatami(4.), 0.)
+    StitchFillPlan::tatami(scale_y, 4.)
 }
 
 fn tail_escape_shape_1() -> FloodStitchPlan2 {
