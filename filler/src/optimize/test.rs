@@ -251,8 +251,11 @@ fn test_neighbors_3() {
     assert_region_row_direction(&neighbors, 1, false);
 }
 
-pub fn dump_neighbors_to_text_files(neighbors: &[(Node, Cost)]) {
-    for (i, n) in neighbors.iter().enumerate() {
+pub fn dump_neighbors_to_text_files<'a, I>(neighbors: I)
+where
+    I: IntoIterator<Item = &'a (Node, Cost)>,
+{
+    for (i, n) in neighbors.into_iter().enumerate() {
         use std::fs::File;
         use std::io::Write;
         let _ = writeln!(
@@ -468,6 +471,419 @@ fn test_neighbors_9() {
             }
             _ => panic!("should have been Node::A, not {:#?}", node),
         }
+    }
+}
+
+mod test_sorted_neighbors {
+    use super::dump_neighbors_to_text_files;
+    use crate::canyon_navigator::CanyonGeometryPlus;
+    use crate::canyon_params::CanyonParams;
+    use crate::flood_fill::test::rectangular_pixel_run;
+    use crate::flood_fill::FloodStitchRegion;
+    use crate::optimize::search_context::SearchContext;
+    use crate::optimize::{AdjacentRegion, Node, RegionPlanCandidate};
+    use crate::{StitchFillPlan, StitchTreeNode};
+    use CrackAssertion::*;
+
+    pub enum CrackAssertion {
+        StitchesDirection(bool),
+        SubRegion(usize),
+        Wildcard,
+    }
+
+    impl CrackAssertion {
+        pub fn assert_match(&self, node: &StitchTreeNode, index: usize) {
+            match self {
+                CrackAssertion::StitchesDirection(increasing) => {
+                    Self::assert_stitches_direction(*increasing, node)
+                }
+                CrackAssertion::SubRegion(region) => Self::assert_subregion(*region, node, index),
+                CrackAssertion::Wildcard => {}
+            }
+        }
+
+        pub fn assert_matches(nodes: &[StitchTreeNode], assertions: &[CrackAssertion]) {
+            assert_eq!(
+                nodes.len(),
+                assertions.len(),
+                "mismatch between node count and assertions count"
+            );
+
+            for (i, node) in nodes.iter().enumerate() {
+                assertions[i].assert_match(node, i);
+            }
+        }
+
+        pub fn assert_stitches_direction(increasing: bool, node: &StitchTreeNode) {
+            use std::cmp::Ordering;
+            if let StitchTreeNode::Plain(stitches) = node {
+                let expected_ordering: Ordering = if increasing {
+                    Ordering::Less
+                } else {
+                    Ordering::Greater
+                };
+                for i in 1..stitches.len() {
+                    let x1 = stitches[i - 1].0;
+                    let x2 = stitches[i].0;
+                    let dir = x1.partial_cmp(&x2).unwrap();
+                    assert_eq!(
+                        expected_ordering, dir,
+                        "stitches did not flow in the correct direction {:?}",
+                        stitches
+                    )
+                }
+            } else {
+                panic!("should have been Plain, not {:?}", node);
+            }
+        }
+
+        pub fn assert_subregion(region: usize, node: &StitchTreeNode, index: usize) {
+            if let StitchTreeNode::SubRegion(region2, _tree) = node {
+                assert_eq!(
+                    region, *region2,
+                    "Wrong[{}] Subregion {} != {}\n{:?}",
+                    index, region, region2, node
+                );
+            } else {
+                panic!("should[{}] have been Subregion, not {:?}", index, node);
+            }
+        }
+    }
+
+    #[test]
+    fn test_sorted_neighbors_1() {
+        let regions = neighbors_regions_3r2(-10, 0, 10, 15);
+
+        let correct_sequence = [4, 5];
+        assert!(
+            regions[correct_sequence[0]].x_spans.last().unwrap().0
+                < regions[correct_sequence[1]].x_spans.last().unwrap().0
+        );
+
+        let ctx: SearchContext = SearchContext::for_testing(regions);
+
+        let plans = vec![
+            Some(RegionPlanCandidate {
+                this_region: 0,
+                row_increasing: true,
+                left_to_right0: true,
+                above: AdjacentRegion::Regular(vec![4, 5]),
+                below: AdjacentRegion::None,
+                tail_escape_forbidden: false,
+            }),
+            None,
+            None,
+            None,
+            Some(RegionPlanCandidate::blank(4, true, false, false)),
+            Some(RegionPlanCandidate::blank(5, true, false, false)),
+        ];
+
+        let adjusted = ctx.sorted_by_crack_(Node::A(vec![0], plans), 0);
+
+        if let Node::A(root, plans) = adjusted {
+            println!("plans {:#?}", plans);
+            assert_eq!(
+                &correct_sequence,
+                plans[0].as_ref().unwrap().above.as_slice()
+            );
+        } else {
+            panic!("should have been A, not {:?}", adjusted)
+        }
+    }
+
+    #[test]
+    fn test_sorted_neighbors_2() {
+        let regions = neighbors_regions_3r2(-10, 0, 10, 15);
+
+        let correct_sequence = [5, 4];
+        assert!(
+            regions[correct_sequence[0]].x_spans.last().unwrap().0
+                > regions[correct_sequence[1]].x_spans.last().unwrap().0
+        );
+
+        let ctx: SearchContext = SearchContext::for_testing(regions);
+
+        let plans = vec![
+            Some(RegionPlanCandidate {
+                this_region: 0,
+                row_increasing: true,
+                left_to_right0: false,
+                above: AdjacentRegion::Regular(vec![4, 5]),
+                below: AdjacentRegion::None,
+                tail_escape_forbidden: false,
+            }),
+            None,
+            None,
+            None,
+            Some(RegionPlanCandidate::blank(4, true, false, false)),
+            Some(RegionPlanCandidate::blank(5, true, false, false)),
+        ];
+
+        let adjusted = ctx.sorted_by_crack_(Node::A(vec![0], plans), 0);
+
+        if let Node::A(root, plans) = adjusted {
+            println!("plans {:#?}", plans);
+            assert_eq!(
+                &correct_sequence,
+                plans[0].as_ref().unwrap().above.as_slice()
+            );
+        } else {
+            panic!("should have been A, not {:?}", adjusted)
+        }
+    }
+
+    fn test_sorted_neighbors_framework1(
+        row_increasing: bool,
+        left_to_right0: bool,
+        above_if_exist: &[usize],
+        below_if_exist: &[usize],
+        assertions: &[CrackAssertion],
+        regions: Vec<FloodStitchRegion>,
+    ) {
+        use CrackAssertion::*;
+
+        let ctx = SearchContext::for_testing(regions);
+
+        let node0 = Node::A(
+            vec![0],
+            vec![
+                Some(RegionPlanCandidate::blank(
+                    0,
+                    row_increasing,
+                    left_to_right0,
+                    false,
+                )),
+                None,
+                None,
+                None,
+                None,
+                None,
+            ],
+        );
+
+        let neighbors = ctx.neighbors_of(&node0);
+
+        if true {
+            dump_neighbors_to_text_files(
+                neighbors
+                    .iter()
+                    .filter(|(n, _c)| !matches!(n, Node::Illegal)),
+            );
+        }
+
+        for (node, _cost) in neighbors {
+            if let Node::A(_roots, plans) = node {
+                let plan0 = plans[0].as_ref().unwrap();
+
+                let match_above = plan0.above.as_slice().eq(above_if_exist);
+                let match_below = plan0.below.as_slice().eq(below_if_exist);
+                assert!(
+                    match_above || match_below,
+                    "bad above or below {:?}, {:?}",
+                    plan0.above,
+                    plan0.below
+                );
+            }
+        }
+
+        let (win_path, _cost) = ctx.astar_starting_at(&node0).unwrap();
+
+        let plan = ctx.node_to_plan(win_path.last().unwrap().clone());
+
+        assert_eq!(1, plan.len());
+        println!("{:#?}", plan);
+
+        let scale = 0.2;
+        let canyon_params = CanyonParams {
+            scale_x: scale,
+            scale_y: scale,
+            run_quantum: 4.0,
+        };
+        let tree = plan[0].stitch(
+            CanyonGeometryPlus::None,
+            &StitchFillPlan::tatami(scale, 4.0),
+            &canyon_params,
+        );
+
+        println!("{:#?}", tree);
+
+        if let StitchTreeNode::SubRegion(region0, tree) = &tree {
+            assert_eq!(0, *region0);
+            CrackAssertion::assert_matches(&tree.nodes, assertions)
+        } else {
+            panic!("should have been SubRegion, not {:?}", tree)
+        }
+    }
+
+    #[test]
+    fn test_sorted_neighbors_20() {
+        let assertions = [
+            SubRegion(1),
+            StitchesDirection(true),
+            SubRegion(2),
+            StitchesDirection(true),
+            SubRegion(3),
+            StitchesDirection(true),
+            Wildcard,
+            StitchesDirection(false),
+            SubRegion(5),
+            StitchesDirection(false),
+            SubRegion(4),
+            StitchesDirection(false),
+        ];
+        test_sorted_neighbors_framework1(
+            false,
+            true,
+            &[5, 4],
+            &[1, 2, 3],
+            &assertions,
+            neighbors_regions_3r2(-10, 0, 10, 15),
+        );
+    }
+
+    #[test]
+    fn test_sorted_neighbors_21() {
+        let regions = neighbors_regions_3r2(-10, 0, 10, 15);
+
+        let ctx = SearchContext::for_testing(regions);
+
+        let node0 = Node::A(
+            vec![0],
+            vec![
+                Some(RegionPlanCandidate::blank(0, true, true, false)),
+                None,
+                None,
+                None,
+                None,
+                None,
+            ],
+        );
+
+        let neighbors = ctx.neighbors_of(&node0);
+
+        for (node, _cost) in neighbors {
+            if let Node::A(roots, plans) = node {
+                let plan0 = plans[0].as_ref().unwrap();
+
+                let match_above = plan0.above.as_slice().eq(&[4, 5]);
+                let match_below = plan0.below.as_slice().eq(&[3, 2, 1]);
+                assert!(
+                    match_above || match_below,
+                    "bad above or below {:?}, {:?}",
+                    plan0.above,
+                    plan0.below
+                );
+            }
+        }
+
+        let (win_path, _cost) = ctx.astar_starting_at(&node0).unwrap();
+
+        let plan = ctx.node_to_plan(win_path.last().unwrap().clone());
+
+        assert_eq!(1, plan.len());
+        println!("{:#?}", plan);
+
+        let scale = 0.2;
+        let canyon_params = CanyonParams {
+            scale_x: scale,
+            scale_y: scale,
+            run_quantum: 4.0,
+        };
+        let tree = plan[0].stitch(
+            CanyonGeometryPlus::None,
+            &StitchFillPlan::tatami(scale, 4.0),
+            &canyon_params,
+        );
+
+        println!("{:#?}", tree);
+
+        if let StitchTreeNode::SubRegion(region0, tree) = &tree {
+            assert_eq!(0, *region0);
+            CrackAssertion::assert_matches(
+                &tree.nodes,
+                &[
+                    SubRegion(4),
+                    StitchesDirection(true),
+                    SubRegion(5),
+                    StitchesDirection(true),
+                    Wildcard,
+                    StitchesDirection(false),
+                    SubRegion(3),
+                    StitchesDirection(false),
+                    SubRegion(2),
+                    StitchesDirection(false),
+                    SubRegion(1),
+                    StitchesDirection(false),
+                ],
+            )
+        } else {
+            panic!("should have been SubRegion, not {:?}", tree)
+        }
+    }
+
+    #[test]
+    fn test_sorted_neighbors_22() {
+        let assertions = [
+            StitchesDirection(false),
+            SubRegion(3),
+            StitchesDirection(false),
+            SubRegion(2),
+            StitchesDirection(false),
+            SubRegion(1),
+            StitchesDirection(false),
+            Wildcard,
+            StitchesDirection(true),
+            SubRegion(4),
+            StitchesDirection(true),
+            Wildcard, // I suspect a cost calculation is malfunctioning here to cause a backstitch for stitchout?
+            SubRegion(5),
+        ];
+        test_sorted_neighbors_framework1(
+            false,
+            false,
+            &[4, 5],
+            &[3, 2, 1],
+            &assertions,
+            neighbors_regions_3r2(-10, 0, 10, 15),
+        );
+    }
+
+    #[test]
+    fn test_sorted_neighbors_30() {
+        let assertions = [
+            StitchesDirection(true),
+            SubRegion(4),
+            StitchesDirection(false),
+            SubRegion(2),
+            StitchesDirection(false),
+            SubRegion(1),
+            StitchesDirection(false),
+            Wildcard,
+            StitchesDirection(true),
+            SubRegion(4),
+            StitchesDirection(true),
+            Wildcard, // I suspect a cost calculation is malfunctioning here to cause a backstitch for stitchout?
+            SubRegion(5),
+        ];
+        test_sorted_neighbors_framework1(
+            false,
+            false,
+            &[4, 5],
+            &[1, 2, 3],
+            &assertions,
+            neighbors_regions_3r2(-10, 0, 1, 10),
+        );
+    }
+
+    fn neighbors_regions_3r2(y1: i32, y2: i32, y3: i32, y4: i32) -> Vec<FloodStitchRegion> {
+        vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 100, y2, y3)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, y3, y4)),
+            FloodStitchRegion::new(&rectangular_pixel_run(20, 30, y3, y4)),
+            FloodStitchRegion::new(&rectangular_pixel_run(40, 50, y3, y4)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 40, y1, y2)),
+            FloodStitchRegion::new(&rectangular_pixel_run(60, 100, y1, y2)),
+        ]
     }
 }
 
@@ -2573,7 +2989,7 @@ fn test_problem_potter_3() {
                 let belows = plans[1].as_ref().unwrap().below.as_slice();
                 println!("aboves {:?} ; belows {:?}", aboves, belows);
                 assert!(
-                    (aboves.eq(&[2, 0]) && belows.eq(&[])) || (aboves.eq(&[]) && belows.eq(&[3]))
+                    (aboves.eq(&[0, 2]) && belows.eq(&[])) || (aboves.eq(&[]) && belows.eq(&[3]))
                 );
             }
             Node::Illegal => {} // it happens

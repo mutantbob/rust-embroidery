@@ -20,8 +20,6 @@ use pathfinding::num_traits::Zero;
 use std::cell::RefCell;
 use std::hash::{Hash, Hasher};
 
-pub static mut ASTAR_KLUDGE: Option<Box<dyn Fn() -> Node>> = None;
-
 #[derive(Eq, PartialEq, Hash, Clone)]
 pub(crate) struct CostKey {
     pub(crate) roots: Vec<usize>,
@@ -128,15 +126,12 @@ impl SearchContext {
     /// # }
     /// ```
     pub fn astar(&self) -> Option<(Vec<Node>, Cost)> {
-        let start_node = unsafe {
-            match &ASTAR_KLUDGE {
-                None => Node::Void,
-                Some(f) => f(),
-            }
-        };
+        self.astar_starting_at(&Node::Void)
+    }
 
+    pub fn astar_starting_at(&self, start_node: &Node) -> Option<(Vec<Node>, Cost)> {
         astar(
-            &start_node,
+            start_node,
             |n| self.neighbors_of(n),
             |_| 0.0.into(),
             |n| self.finished(n),
@@ -616,54 +611,67 @@ impl SearchContext {
         (node, cost): (Node, Cost),
         region_of_interest: usize,
     ) -> (Node, Cost) {
+        (self.sorted_by_crack_(node, region_of_interest), cost)
+    }
+
+    pub fn sorted_by_crack_(&self, node: Node, region_of_interest: usize) -> Node {
         match node {
             Node::A(roots, mut plans) => {
                 let tgt_region = &self.regions[region_of_interest];
                 let tgt = plans[region_of_interest].as_ref().unwrap();
                 let replacement_above = self.sort_one_child_string(
-                    region_of_interest,
                     &plans,
                     tgt_region,
-                    tgt,
                     &tgt.above,
+                    tgt.left_to_right_for_row(0),
                 );
                 let replacement_below = self.sort_one_child_string(
-                    region_of_interest,
                     &plans,
                     tgt_region,
-                    tgt,
                     &tgt.below,
+                    tgt.left_to_right_for_row(tgt_region.row_count - 1),
                 );
                 let tgt = plans[region_of_interest].as_mut().unwrap();
                 tgt.above = replacement_above;
                 tgt.below = replacement_below;
-                (Node::A(roots, plans), cost)
+                Node::A(roots, plans)
             }
-            _ => (node, cost),
+            _ => node,
         }
     }
 
     fn sort_one_child_string(
         &self,
-        region_of_interest: usize,
         plans: &[Option<RegionPlanCandidate>],
         tgt_region: &FloodStitchRegion,
-        tgt: &RegionPlanCandidate,
         sequence: &AdjacentRegion<usize>,
+        increasing: bool,
     ) -> AdjacentRegion<usize> {
         let cracks = self.cracks_for(sequence, plans, tgt_region.min_row);
         let cracks = cracks.as_slice();
         let mut replacement_above = (0..sequence.len()).collect::<Vec<_>>();
         println!("FIX ME TO SORT CORRECTLY"); // only one direction right now
-        replacement_above.sort_by(|a, b| {
+        let compare_crack_index = |a: &usize, b: &usize| {
             let crack_a: Crack = cracks[*a].0;
             let crack_b = cracks[*b].0;
             crack_a.0.partial_cmp(&crack_b.0).unwrap()
-        });
+        };
+
+        if increasing {
+            replacement_above.sort_by(|a, b| compare_crack_index(a, b))
+        } else {
+            replacement_above.sort_by(|a, b| compare_crack_index(a, b).reverse())
+        }
+
         let replacement_above: Vec<usize> = replacement_above
             .into_iter()
             .map(|seq| sequence[seq])
             .collect();
+
+        /*println!(
+            "increasing {}; sorted replacement {:#?}",
+            increasing, replacement_above
+        );*/
 
         //let tgt = plans[region_of_interest].as_mut().unwrap();
         let rval = match sequence {
