@@ -73,6 +73,7 @@ impl CanyonGeometry {
         }
     }
 
+    /// return a CanyonGeometry with the spans from `self` at the beginning, and spans from `region at the end
     #[allow(clippy::collapsible_if)]
     pub fn concatenated(&self, next_region: &FloodStitchRegion) -> CanyonGeometry {
         if next_region.min_row != self.min_row + self.row_count as i32 {
@@ -84,6 +85,8 @@ impl CanyonGeometry {
             )
         }
         if self.row_increasing {
+            println!("self = {:#?}; row_increasing {}", self, self.row_increasing);
+            println!("next = {:#?}", &next_region);
             panic!("is the world backwards?");
         }
         let row_count = self.row_count + next_region.row_count;
@@ -107,6 +110,7 @@ impl CanyonGeometry {
         region_row_increasing: bool,
     ) -> CanyonGeometry {
         if region.min_row + region.row_count as i32 != self.min_row {
+            println!("self {:#?}\nregion{:#?}", self, region);
             panic!(
                 "preconcatenation incorrect; {}+{} != {}",
                 region.min_row, region.row_count, self.min_row
@@ -348,6 +352,14 @@ impl CanyonGeometryPlus {
         }
     }
 
+    pub(crate) fn is_below(&self, other_row: i32) -> bool {
+        match self {
+            CanyonGeometryPlus::None => true,
+            CanyonGeometryPlus::Start(_) => true,
+            CanyonGeometryPlus::Complex(_, geom) => geom.min_row > other_row,
+        }
+    }
+
     /// return a CanyonGeometryPlus with `region` at the start (lesser row/y) and geometry from `self` at the end (greater row/y)
     /// `row_increasing` should be true.  The resulting canyon will be stitched from greater Y to lesser Y.
     pub fn combine_canyon_prelude_forward(
@@ -382,6 +394,8 @@ impl CanyonGeometryPlus {
                         start_xy, region, row_increasing
                     )
                 });
+
+                //println!("start_xy {:?} ", start_xy);
 
                 CanyonGeometryPlus::Complex(
                     start_xy,

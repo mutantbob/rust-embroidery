@@ -310,7 +310,6 @@ impl<T> AdjacentRegion<T> {
         }
     }
 
-    #[cfg(test)] // it happens to only be used by test code right now
     fn len(&self) -> usize {
         match self {
             AdjacentRegion::None => 0,
@@ -448,9 +447,12 @@ impl FloodStitchPlan2 {
                 );
             }
         } else {
+            let mut children = self.above.as_slice().to_vec();
+            children.extend(self.below.as_slice().iter().cloned());
+            println!("SORT ME");
             self.stitch_cracks(
                 &mut pieces,
-                &self.above,
+                &AdjacentRegion::Regular(children),
                 self.region.min_row,
                 true,
                 true,

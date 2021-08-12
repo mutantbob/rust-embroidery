@@ -378,11 +378,8 @@ impl SearchContext {
         let curr = &self.regions[region];
 
         for (other_idx, other) in self.regions.iter().enumerate() {
-            //println!("neighbor check {} vs {}", region, other_idx);
             if things[other_idx].is_none() {
-                // println!("check touching?");
                 if touch_predicate(other, curr) {
-                    //println!("{} above {}", other_idx, region);
                     let old = if let Some(node) = bootstrap.take() {
                         vec![node]
                     } else {
@@ -393,8 +390,9 @@ impl SearchContext {
                     for (nq, _) in old.iter() {
                         match nq {
                             Node::A(roots2, things2) => {
-                                rval.extend(candidates_callback(
-                                    roots2, things2, region, other_idx,
+                                rval.extend(self.sorted_by_crack_multi(
+                                    candidates_callback(roots2, things2, region, other_idx),
+                                    region,
                                 ));
                             }
                             Node::Void => panic!("how?"),
@@ -432,48 +430,31 @@ impl SearchContext {
         let mut rval = vec![];
 
         let parent = things[region].as_ref().unwrap();
+
         for other_candidate in region_plan_candidates(
             other_idx,
             !parent.row_increasing,
             self.left_to_right_options(),
         ) {
-            let already_tail_escape = if let Some(&last_idx_below) = parent.below.last() {
-                let last_below: &RegionPlanCandidate = things[last_idx_below].as_ref().unwrap();
-                last_below.row_increasing
-            } else {
-                false
-            };
-
-            let impossible1 = already_tail_escape
-                || (
-                    other_candidate.row_increasing && !parent.row_increasing
-                    // if parent is row decreasing, below gets stitched before core, so can't be a tail escape
-                );
-            let impossible2 = parent.tail_escape_forbidden
-                && parent.row_increasing
-                && other_candidate.row_increasing;
-            let impossible = impossible1 || impossible2;
+            let (impossible, already_tail_escape) = SearchContext::candidate_impossible(
+                parent,
+                things,
+                &other_candidate,
+                &self.regions,
+            );
 
             if !impossible {
-                let sliver = self.regions[parent.this_region].row_count < 2;
-                let adjacents = if !sliver {
-                    &parent.below
-                } else {
-                    &parent.above
-                };
+                let adjacents = &parent.below;
                 for new_chain in adjacents.possible_appends(other_idx, !parent.row_increasing) {
                     let mut tmp = Vec::from(things); //things.clone();
                     tmp[other_idx] = Some(other_candidate.clone());
                     let parent = tmp[region].as_mut().unwrap();
 
-                    if !sliver {
-                        parent.below = new_chain;
-                    } else {
-                        parent.above = new_chain; // this is for a sliver
-                    }
+                    parent.below = new_chain;
 
                     let cost = self.cost_for(roots, things);
                     let cost_orig: f32 = cost.into();
+                    //println!("debug {:#?}", &tmp);
                     let cost = self.cost_for(roots, &tmp);
                     let cost_new: f32 = cost.into();
                     let cost = (cost_new - cost_orig).into();
@@ -484,6 +465,76 @@ impl SearchContext {
             }
         }
         rval
+    }
+
+    pub fn candidate_impossible(
+        parent: &RegionPlanCandidate,
+        things: &[Option<RegionPlanCandidate>],
+        other_candidate: &RegionPlanCandidate,
+        regions: &[FloodStitchRegion],
+    ) -> (bool, bool) {
+        let children_after = if parent.row_increasing {
+            &parent.below
+        } else {
+            &parent.above
+        };
+
+        let candidate_below =
+            regions[parent.this_region].min_row < regions[other_candidate.this_region].min_row;
+        //println!("candidate_below {}", candidate_below);
+
+        let already_tail_escape = if let Some(&last_idx_after) = children_after.last() {
+            let last_after: &RegionPlanCandidate = things[last_idx_after].as_ref().unwrap();
+            //println!("last_after.row_increasing {:?}", last_after.row_increasing);
+            last_after.row_increasing == candidate_below
+        } else {
+            false
+        };
+
+        let pri = parent.row_increasing;
+        let ocri = other_candidate.row_increasing;
+        let doom1b = if candidate_below {
+            if pri {
+                false
+            } else {
+                ocri // doom
+            }
+        } else {
+            // candidate above
+            if pri {
+                !ocri // doom
+            } else {
+                false
+            }
+        };
+
+        let attempted_escape = if candidate_below {
+            other_candidate.row_increasing
+        } else {
+            !other_candidate.row_increasing
+        };
+        /*println!(
+            "other_candidate.row_increasing {:?}",
+            other_candidate.row_increasing
+        );*/
+
+        let impossible1 = already_tail_escape || doom1b;
+        /*println!(
+            "impossible1 = {} = {} || {}",
+            impossible1, already_tail_escape, doom1b
+        );*/
+        let impossible2 = parent.tail_escape_forbidden && attempted_escape;
+        /*println!(
+            "impossible2 = {} = {} && {}",
+            impossible2, parent.tail_escape_forbidden, attempted_escape
+        );*/
+
+        let impossible = impossible1 || impossible2;
+        /*println!(
+            "impossible = {} = {}||{}",
+            impossible, impossible1, impossible2
+        );*/
+        (impossible, already_tail_escape)
     }
 
     fn maybe_add_above(
@@ -501,21 +552,8 @@ impl SearchContext {
             parent.row_increasing,
             self.left_to_right_options(),
         ) {
-            let already_tail_escape = if let Some(&last_idx_above) = parent.above.last() {
-                let last_above: &RegionPlanCandidate = things[last_idx_above].as_ref().unwrap();
-                //println!("last_above.row_increasing={}", last_above.row_increasing);
-                !last_above.row_increasing
-            } else {
-                false
-            };
-
-            let impossible1 =
-                already_tail_escape || (!other_candidate.row_increasing && parent.row_increasing);
-
-            let impossible2 = parent.tail_escape_forbidden
-                && !parent.row_increasing
-                && !other_candidate.row_increasing;
-            let impossible = impossible1 || impossible2;
+            let (impossible, already_tail_escape) =
+                Self::candidate_impossible(parent, things, &other_candidate, &self.regions);
 
             if !impossible {
                 for new_above in parent
@@ -559,6 +597,86 @@ impl SearchContext {
         }
     }
 
+    pub fn sorted_by_crack_multi<I>(
+        &self,
+        unsorted: I,
+        region_of_interest: usize,
+    ) -> Vec<(Node, Cost)>
+    where
+        I: IntoIterator<Item = (Node, Cost)>,
+    {
+        unsorted
+            .into_iter()
+            .map(|x| self.sorted_by_crack(x, region_of_interest))
+            .collect()
+    }
+
+    pub fn sorted_by_crack(
+        &self,
+        (node, cost): (Node, Cost),
+        region_of_interest: usize,
+    ) -> (Node, Cost) {
+        match node {
+            Node::A(roots, mut plans) => {
+                let tgt_region = &self.regions[region_of_interest];
+                let tgt = plans[region_of_interest].as_ref().unwrap();
+                let replacement_above = self.sort_one_child_string(
+                    region_of_interest,
+                    &plans,
+                    tgt_region,
+                    tgt,
+                    &tgt.above,
+                );
+                let replacement_below = self.sort_one_child_string(
+                    region_of_interest,
+                    &plans,
+                    tgt_region,
+                    tgt,
+                    &tgt.below,
+                );
+                let tgt = plans[region_of_interest].as_mut().unwrap();
+                tgt.above = replacement_above;
+                tgt.below = replacement_below;
+                (Node::A(roots, plans), cost)
+            }
+            _ => (node, cost),
+        }
+    }
+
+    fn sort_one_child_string(
+        &self,
+        region_of_interest: usize,
+        plans: &[Option<RegionPlanCandidate>],
+        tgt_region: &FloodStitchRegion,
+        tgt: &RegionPlanCandidate,
+        sequence: &AdjacentRegion<usize>,
+    ) -> AdjacentRegion<usize> {
+        let cracks = self.cracks_for(sequence, plans, tgt_region.min_row);
+        let cracks = cracks.as_slice();
+        let mut replacement_above = (0..sequence.len()).collect::<Vec<_>>();
+        println!("FIX ME TO SORT CORRECTLY"); // only one direction right now
+        replacement_above.sort_by(|a, b| {
+            let crack_a: Crack = cracks[*a].0;
+            let crack_b = cracks[*b].0;
+            crack_a.0.partial_cmp(&crack_b.0).unwrap()
+        });
+        let replacement_above: Vec<usize> = replacement_above
+            .into_iter()
+            .map(|seq| sequence[seq])
+            .collect();
+
+        //let tgt = plans[region_of_interest].as_mut().unwrap();
+        let rval = match sequence {
+            AdjacentRegion::None => AdjacentRegion::None,
+            AdjacentRegion::Regular(_) => AdjacentRegion::Regular(replacement_above),
+            AdjacentRegion::FirstUncracked(_) => AdjacentRegion::FirstUncracked(replacement_above),
+        };
+        if false {
+            println!("sorted {:#?}", rval)
+        }
+        rval
+    }
+
     pub fn clear_cache(&self) {
         let mut cost_cache = self.cost_cache.borrow_mut();
         cost_cache.clear();
@@ -573,7 +691,7 @@ impl SearchContext {
 
         let cost_log = vec![];
 
-        let mut narrator = if true {
+        let mut narrator = if false {
             Narrator::none()
         } else {
             Narrator::new("/tmp/cost-for-one.txt")
@@ -668,6 +786,7 @@ impl SearchContext {
 
         let curr_plan = regions[start_index].as_ref().unwrap();
 
+        //println!("plan[{}].row_increasing {:?}", start_index, curr_plan.row_increasing);
         if curr_plan.row_increasing {
             canyon_pre = canyon_pre.combine_canyon_prelude_forward(
                 narrator,

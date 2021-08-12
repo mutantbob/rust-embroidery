@@ -184,6 +184,8 @@ fn test_neighbors_1() {
     );
     let neighbors = ctx.neighbors_of(&node1);
 
+    //println!("{:#?}", neighbors);
+
     assert_eq!(neighbors.len(), 4);
 
     assert_region_both_directions(&neighbors, 1);
@@ -242,9 +244,23 @@ fn test_neighbors_3() {
     );
     let neighbors = ctx.neighbors_of(&node1);
 
+    //dump_neighbors_to_text_files(&neighbors);
+
     assert_eq!(neighbors.len(), 4);
 
     assert_region_row_direction(&neighbors, 1, false);
+}
+
+pub fn dump_neighbors_to_text_files(neighbors: &[(Node, Cost)]) {
+    for (i, n) in neighbors.iter().enumerate() {
+        use std::fs::File;
+        use std::io::Write;
+        let _ = writeln!(
+            File::create(&format!("/tmp/n{}.txt", i)).unwrap(),
+            "{:#?}",
+            n.0
+        );
+    }
 }
 
 #[test]
@@ -421,6 +437,38 @@ fn test_neighbors_8() {
     assert_eq!(neighbors.len(), 4);
 
     assert_region_both_directions(&neighbors, 2);
+}
+
+/// scenario: r0 is row-decreasing.  r1 is a sliver; r0 is below, so not a stitch-out
+#[test]
+fn test_neighbors_9() {
+    let regions = vec![
+        FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 0, 10)),
+        FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 10, 11)),
+    ];
+
+    let ctx = SearchContext::for_testing(regions);
+
+    let node0 = Node::A(
+        vec![0],
+        vec![
+            Some(RegionPlanCandidate::blank(0, false, true, false)),
+            None,
+        ],
+    );
+
+    let neighbors = ctx.neighbors_of(&node0);
+
+    assert_eq!(neighbors.len(), 4);
+
+    for (node, _cost) in neighbors {
+        match node {
+            Node::A(_roots, plans) => {
+                assert_eq!(false, plans[1].as_ref().unwrap().row_increasing);
+            }
+            _ => panic!("should have been Node::A, not {:#?}", node),
+        }
+    }
 }
 
 #[test]
@@ -1417,7 +1465,13 @@ fn test_sliver_neighbor_1() {
     for (n2, _c2) in neighbors {
         if let Node::A(roots, node2) = n2 {
             assert_eq!(roots, vec![1]);
-            assert_eq!(node2[1].as_ref().unwrap().below, AdjacentRegion::None);
+            if false {
+                assert_eq!(node2[1].as_ref().unwrap().below, AdjacentRegion::None)
+            } else {
+                let below = node2[1].as_ref().unwrap().below.as_slice().eq(&[2]);
+                let above = node2[1].as_ref().unwrap().above.as_slice().eq(&[0]);
+                assert!(above || below);
+            }
 
             for n3 in node2 {
                 if let Some(candidate) = n3 {
@@ -2061,6 +2115,851 @@ fn test_problem_potter() {
     let node = fsp2.stitch(CanyonGeometryPlus::None, &stitch_fill_plan, &canyon_params);
 
     println!("{:#?}", node);
+}
+
+#[test]
+fn test_problem_potter_2() {
+    use crate::optimize::AdjacentRegion::*;
+    let fsp7 = FloodStitchPlan2 {
+        tag: 7,
+        row0_left_to_right: true,
+        row_increasing: false,
+        region: FloodStitchRegion {
+            min_row: 246,
+            row_count: 3,
+            x_spans: vec![(75, 92), (75, 89), (75, 86)],
+        },
+        above: None,
+        below: None,
+    };
+    let fsp6 = FloodStitchPlan2 {
+        tag: 6,
+        row0_left_to_right: true,
+        row_increasing: true,
+        region: FloodStitchRegion {
+            min_row: 221,
+            row_count: 25,
+            x_spans: vec![
+                (74, 75),
+                (70, 76),
+                (68, 77),
+                (69, 78),
+                (70, 79),
+                (71, 80),
+                (72, 81),
+                (73, 83),
+                (74, 84),
+                (74, 85),
+                (75, 86),
+                (75, 87),
+                (76, 89),
+                (76, 90),
+                (77, 92),
+                (77, 94),
+                (77, 95),
+                (77, 97),
+                (77, 99),
+                (77, 100),
+                (77, 103),
+                (77, 106),
+                (76, 109),
+                (76, 112),
+                (76, 115),
+            ],
+        },
+        above: None,
+        below: Regular(vec![fsp7]),
+    };
+    let fsp5 = FloodStitchPlan2 {
+        tag: 5,
+        row0_left_to_right: false,
+        row_increasing: true,
+        region: FloodStitchRegion {
+            min_row: 179,
+            row_count: 12,
+            x_spans: vec![
+                (160, 187),
+                (164, 186),
+                (167, 186),
+                (169, 186),
+                (170, 185),
+                (171, 185),
+                (172, 184),
+                (173, 184),
+                (173, 184),
+                (174, 183),
+                (174, 183),
+                (174, 183),
+            ],
+        },
+        above: None,
+        below: None,
+    };
+    let fsp0 = FloodStitchPlan2 {
+        tag: 0,
+        row0_left_to_right: false,
+        row_increasing: true,
+        region: FloodStitchRegion {
+            min_row: 173,
+            row_count: 5,
+            x_spans: vec![(181, 189), (180, 189), (179, 188), (177, 188), (176, 188)],
+        },
+        above: None,
+        below: None,
+    };
+    let fsp2 = FloodStitchPlan2 {
+        tag: 2,
+        row0_left_to_right: false,
+        row_increasing: true,
+        region: FloodStitchRegion {
+            min_row: 175,
+            row_count: 3,
+            x_spans: vec![(142, 148), (127, 161), (123, 169)],
+        },
+        above: None,
+        below: None,
+    };
+    let fsp1 = FloodStitchPlan2 {
+        tag: 1,
+        row0_left_to_right: false,
+        row_increasing: true,
+        region: FloodStitchRegion {
+            min_row: 178,
+            row_count: 1,
+            x_spans: vec![(119, 187)],
+        },
+        above: Regular(vec![fsp5, fsp0, fsp2]),
+        below: None,
+    };
+    let fsp3 = FloodStitchPlan2 {
+        tag: 3,
+        row0_left_to_right: true,
+        row_increasing: false,
+        region: FloodStitchRegion {
+            min_row: 179,
+            row_count: 68,
+            x_spans: vec![
+                (114, 149),
+                (111, 137),
+                (109, 134),
+                (108, 130),
+                (107, 127),
+                (105, 124),
+                (104, 123),
+                (104, 122),
+                (103, 123),
+                (102, 123),
+                (102, 123),
+                (101, 125),
+                (101, 126),
+                (101, 128),
+                (102, 129),
+                (102, 131),
+                (102, 133),
+                (102, 136),
+                (103, 138),
+                (104, 140),
+                (105, 143),
+                (106, 145),
+                (107, 147),
+                (109, 150),
+                (111, 152),
+                (113, 154),
+                (115, 157),
+                (117, 159),
+                (119, 162),
+                (121, 164),
+                (123, 166),
+                (125, 169),
+                (128, 171),
+                (130, 173),
+                (132, 176),
+                (134, 178),
+                (136, 180),
+                (138, 183),
+                (140, 184),
+                (142, 185),
+                (144, 187),
+                (146, 188),
+                (148, 190),
+                (151, 190),
+                (153, 191),
+                (155, 191),
+                (156, 192),
+                (157, 192),
+                (159, 193),
+                (160, 193),
+                (161, 193),
+                (161, 193),
+                (162, 193),
+                (162, 193),
+                (163, 192),
+                (163, 192),
+                (163, 192),
+                (163, 191),
+                (162, 190),
+                (162, 190),
+                (162, 189),
+                (161, 188),
+                (159, 187),
+                (158, 184),
+                (156, 181),
+                (154, 179),
+                (148, 176),
+                (142, 173),
+            ],
+        },
+        above: Regular(vec![fsp1]),
+        below: None,
+    };
+    let fsp4 = FloodStitchPlan2 {
+        tag: 4,
+        row0_left_to_right: true,
+        row_increasing: false,
+        region: FloodStitchRegion {
+            min_row: 247,
+            row_count: 3,
+            x_spans: vec![(109, 167), (115, 161), (128, 148)],
+        },
+        above: Regular(vec![fsp3.clone()]),
+        below: None,
+    };
+
+    assert!(fsp3.is_tail_escape(fsp4.region.min_row));
+
+    let fsp8 = FloodStitchPlan2 {
+        tag: 8,
+        row0_left_to_right: true,
+        row_increasing: true,
+        region: FloodStitchRegion {
+            min_row: 246,
+            row_count: 1,
+            x_spans: vec![(105, 122)],
+        },
+        above: FirstUncracked(vec![fsp6, fsp4.clone()]),
+        below: None,
+    };
+
+    assert!(fsp4.is_tail_escape(fsp8.region.min_row));
+
+    let scale_y = 0.2;
+    let canyon_params = CanyonParams {
+        scale_x: 0.1,
+        scale_y,
+        run_quantum: 4.0,
+    };
+    let root = fsp8.stitch(
+        CanyonGeometryPlus::None,
+        &cliche_fill_plan(scale_y),
+        &canyon_params,
+    );
+
+    match root {
+        StitchTreeNode::SubRegion(region, tree) => {
+            assert_eq!(region, 8);
+            let node4 = tree.nodes.last().unwrap();
+            match node4 {
+                StitchTreeNode::SubRegion(region, _tree) => {
+                    assert_eq!(*region, 4);
+                }
+                _ => panic!("should have been SubRegion, not {:?}", node4),
+            }
+        }
+        _ => panic!("should have been SubRegion, not {:?}", root),
+    }
+}
+
+#[test]
+fn test_sequencing_1() {
+    use std::fs::File;
+    use std::io::Write;
+
+    let r0 = FloodStitchRegion {
+        min_row: 10,
+        row_count: 1,
+        x_spans: vec![(0, 100)],
+    };
+
+    let mut r123 = (0..3)
+        .map(|i| {
+            let x1 = 10 + 30 * i;
+            let x2 = x1 + 20;
+            FloodStitchRegion {
+                min_row: 0,
+                row_count: 10,
+                x_spans: (0..10).map(|_| (x1, x2)).collect(),
+            }
+        })
+        .collect::<Vec<_>>();
+
+    let mut regions = vec![r0];
+    regions.push(r123.remove(0));
+    regions.push(r123.remove(1));
+    regions.push(r123.remove(0));
+
+    let scale = 0.2;
+    let canyon_params = CanyonParams {
+        scale_x: scale,
+        scale_y: scale,
+        run_quantum: 4.0,
+    };
+    let ctx = SearchContext::new(regions, canyon_params, None).with_l2ro(vec![true]);
+
+    let candidates = ctx.neighbors_of(&Node::A(
+        vec![0],
+        vec![
+            Some(RegionPlanCandidate {
+                this_region: 0,
+                row_increasing: true,
+                left_to_right0: false,
+                above: AdjacentRegion::None,
+                below: AdjacentRegion::None,
+                tail_escape_forbidden: false,
+            }),
+            None,
+            None,
+            None,
+        ],
+    ));
+
+    println!("candidates count {}", candidates.len());
+
+    println!("nodes {:#?}", candidates);
+
+    writeln!(File::create("/tmp/a.txt").unwrap(), "{:#?}", candidates[0]).unwrap();
+    writeln!(File::create("/tmp/b.txt").unwrap(), "{:#?}", candidates[1]).unwrap();
+}
+
+#[test]
+fn test_problem_potter_3() {
+    let r5 = FloodStitchRegion {
+        min_row: 179,
+        row_count: 12,
+        x_spans: vec![
+            (160, 187),
+            (164, 186),
+            (167, 186),
+            (169, 186),
+            (170, 185),
+            (171, 185),
+            (172, 184),
+            (173, 184),
+            (173, 184),
+            (174, 183),
+            (174, 183),
+            (174, 183),
+        ],
+    };
+    let r0 = FloodStitchRegion {
+        min_row: 173,
+        row_count: 5,
+        x_spans: vec![(181, 189), (180, 189), (179, 188), (177, 188), (176, 188)],
+    };
+    let r2 = FloodStitchRegion {
+        min_row: 175,
+        row_count: 3,
+        x_spans: vec![(142, 148), (127, 161), (123, 169)],
+    };
+    let r1 = FloodStitchRegion {
+        min_row: 178,
+        row_count: 1,
+        x_spans: vec![(119, 187)],
+    };
+    //
+
+    let regions = vec![r0.clone(), r1.clone(), r2.clone(), r5.clone()];
+
+    //
+    /*
+    let fsp5 = FloodStitchPlan2 {
+        tag: 5,
+        row0_left_to_right: false,
+        row_increasing: true,
+        region: r5,
+        above: None,
+        below: None,
+    };
+    let fsp0 = FloodStitchPlan2 {
+        tag: 0,
+        row0_left_to_right: false,
+        row_increasing: true,
+        region: r0,
+        above: None,
+        below: None,
+    };
+    let fsp2 = FloodStitchPlan2 {
+        tag: 2,
+        row0_left_to_right: false,
+        row_increasing: true,
+        region: r2,
+        above: None,
+        below: None,
+    };
+    let fsp1 = FloodStitchPlan2 {
+        tag: 1,
+        row0_left_to_right: false,
+        row_increasing: true,
+        region: r1,
+        above: Regular(
+            vec![
+                fsp5,
+                fsp0,
+                fsp2,
+            ],
+        ),
+        below: None,
+    };*/
+
+    //
+    let scale = 0.2;
+    let canyon_params = CanyonParams {
+        scale_x: scale,
+        scale_y: scale,
+        run_quantum: 4.0,
+    };
+    let rpc1 = RegionPlanCandidate::blank(1, true, false, false);
+    let things = vec![None, Some(rpc1)];
+    let parent = things[1].as_ref().unwrap();
+    let other_candidate = RegionPlanCandidate::blank(3, true, false, false);
+    let (impossible, already_tail_escape) =
+        SearchContext::candidate_impossible(parent, &things, &other_candidate, &regions);
+    assert!(!impossible);
+    assert!(!already_tail_escape);
+
+    // XXX finish this
+
+    let ctx = SearchContext::new(regions.clone(), canyon_params, None).with_l2ro(vec![true]);
+
+    let neighbors = ctx.neighbors_of(&Node::A(
+        vec![1],
+        vec![
+            None,
+            Some(RegionPlanCandidate::blank(1, false, true, false)),
+            None,
+            None,
+        ],
+    ));
+
+    println!("{} options", neighbors.len());
+
+    dump_neighbors_to_text_files(&neighbors);
+
+    println!("{:#?}", neighbors);
+    for (root, _cost) in neighbors {
+        match root {
+            Node::A(_roots, plans) => {
+                println!("plans {:#?}", plans);
+                if true {
+                    println!(
+                        "ri {:?}",
+                        plans
+                            .iter()
+                            .map(|rpc| rpc.as_ref().map(|rpc| rpc.row_increasing))
+                            .collect::<Vec<_>>()
+                    );
+                } else {
+                    if let Some(rpc0) = &plans[0] {
+                        assert_eq!(true, rpc0.row_increasing)
+                    }
+                    if let Some(rpc2) = &plans[2] {
+                        assert_eq!(true, rpc2.row_increasing);
+                    }
+                    if let Some(rpc3) = &plans[3] {
+                        assert_eq!(false, rpc3.row_increasing);
+                    }
+                }
+
+                let aboves = plans[1].as_ref().unwrap().above.as_slice();
+                let belows = plans[1].as_ref().unwrap().below.as_slice();
+                println!("aboves {:?} ; belows {:?}", aboves, belows);
+                assert!(
+                    (aboves.eq(&[2, 0]) && belows.eq(&[])) || (aboves.eq(&[]) && belows.eq(&[3]))
+                );
+            }
+            Node::Illegal => {} // it happens
+            _ => panic!("wat {:?}", root),
+        }
+    }
+}
+
+#[test]
+fn test_problem_potter_4() {
+    let regions = vec![
+        FloodStitchRegion {
+            min_row: 68,
+            row_count: 3,
+            x_spans: vec![(757, 770), (698, 770), (654, 770)],
+        },
+        FloodStitchRegion {
+            min_row: 71,
+            row_count: 30,
+            x_spans: vec![
+                (655, 738),
+                (655, 725),
+                (657, 717),
+                (664, 710),
+                (667, 705),
+                (670, 705),
+                (672, 706),
+                (673, 706),
+                (674, 706),
+                (674, 706),
+                (675, 706),
+                (675, 706),
+                (675, 706),
+                (675, 706),
+                (676, 706),
+                (676, 707),
+                (676, 707),
+                (676, 707),
+                (677, 707),
+                (677, 707),
+                (677, 707),
+                (678, 707),
+                (678, 707),
+                (678, 707),
+                (678, 708),
+                (679, 708),
+                (679, 708),
+                (679, 708),
+                (679, 708),
+                (680, 708),
+            ],
+        },
+        FloodStitchRegion {
+            min_row: 101,
+            row_count: 3,
+            x_spans: vec![(680, 741), (680, 741), (681, 741)],
+        },
+        FloodStitchRegion {
+            min_row: 71,
+            row_count: 11,
+            x_spans: vec![
+                (741, 770),
+                (753, 769),
+                (755, 769),
+                (757, 769),
+                (758, 769),
+                (758, 768),
+                (759, 768),
+                (760, 768),
+                (760, 768),
+                (761, 768),
+                (761, 767),
+            ],
+        },
+        FloodStitchRegion {
+            min_row: 96,
+            row_count: 5,
+            x_spans: vec![(735, 741), (733, 741), (732, 741), (730, 741), (728, 741)],
+        },
+        FloodStitchRegion {
+            min_row: 104,
+            row_count: 35,
+            x_spans: vec![
+                (681, 708),
+                (681, 709),
+                (681, 709),
+                (682, 709),
+                (682, 709),
+                (682, 710),
+                (682, 710),
+                (683, 710),
+                (683, 710),
+                (683, 711),
+                (684, 711),
+                (684, 711),
+                (684, 711),
+                (684, 712),
+                (685, 712),
+                (685, 712),
+                (685, 712),
+                (685, 713),
+                (686, 713),
+                (686, 713),
+                (686, 713),
+                (687, 714),
+                (687, 714),
+                (687, 714),
+                (687, 714),
+                (688, 715),
+                (688, 715),
+                (688, 715),
+                (688, 716),
+                (689, 716),
+                (689, 716),
+                (689, 716),
+                (687, 717),
+                (684, 717),
+                (657, 717),
+            ],
+        },
+        FloodStitchRegion {
+            min_row: 139,
+            row_count: 3,
+            x_spans: vec![(658, 778), (658, 776), (724, 774)],
+        },
+        FloodStitchRegion {
+            min_row: 104,
+            row_count: 10,
+            x_spans: vec![
+                (725, 741),
+                (726, 741),
+                (727, 741),
+                (728, 741),
+                (728, 741),
+                (729, 741),
+                (730, 740),
+                (730, 740),
+                (731, 740),
+                (732, 740),
+            ],
+        },
+        FloodStitchRegion {
+            min_row: 127,
+            row_count: 12,
+            x_spans: vec![
+                (778, 779),
+                (777, 784),
+                (776, 784),
+                (775, 783),
+                (774, 783),
+                (773, 783),
+                (771, 782),
+                (769, 782),
+                (767, 782),
+                (766, 781),
+                (761, 780),
+                (747, 779),
+            ],
+        },
+    ];
+
+    let plans = vec![
+        None,
+        Some(RegionPlanCandidate {
+            this_region: 1,
+            row_increasing: true,
+            left_to_right0: true,
+            above: AdjacentRegion::None,
+            below: AdjacentRegion::None,
+            tail_escape_forbidden: true,
+        }),
+        Some(RegionPlanCandidate {
+            this_region: 2,
+            row_increasing: true,
+            left_to_right0: true,
+            above: AdjacentRegion::FirstUncracked(vec![1, 4]),
+            below: if false {
+                AdjacentRegion::Regular(vec![5, 7])
+            } else {
+                AdjacentRegion::None
+            },
+            tail_escape_forbidden: false,
+        }),
+        None,
+        Some(RegionPlanCandidate {
+            this_region: 4,
+            row_increasing: true,
+            left_to_right0: true,
+            above: AdjacentRegion::None,
+            below: AdjacentRegion::None,
+            tail_escape_forbidden: true,
+        }),
+        None,
+        None,
+        None,
+        None,
+    ];
+    assert_eq!(plans.len(), regions.len());
+
+    let ctx = SearchContext::for_testing(regions);
+
+    let node = Node::A(vec![2], plans);
+
+    let neighbors = ctx.neighbors_of(&node);
+
+    //println!("neighbors {:#?}", neighbors);
+    for (node, _cost) in neighbors {
+        match node {
+            Node::A(_roots, plans) => {
+                println!("{:#?}", plans[0]);
+                if let Some(plan0) = plans[0].as_ref() {
+                    assert_eq!(true, plan0.row_increasing);
+                }
+            }
+            _ => {} // ignore
+        }
+    }
+}
+
+mod candidate_impossible {
+    use crate::flood_fill::test::rectangular_pixel_run;
+    use crate::flood_fill::FloodStitchRegion;
+    use crate::optimize::search_context::SearchContext;
+    use crate::optimize::RegionPlanCandidate;
+
+    #[test]
+    fn test_candidate_impossible_1() {
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 100, 0, 10)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 100, 10, 20)),
+        ];
+
+        let things = vec![Some(RegionPlanCandidate::blank(0, true, true, false)), None];
+        let parent = things[0].as_ref().unwrap();
+        {
+            let other_candidate = RegionPlanCandidate::blank(1, true, true, false);
+
+            let (impossible, already_tail_escape) =
+                SearchContext::candidate_impossible(parent, &things, &other_candidate, &regions);
+            assert!(!impossible);
+            assert!(!already_tail_escape);
+        }
+        {
+            let other_candidate = RegionPlanCandidate::blank(1, false, true, false);
+
+            let (impossible, already_tail_escape) =
+                SearchContext::candidate_impossible(parent, &things, &other_candidate, &regions);
+            assert!(!impossible);
+            assert!(!already_tail_escape);
+        }
+    }
+
+    #[test]
+    fn test_candidate_impossible_2() {
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 100, 0, 10)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 100, 10, 20)),
+        ];
+
+        let things = vec![None, Some(RegionPlanCandidate::blank(1, true, true, false))];
+        let parent = things[1].as_ref().unwrap();
+        {
+            let other_candidate = RegionPlanCandidate::blank(0, true, true, false);
+
+            let (impossible, already_tail_escape) =
+                SearchContext::candidate_impossible(parent, &things, &other_candidate, &regions);
+            assert!(!impossible);
+            assert!(!already_tail_escape);
+        }
+        {
+            let other_candidate = RegionPlanCandidate::blank(0, false, true, false);
+
+            let (impossible, already_tail_escape) =
+                SearchContext::candidate_impossible(parent, &things, &other_candidate, &regions);
+            assert!(impossible);
+            assert!(!already_tail_escape);
+        }
+    }
+
+    #[test]
+    fn test_candidate_impossible_1tt() {
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 100, 0, 10)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 100, 10, 20)),
+        ];
+
+        let things = vec![None, Some(RegionPlanCandidate::blank(1, true, true, true))];
+        let parent = things[1].as_ref().unwrap();
+        {
+            let other_candidate = RegionPlanCandidate::blank(0, true, true, false);
+
+            let (impossible, already_tail_escape) =
+                SearchContext::candidate_impossible(parent, &things, &other_candidate, &regions);
+            assert!(!impossible);
+            assert!(!already_tail_escape);
+        }
+        {
+            let other_candidate = RegionPlanCandidate::blank(0, false, true, false);
+
+            let (impossible, already_tail_escape) =
+                SearchContext::candidate_impossible(parent, &things, &other_candidate, &regions);
+            assert!(impossible);
+            assert!(!already_tail_escape);
+        }
+    }
+
+    #[test]
+    fn test_candidate_impossible_1ft() {
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 100, 0, 10)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 100, 10, 20)),
+        ];
+
+        let things = vec![None, Some(RegionPlanCandidate::blank(1, false, true, true))];
+        let parent = things[1].as_ref().unwrap();
+        {
+            let other_candidate = RegionPlanCandidate::blank(0, true, true, false);
+
+            let (impossible, already_tail_escape) =
+                SearchContext::candidate_impossible(parent, &things, &other_candidate, &regions);
+            assert!(!impossible);
+            assert!(!already_tail_escape);
+        }
+        {
+            let other_candidate = RegionPlanCandidate::blank(0, false, true, false);
+
+            let (impossible, already_tail_escape) =
+                SearchContext::candidate_impossible(parent, &things, &other_candidate, &regions);
+            assert!(impossible);
+            assert!(!already_tail_escape);
+        }
+    }
+
+    #[test]
+    fn test_candidate_impossible_0tt() {
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 100, 0, 10)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 100, 10, 20)),
+        ];
+
+        let things = vec![None, Some(RegionPlanCandidate::blank(0, true, true, true))];
+        let parent = things[1].as_ref().unwrap();
+        {
+            let other_candidate = RegionPlanCandidate::blank(1, true, true, false);
+
+            let (impossible, already_tail_escape) =
+                SearchContext::candidate_impossible(parent, &things, &other_candidate, &regions);
+            assert!(impossible);
+            assert!(!already_tail_escape);
+        }
+        {
+            let other_candidate = RegionPlanCandidate::blank(1, false, true, false);
+
+            let (impossible, already_tail_escape) =
+                SearchContext::candidate_impossible(parent, &things, &other_candidate, &regions);
+            assert!(!impossible);
+            assert!(!already_tail_escape);
+        }
+    }
+
+    #[test]
+    fn test_candidate_impossible_0ft() {
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 100, 0, 10)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 100, 10, 20)),
+        ];
+
+        let things = vec![None, Some(RegionPlanCandidate::blank(0, false, true, true))];
+        let parent = things[1].as_ref().unwrap();
+        {
+            let other_candidate = RegionPlanCandidate::blank(1, true, true, false);
+
+            let (impossible, already_tail_escape) =
+                SearchContext::candidate_impossible(parent, &things, &other_candidate, &regions);
+            assert!(impossible);
+            assert!(!already_tail_escape);
+        }
+        {
+            let other_candidate = RegionPlanCandidate::blank(1, false, true, false);
+
+            let (impossible, already_tail_escape) =
+                SearchContext::candidate_impossible(parent, &things, &other_candidate, &regions);
+            assert!(!impossible);
+            assert!(!already_tail_escape);
+        }
+    }
 }
 
 #[cfg(test)]
