@@ -852,17 +852,15 @@ mod test_sorted_neighbors {
     fn test_sorted_neighbors_30() {
         let assertions = [
             StitchesDirection(true),
-            SubRegion(4),
-            StitchesDirection(false),
-            SubRegion(2),
-            StitchesDirection(false),
             SubRegion(1),
-            StitchesDirection(false),
-            Wildcard,
+            StitchesDirection(true),
+            SubRegion(2),
             StitchesDirection(true),
             SubRegion(4),
             StitchesDirection(true),
-            Wildcard, // I suspect a cost calculation is malfunctioning here to cause a backstitch for stitchout?
+            SubRegion(3),
+            StitchesDirection(true),
+            StitchesDirection(false), // this looks like a bug
             SubRegion(5),
         ];
         test_sorted_neighbors_framework1(
@@ -878,7 +876,7 @@ mod test_sorted_neighbors {
     fn neighbors_regions_3r2(y1: i32, y2: i32, y3: i32, y4: i32) -> Vec<FloodStitchRegion> {
         vec![
             FloodStitchRegion::new(&rectangular_pixel_run(0, 100, y2, y3)),
-            FloodStitchRegion::new(&rectangular_pixel_run(0, 10, y3, y4)),
+            FloodStitchRegion::new(&rectangular_pixel_run(1, 10, y3, y4)),
             FloodStitchRegion::new(&rectangular_pixel_run(20, 30, y3, y4)),
             FloodStitchRegion::new(&rectangular_pixel_run(40, 50, y3, y4)),
             FloodStitchRegion::new(&rectangular_pixel_run(0, 40, y1, y2)),
@@ -3207,6 +3205,36 @@ fn test_problem_potter_4() {
             _ => {} // ignore
         }
     }
+}
+
+#[test]
+fn test_region_compare() {
+    let r0 = FloodStitchRegion::new(&rectangular_pixel_run(10, 40, 5, 15));
+    let mut fsp = FloodStitchPlan2 {
+        tag: 0,
+        row0_left_to_right: false,
+        row_increasing: true,
+        region: r0,
+        above: AdjacentRegion::None,
+        below: AdjacentRegion::None,
+    };
+
+    assert_eq!(fsp.first_stitch_col(), 40);
+    assert_eq!(fsp.last_stitch_col(), 40);
+
+    fsp.row_increasing = false;
+
+    assert_eq!(fsp.first_stitch_col(), 40);
+    assert_eq!(fsp.last_stitch_col(), 40);
+
+    fsp.region.row_count = 9;
+
+    let mut points = Vec::new();
+    let stitches = fsp.stitch_a_row(8, &StitchFillPlan::tatami(0.2, 4.), 0.2, &mut points);
+    assert_eq!(points[0].0, 10.0 * 0.2);
+
+    assert_eq!(fsp.first_stitch_col(), 10);
+    assert_eq!(fsp.last_stitch_col(), 40);
 }
 
 mod candidate_impossible {

@@ -449,6 +449,7 @@ impl FloodStitchPlan2 {
         } else {
             let mut children = self.above.as_slice().to_vec();
             children.extend(self.below.as_slice().iter().cloned());
+            children.sort_by(Self::sliver_child_comparator(self.region.min_row));
             println!("SORT ME");
             self.stitch_cracks(
                 &mut pieces,
@@ -464,6 +465,63 @@ impl FloodStitchPlan2 {
         }
 
         StitchTreeNode::SubRegion(self.tag, StitchTree { nodes: pieces })
+    }
+
+    pub fn sliver_child_comparator(
+        parent_min_row: i32,
+    ) -> impl Fn(&FloodStitchPlan2, &FloodStitchPlan2) -> Ordering {
+        move |a, b| {
+            let end_a = if a.is_tail_escape(parent_min_row) {
+                a.first_stitch_col()
+            } else {
+                a.last_stitch_col()
+            };
+            let end_b = if b.is_tail_escape(parent_min_row) {
+                b.first_stitch_col()
+            } else {
+                b.last_stitch_col()
+            };
+
+            end_a.cmp(&end_b)
+        }
+    }
+
+    pub fn first_stitch_col(&self) -> i32 {
+        let first_subrow = if self.row_increasing {
+            0
+        } else {
+            self.region.row_count - 1
+        };
+        let left_to_right = self.row_left_to_right(first_subrow) == self.row_increasing;
+
+        let span = self.region.x_spans[first_subrow];
+
+        //println!("first_stitch_col; subrow {}; left_to_right {}; span {:?}", subrow, left_to_right, span);
+
+        if left_to_right {
+            span.0
+        } else {
+            span.1
+        }
+    }
+
+    pub fn last_stitch_col(&self) -> i32 {
+        let last_subrow = if self.row_increasing {
+            self.region.row_count - 1
+        } else {
+            0
+        };
+        let left_to_right = self.row_left_to_right(last_subrow) == self.row_increasing;
+
+        let span = self.region.x_spans[last_subrow];
+
+        //println!("last_stitch_col; subrow {}; left_to_right {}; span {:?}", subrow, left_to_right, span);
+
+        if left_to_right {
+            span.1
+        } else {
+            span.0
+        }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -625,7 +683,9 @@ impl FloodStitchPlan2 {
             sink.push(StitchTreeNode::Plain(Vec::from(crack_tail)));
 
             let last_crack = cracks.last().unwrap();
-            let idx = index_to_crack(first_row_points, *last_crack) as usize;
+            let idx =
+                index_to_crack(first_row_points, (last_crack.0, last_crack.1.flip())) as usize;
+
 
             let retro = first_row_points[idx..]
                 .iter()

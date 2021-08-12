@@ -650,7 +650,6 @@ impl SearchContext {
         let cracks = self.cracks_for(sequence, plans, tgt_region.min_row);
         let cracks = cracks.as_slice();
         let mut replacement_above = (0..sequence.len()).collect::<Vec<_>>();
-        println!("FIX ME TO SORT CORRECTLY"); // only one direction right now
         let compare_crack_index = |a: &usize, b: &usize| {
             let crack_a: Crack = cracks[*a].0;
             let crack_b = cracks[*b].0;

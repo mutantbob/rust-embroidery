@@ -85,6 +85,15 @@ pub enum CrackDirection {
     OrGreater,
 }
 
+impl CrackDirection {
+    pub fn flip(&self) -> CrackDirection {
+        match self {
+            CrackDirection::OrLesser => CrackDirection::OrGreater,
+            CrackDirection::OrGreater => CrackDirection::OrLesser,
+        }
+    }
+}
+
 #[allow(clippy::float_cmp)]
 pub fn index_to_crack(stitch_points: &[(f32, f32)], crack: Crack) -> i32 {
     let increasing_x = stitch_points[0].0 < stitch_points[1].0;
