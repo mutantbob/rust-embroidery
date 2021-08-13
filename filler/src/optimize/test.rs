@@ -578,7 +578,7 @@ mod test_sorted_neighbors {
             Some(RegionPlanCandidate::blank(5, true, false, false)),
         ];
 
-        let adjusted = ctx.sorted_by_crack_(Node::A(vec![0], plans), 0);
+        let adjusted = ctx.sorted_by_crack(Node::A(vec![0], plans), 0);
 
         if let Node::A(root, plans) = adjusted {
             println!("plans {:#?}", plans);
@@ -619,7 +619,7 @@ mod test_sorted_neighbors {
             Some(RegionPlanCandidate::blank(5, true, false, false)),
         ];
 
-        let adjusted = ctx.sorted_by_crack_(Node::A(vec![0], plans), 0);
+        let adjusted = ctx.sorted_by_crack(Node::A(vec![0], plans), 0);
 
         if let Node::A(root, plans) = adjusted {
             println!("plans {:#?}", plans);

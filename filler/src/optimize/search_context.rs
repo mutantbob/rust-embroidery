@@ -154,11 +154,25 @@ impl SearchContext {
         let rval = match node {
             Node::Void => self.all_starting_options(),
             Node::A(roots, things) => {
-                let mut rval = if true {
+                let rval = if true {
                     self.neighbors_bulk(roots, things)
                 } else {
                     self.neighbors_granular(roots, things)
                 };
+
+                let old_cost: f32 = self.cost_for(roots, things).into();
+                let mut rval = rval
+                    .into_iter()
+                    .map(|n| {
+                        let delta = if let Node::A(roots2, plans2) = &n {
+                            let new_cost: f32 = self.cost_for(roots2, plans2).into();
+                            new_cost - old_cost
+                        } else {
+                            -1.0
+                        };
+                        (n, Cost::new(delta))
+                    })
+                    .collect::<Vec<(Node, Cost)>>();
 
                 if rval.is_empty() {
                     // there must be discontiguous regions
@@ -278,8 +292,8 @@ impl SearchContext {
         &self,
         roots: &[usize],
         things: &[Option<RegionPlanCandidate>],
-    ) -> Vec<(Node, Cost)> {
-        let mut rval: Vec<(Node, Cost)> = Vec::new();
+    ) -> Vec<Node> {
+        let mut rval = Vec::new();
 
         for region in 0..self.regions.len() {
             if things[region].is_some() {
@@ -305,12 +319,8 @@ impl SearchContext {
         rval
     }
 
-    fn neighbors_bulk(
-        &self,
-        roots: &[usize],
-        things: &[Option<RegionPlanCandidate>],
-    ) -> Vec<(Node, Cost)> {
-        let mut rval: Vec<(Node, Cost)> = Vec::new();
+    fn neighbors_bulk(&self, roots: &[usize], things: &[Option<RegionPlanCandidate>]) -> Vec<Node> {
+        let mut rval: Vec<Node> = Vec::new();
 
         for region in 0..self.regions.len() {
             if things[region].is_some() {
@@ -326,7 +336,7 @@ impl SearchContext {
         region: usize,
         roots: &[usize],
         things: &[Option<RegionPlanCandidate>],
-    ) -> Vec<(Node, Cost)> {
+    ) -> Vec<Node> {
         self.bulk_direction(
             region,
             roots,
@@ -343,7 +353,7 @@ impl SearchContext {
         region: usize,
         roots: &[usize],
         things: &[Option<RegionPlanCandidate>],
-    ) -> Vec<(Node, Cost)> {
+    ) -> Vec<Node> {
         self.bulk_direction(
             region,
             roots,
@@ -362,13 +372,13 @@ impl SearchContext {
         things: &[Option<RegionPlanCandidate>],
         touch_predicate: FT,
         candidates_callback: FA,
-    ) -> Vec<(Node, Cost)>
+    ) -> Vec<Node>
     where
         FT: Fn(&FloodStitchRegion, &FloodStitchRegion) -> bool,
-        FA: Fn(&[usize], &[Option<RegionPlanCandidate>], usize, usize) -> Vec<(Node, Cost)>,
+        FA: Fn(&[usize], &[Option<RegionPlanCandidate>], usize, usize) -> Vec<Node>,
     {
-        let mut bootstrap = Some((Node::A(roots.to_vec(), things.to_vec()), 0.0.into()));
-        let mut rval = vec![];
+        let mut bootstrap = Some(Node::A(roots.to_vec(), things.to_vec()));
+        let mut rval: Vec<Node> = vec![];
 
         let curr = &self.regions[region];
 
@@ -381,7 +391,7 @@ impl SearchContext {
                 };
                 //println!("extending {} onto {:?}", other_idx, &old);
                 rval = Vec::new();
-                for (nq, _) in old.iter() {
+                for nq in old.iter() {
                     match nq {
                         Node::A(roots2, things2) => {
                             rval.extend(self.sorted_by_crack_multi(
@@ -391,7 +401,7 @@ impl SearchContext {
                         }
                         Node::Void => panic!("how?"),
                         Node::Illegal => {
-                            rval.push((Node::Illegal, Cost::from(-1.0)));
+                            rval.push(Node::Illegal);
                         }
                     }
                 }
@@ -400,15 +410,11 @@ impl SearchContext {
             }
         }
 
-        let old_cost: f32 = self.cost_for(roots, things).into();
         rval.into_iter()
-            .filter_map(|(node, cost)| match node {
-                Node::A(roots2, things2) => {
-                    let new_cost: f32 = self.cost_for(&roots2, &things2).into();
-                    Some((Node::A(roots2, things2), (new_cost - old_cost).into()))
-                }
+            .filter_map(|node| match node {
+                Node::A(roots2, things2) => Some(Node::A(roots2, things2)),
                 Node::Void => None,
-                Node::Illegal => Some((Node::Illegal, cost)),
+                Node::Illegal => Some(Node::Illegal),
             })
             .collect()
     }
@@ -419,7 +425,7 @@ impl SearchContext {
         things: &[Option<RegionPlanCandidate>],
         region: usize,
         other_idx: usize,
-    ) -> Vec<(Node, Cost)> {
+    ) -> Vec<Node> {
         let mut rval = vec![];
 
         let parent = things[region].as_ref().unwrap();
@@ -445,16 +451,10 @@ impl SearchContext {
 
                     parent.below = new_chain;
 
-                    let cost = self.cost_for(roots, things);
-                    let cost_orig: f32 = cost.into();
-                    //println!("debug {:#?}", &tmp);
-                    let cost = self.cost_for(roots, &tmp);
-                    let cost_new: f32 = cost.into();
-                    let cost = (cost_new - cost_orig).into();
-                    rval.push((Node::A(Vec::from(roots), tmp), cost));
+                    rval.push(Node::A(Vec::from(roots), tmp));
                 }
             } else if already_tail_escape {
-                rval.push((Node::Illegal, Cost::new(0.0)))
+                rval.push(Node::Illegal)
             }
         }
         rval
@@ -536,7 +536,7 @@ impl SearchContext {
         things: &[Option<RegionPlanCandidate>],
         region: usize,
         other_idx: usize,
-    ) -> Vec<(Node, Cost)> {
+    ) -> Vec<Node> {
         let mut rval = Vec::new();
 
         let parent = things[region].as_ref().unwrap();
@@ -559,16 +559,10 @@ impl SearchContext {
                     // XXX what if multiple regions stitch out instead of the final one stitching out?
                     parent.above = new_above;
 
-                    let cost = self.cost_for(roots, things);
-                    let cost_orig: f32 = cost.into();
-                    let cost = self.cost_for(roots, &tmp);
-                    let cost_new: f32 = cost.into();
-                    let cost = (cost_new - cost_orig).into();
-
-                    rval.push((Node::A(roots.to_owned(), tmp), cost));
+                    rval.push(Node::A(roots.to_owned(), tmp));
                 }
             } else if already_tail_escape {
-                rval.push((Node::Illegal, Cost::new(0.0)))
+                rval.push(Node::Illegal)
             }
         }
         rval
@@ -590,13 +584,9 @@ impl SearchContext {
         }
     }
 
-    pub fn sorted_by_crack_multi<I>(
-        &self,
-        unsorted: I,
-        region_of_interest: usize,
-    ) -> Vec<(Node, Cost)>
+    pub fn sorted_by_crack_multi<I>(&self, unsorted: I, region_of_interest: usize) -> Vec<Node>
     where
-        I: IntoIterator<Item = (Node, Cost)>,
+        I: IntoIterator<Item = Node>,
     {
         unsorted
             .into_iter()
@@ -604,15 +594,7 @@ impl SearchContext {
             .collect()
     }
 
-    pub fn sorted_by_crack(
-        &self,
-        (node, cost): (Node, Cost),
-        region_of_interest: usize,
-    ) -> (Node, Cost) {
-        (self.sorted_by_crack_(node, region_of_interest), cost)
-    }
-
-    pub fn sorted_by_crack_(&self, node: Node, region_of_interest: usize) -> Node {
+    pub fn sorted_by_crack(&self, node: Node, region_of_interest: usize) -> Node {
         match node {
             Node::A(roots, mut plans) => {
                 let tgt_region = &self.regions[region_of_interest];
