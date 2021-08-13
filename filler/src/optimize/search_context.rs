@@ -6,7 +6,7 @@ use crate::cracked_row::{Crack, CrackDirection};
 use crate::flood_fill::{FloodStitchRegion, L2};
 use crate::flood_stitch_plan::touching;
 use crate::optimize::dual_key_hash_map::{AlternateKey, DualKeyHashMap};
-use crate::optimize::AdjacentRegion::{FirstUncracked, Regular};
+use crate::optimize::AdjacentRegion::Regular;
 use crate::optimize::{
     convert, first_neighbor, left_to_right_for_row, region_plan_candidates, zip_weirdly,
     AdjacentRegion, Cost, Node, PlanCostLog, RegionPlanCandidate, TravelAccumulator,
@@ -239,22 +239,29 @@ impl SearchContext {
         for region in 0..self.regions.len() {
             for l2r in std::iter::once(true) {
                 for row_increasing in [false, true].iter() {
-                    let plans: Vec<Option<RegionPlanCandidate>> =
-                        first_neighbor(region, self.regions.len(), *row_increasing, l2r);
-                    let cost = match self.start_xy {
-                        None => Cost::zero(),
-                        Some(xy) => {
-                            let xy2 = self.first_stitch_point(region, &plans);
-                            //println!("first_stitch_point = {:?} for\n{:#?}\n{:#?}", xy2, &plans[region], &self.regions[region]);
-                            //let xy2 = (xy2.0*self.params.scale_x, xy2.1 * self.params.scale_y);
-                            let dx = xy.0 - xy2.0;
-                            let dy = xy.1 - xy2.1;
-                            let dist = L2(dx, dy);
-                            //println!("cost r{} {:?} .. {:?} = {}", region, xy, xy2, dist);
-                            Cost::from(dist)
-                        }
-                    };
-                    rval.push((Node::A(vec![region], plans), cost));
+                    for first_uncracked in [false, true].iter() {
+                        let plans: Vec<Option<RegionPlanCandidate>> = first_neighbor(
+                            region,
+                            self.regions.len(),
+                            *row_increasing,
+                            l2r,
+                            *first_uncracked,
+                        );
+                        let cost = match self.start_xy {
+                            None => Cost::zero(),
+                            Some(xy) => {
+                                let xy2 = self.first_stitch_point(region, &plans);
+                                //println!("first_stitch_point = {:?} for\n{:#?}\n{:#?}", xy2, &plans[region], &self.regions[region]);
+                                //let xy2 = (xy2.0*self.params.scale_x, xy2.1 * self.params.scale_y);
+                                let dx = xy.0 - xy2.0;
+                                let dy = xy.1 - xy2.1;
+                                let dist = L2(dx, dy);
+                                //println!("cost r{} {:?} .. {:?} = {}", region, xy, xy2, dist);
+                                Cost::from(dist)
+                            }
+                        };
+                        rval.push((Node::A(vec![region], plans), cost));
+                    }
                 }
             }
         }
@@ -444,7 +451,7 @@ impl SearchContext {
 
             if !impossible {
                 let adjacents = &parent.below;
-                for new_chain in adjacents.possible_appends(other_idx, !parent.row_increasing) {
+                for new_chain in adjacents.possible_appends(other_idx) {
                     let mut tmp = Vec::from(things); //things.clone();
                     tmp[other_idx] = Some(other_candidate.clone());
                     let parent = tmp[region].as_mut().unwrap();
@@ -549,10 +556,7 @@ impl SearchContext {
                 Self::candidate_impossible(parent, things, &other_candidate, &self.regions);
 
             if !impossible {
-                for new_above in parent
-                    .above
-                    .possible_appends(other_idx, parent.row_increasing)
-                {
+                for new_above in parent.above.possible_appends(other_idx) {
                     let mut tmp = Vec::from(things); //things.clone();
                     tmp[other_idx] = Some(other_candidate.clone());
                     let parent = tmp[region].as_mut().unwrap();
@@ -656,7 +660,6 @@ impl SearchContext {
         let rval = match sequence {
             AdjacentRegion::None => AdjacentRegion::None,
             AdjacentRegion::Regular(_) => AdjacentRegion::Regular(replacement_above),
-            AdjacentRegion::FirstUncracked(_) => AdjacentRegion::FirstUncracked(replacement_above),
         };
         if false {
             println!("sorted {:#?}", rval)
@@ -752,11 +755,14 @@ impl SearchContext {
         } else {
             &plan.below
         };
-        if let FirstUncracked(children) = first_children {
-            self.first_stitch_point(children[0], plans)
-        } else {
-            plan.first_stitch_point(region, &self.params)
+
+        if plan.first_uncracked {
+            if let Some(child0) = first_children.as_slice().first() {
+                return self.first_stitch_point(*child0, plans);
+            }
         }
+
+        plan.first_stitch_point(region, &self.params)
     }
 
     ///
@@ -794,6 +800,7 @@ impl SearchContext {
 
         let q = canyon_pre;
 
+        let first_uncracked_above = curr_plan.first_uncracked && curr_plan.row_increasing;
         let cost_above = |q, cost_log: &mut Vec<PlanCostLog>, narrator| {
             let (cost, end_xy) = self.cost_for_cracks(
                 &curr_plan.above,
@@ -802,12 +809,14 @@ impl SearchContext {
                 regions,
                 q,
                 curr_region.min_row,
+                first_uncracked_above,
                 narrator,
             );
             cost_log.push(cost);
             end_xy
         };
 
+        let first_uncracked_below = curr_plan.first_uncracked && !curr_plan.row_increasing;
         let cost_below = |q, cost_log: &mut Vec<PlanCostLog>, narrator| {
             let r9 = curr_region.row_count - 1;
             let (cost, end_xy) = self.cost_for_cracks(
@@ -817,6 +826,7 @@ impl SearchContext {
                 regions,
                 q,
                 curr_region.min_row + r9 as i32,
+                first_uncracked_below,
                 narrator,
             );
             cost_log.push(cost);
@@ -893,9 +903,10 @@ impl SearchContext {
         plans: &[Option<RegionPlanCandidate>],
         canyon_pre: CanyonGeometryPlus,
         world_row: i32,
+        first_uncracked: bool,
         narrator: &mut Narrator,
     ) -> (PlanCostLog, (f32, f32)) {
-        // println!("cost_for_cracks() {{");
+        //println!("cost_for_cracks(,,,,{:?}) {{", canyon_pre);
 
         let cracks = self.cracks_for(others, plans, world_row);
 
@@ -930,41 +941,45 @@ impl SearchContext {
 
                 (sum, (end_x, self.params.y_for_row(world_row)))
             }
-            FirstUncracked(cracks) => {
-                let ((x, _dir), candidate0) = &cracks[0];
-                let mut sum = TravelAccumulator::new(*x);
-                sum.log.push(
-                    self.cost_for_one(candidate0.this_region, canyon_pre, plans, narrator)
-                        .0,
-                );
-                sum.check_in(start_x);
+            Regular(cracks) => {
+                let mut sum = TravelAccumulator::new(start_x);
+
+                let derp = if first_uncracked {
+                    cracks.split_first()
+                } else {
+                    None
+                };
+
+                let cracks_tail = if let Some((crack0, remainder)) = derp {
+                    let candidate0 = &crack0.1;
+                    sum.log.push(
+                        self.cost_for_one(candidate0.this_region, canyon_pre, plans, narrator)
+                            .0,
+                    );
+                    remainder
+                } else {
+                    #[cfg(feature = "canyon-debug")]
+                    let mut diag = SVGCanyonDebug::new();
+                    #[cfg(not(feature = "canyon-debug"))]
+                    let mut diag = SVGCanyonDiagram::none();
+                    sum.log.push(Self::cost_for_canyon(
+                        &canyon_pre,
+                        narrator,
+                        &mut diag,
+                        &self.params,
+                    ));
+
+                    &cracks
+                };
 
                 let end_xy = self.cost_for_cracks_tail(
                     plans,
                     world_row,
-                    &cracks[1..],
+                    cracks_tail,
                     end_x,
                     &mut sum,
                     narrator,
                 );
-                (sum, end_xy)
-            }
-            Regular(cracks) => {
-                let mut sum = TravelAccumulator::new(start_x);
-
-                #[cfg(feature = "canyon-debug")]
-                let mut diag = SVGCanyonDebug::new();
-                #[cfg(not(feature = "canyon-debug"))]
-                let mut diag = SVGCanyonDiagram::none();
-                sum.log.push(Self::cost_for_canyon(
-                    &canyon_pre,
-                    narrator,
-                    &mut diag,
-                    &self.params,
-                ));
-
-                let end_xy =
-                    self.cost_for_cracks_tail(plans, world_row, &cracks, end_x, &mut sum, narrator);
                 (sum, end_xy)
             }
         };

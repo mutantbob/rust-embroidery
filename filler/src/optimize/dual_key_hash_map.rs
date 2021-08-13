@@ -200,14 +200,7 @@ mod test {
     fn test2() {
         let hash_builder = DefaultHashBuilder::default();
 
-        let rpc1 = RegionPlanCandidate {
-            this_region: 0,
-            row_increasing: false,
-            left_to_right0: false,
-            above: AdjacentRegion::None,
-            below: AdjacentRegion::None,
-            tail_escape_forbidden: false,
-        };
+        let rpc1 = RegionPlanCandidate::blank(0, false, false, false);
         compare_keys(
             &hash_builder,
             &CostKey {
@@ -227,6 +220,7 @@ mod test {
             above: AdjacentRegion::Regular(vec![2]),
             below: AdjacentRegion::None,
             tail_escape_forbidden: false,
+            first_uncracked: false,
         };
 
         compare_keys(

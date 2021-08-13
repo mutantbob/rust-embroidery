@@ -184,9 +184,9 @@ fn test_neighbors_1() {
     );
     let neighbors = ctx.neighbors_of(&node1);
 
-    //println!("{:#?}", neighbors);
+    //dump_neighbors_to_text_files(&neighbors);
 
-    assert_eq!(neighbors.len(), 4);
+    assert_eq!(neighbors.len(), 8);
 
     assert_region_both_directions(&neighbors, 1);
 }
@@ -209,7 +209,7 @@ fn test_neighbors_2() {
     );
     let neighbors = ctx.neighbors_of(&node1);
 
-    assert_eq!(neighbors.len(), 4);
+    assert_eq!(neighbors.len(), 8);
 
     assert_region_both_directions(&neighbors, 0);
 
@@ -310,6 +310,7 @@ fn test_neighbors_5() {
                 above: AdjacentRegion::None,
                 below: AdjacentRegion::Regular(vec![1]),
                 tail_escape_forbidden: false,
+                first_uncracked: false,
             }),
             Some(RegionPlanCandidate::blank(1, true, true, false)),
             None,
@@ -352,6 +353,7 @@ fn test_neighbors_6() {
                 above: AdjacentRegion::None,
                 below: AdjacentRegion::Regular(vec![1]),
                 tail_escape_forbidden: false,
+                first_uncracked: false,
             }),
             Some(RegionPlanCandidate::blank(1, false, true, false)),
             None,
@@ -359,7 +361,7 @@ fn test_neighbors_6() {
     );
     let neighbors = ctx.neighbors_of(&node1);
 
-    assert_eq!(neighbors.len(), 4);
+    assert_eq!(neighbors.len(), 8);
 
     assert_region_both_directions(&neighbors, 2);
 }
@@ -389,6 +391,7 @@ fn test_neighbors_7() {
                 above: AdjacentRegion::Regular(vec![0]),
                 below: AdjacentRegion::None,
                 tail_escape_forbidden: false,
+                first_uncracked: false,
             }),
             None,
         ],
@@ -421,7 +424,7 @@ fn test_neighbors_8() {
     let ctx = SearchContext::for_testing(regions);
 
     let node1: Node = Node::A(
-        vec![0],
+        vec![1],
         vec![
             Some(RegionPlanCandidate::blank(0, true, true, false)),
             Some(RegionPlanCandidate {
@@ -431,13 +434,14 @@ fn test_neighbors_8() {
                 above: AdjacentRegion::Regular(vec![0]),
                 below: AdjacentRegion::None,
                 tail_escape_forbidden: false,
+                first_uncracked: false,
             }),
             None,
         ],
     );
     let neighbors = ctx.neighbors_of(&node1);
 
-    assert_eq!(neighbors.len(), 4);
+    assert_eq!(neighbors.len(), 8);
 
     assert_region_both_directions(&neighbors, 2);
 }
@@ -503,15 +507,15 @@ mod test_sorted_neighbors {
         }
 
         pub fn assert_matches(nodes: &[StitchTreeNode], assertions: &[CrackAssertion]) {
+            for (i, node) in nodes.iter().enumerate() {
+                assertions[i].assert_match(node, i);
+            }
+
             assert_eq!(
                 nodes.len(),
                 assertions.len(),
                 "mismatch between node count and assertions count"
             );
-
-            for (i, node) in nodes.iter().enumerate() {
-                assertions[i].assert_match(node, i);
-            }
         }
 
         pub fn assert_stitches_direction(increasing: bool, node: &StitchTreeNode) {
@@ -570,6 +574,7 @@ mod test_sorted_neighbors {
                 above: AdjacentRegion::Regular(vec![4, 5]),
                 below: AdjacentRegion::None,
                 tail_escape_forbidden: false,
+                first_uncracked: false,
             }),
             None,
             None,
@@ -580,7 +585,7 @@ mod test_sorted_neighbors {
 
         let adjusted = ctx.sorted_by_crack(Node::A(vec![0], plans), 0);
 
-        if let Node::A(root, plans) = adjusted {
+        if let Node::A(_roots, plans) = adjusted {
             println!("plans {:#?}", plans);
             assert_eq!(
                 &correct_sequence,
@@ -611,6 +616,7 @@ mod test_sorted_neighbors {
                 above: AdjacentRegion::Regular(vec![4, 5]),
                 below: AdjacentRegion::None,
                 tail_escape_forbidden: false,
+                first_uncracked: false,
             }),
             None,
             None,
@@ -621,7 +627,7 @@ mod test_sorted_neighbors {
 
         let adjusted = ctx.sorted_by_crack(Node::A(vec![0], plans), 0);
 
-        if let Node::A(root, plans) = adjusted {
+        if let Node::A(_roots, plans) = adjusted {
             println!("plans {:#?}", plans);
             assert_eq!(
                 &correct_sequence,
@@ -640,8 +646,6 @@ mod test_sorted_neighbors {
         assertions: &[CrackAssertion],
         regions: Vec<FloodStitchRegion>,
     ) {
-        use CrackAssertion::*;
-
         let ctx = SearchContext::for_testing(regions);
 
         let node0 = Node::A(
@@ -718,6 +722,7 @@ mod test_sorted_neighbors {
     #[test]
     fn test_sorted_neighbors_20() {
         let assertions = [
+            StitchesDirection(true),
             SubRegion(1),
             StitchesDirection(true),
             SubRegion(2),
@@ -762,7 +767,7 @@ mod test_sorted_neighbors {
         let neighbors = ctx.neighbors_of(&node0);
 
         for (node, _cost) in neighbors {
-            if let Node::A(roots, plans) = node {
+            if let Node::A(_roots, plans) = node {
                 let plan0 = plans[0].as_ref().unwrap();
 
                 let match_above = plan0.above.as_slice().eq(&[4, 5]);
@@ -802,6 +807,7 @@ mod test_sorted_neighbors {
             CrackAssertion::assert_matches(
                 &tree.nodes,
                 &[
+                    StitchesDirection(true),
                     SubRegion(4),
                     StitchesDirection(true),
                     SubRegion(5),
@@ -905,6 +911,7 @@ fn test_crack_cost_1() {
                 above: AdjacentRegion::None,
                 below: AdjacentRegion::Regular(vec![1]),
                 tail_escape_forbidden: false,
+                first_uncracked: false,
             }),
             Some(RegionPlanCandidate::blank(1, false, true, false)),
         ],
@@ -937,6 +944,7 @@ fn test_crack_cost_2() {
                 above: AdjacentRegion::None,
                 below: AdjacentRegion::Regular(vec![1]),
                 tail_escape_forbidden: false,
+                first_uncracked: false,
             }),
             Some(RegionPlanCandidate::blank(1, false, false, false)),
         ],
@@ -968,6 +976,7 @@ fn test_crack_cost_3() {
                 above: AdjacentRegion::None,
                 below: AdjacentRegion::None,
                 tail_escape_forbidden: false,
+                first_uncracked: false,
             }),
             Some(RegionPlanCandidate {
                 this_region: 1,
@@ -976,6 +985,7 @@ fn test_crack_cost_3() {
                 above: AdjacentRegion::Regular(vec![0]),
                 below: AdjacentRegion::None,
                 tail_escape_forbidden: false,
+                first_uncracked: false,
             }),
         ],
         &mut Narrator::none(),
@@ -1006,6 +1016,7 @@ fn test_crack_cost_4() {
                 above: AdjacentRegion::None,
                 below: AdjacentRegion::None,
                 tail_escape_forbidden: false,
+                first_uncracked: false,
             }),
             Some(RegionPlanCandidate {
                 this_region: 1,
@@ -1014,6 +1025,7 @@ fn test_crack_cost_4() {
                 above: AdjacentRegion::Regular(vec![0]),
                 below: AdjacentRegion::None,
                 tail_escape_forbidden: false,
+                first_uncracked: false,
             }),
         ],
         &mut Narrator::none(),
@@ -1043,6 +1055,7 @@ fn test_cracks_1() {
                 above: AdjacentRegion::None,
                 below: AdjacentRegion::Regular(vec![1]),
                 tail_escape_forbidden: false,
+                first_uncracked: false,
             }),
             Some(RegionPlanCandidate::blank(1, false, false, false)),
         ],
@@ -1072,6 +1085,7 @@ fn test_cracks_2() {
                 above: AdjacentRegion::None,
                 below: AdjacentRegion::Regular(vec![1]),
                 tail_escape_forbidden: false,
+                first_uncracked: false,
             }),
             Some(RegionPlanCandidate::blank(1, false, true, false)),
         ],
@@ -1102,6 +1116,7 @@ fn test_cracks_3() {
                 above: AdjacentRegion::None,
                 below: AdjacentRegion::Regular(vec![1]),
                 tail_escape_forbidden: false,
+                first_uncracked: false,
             }),
             Some(RegionPlanCandidate::blank(1, true, false, false)),
         ],
@@ -1132,6 +1147,7 @@ fn test_cracks_4() {
                 above: AdjacentRegion::None,
                 below: AdjacentRegion::Regular(vec![1]),
                 tail_escape_forbidden: false,
+                first_uncracked: false,
             }),
             Some(RegionPlanCandidate::blank(1, true, true, false)),
         ],
@@ -1162,6 +1178,7 @@ fn test_cracks_5() {
                 above: AdjacentRegion::Regular(vec![0]),
                 below: AdjacentRegion::None,
                 tail_escape_forbidden: false,
+                first_uncracked: false,
             }),
         ],
         10,
@@ -1191,6 +1208,7 @@ fn test_cracks_6() {
                 above: AdjacentRegion::Regular(vec![0]),
                 below: AdjacentRegion::None,
                 tail_escape_forbidden: false,
+                first_uncracked: false,
             }),
         ],
         10,
@@ -1220,6 +1238,7 @@ fn test_cracks_7() {
                 above: AdjacentRegion::Regular(vec![0]),
                 below: AdjacentRegion::None,
                 tail_escape_forbidden: false,
+                first_uncracked: false,
             }),
         ],
         10,
@@ -1249,6 +1268,7 @@ fn test_cracks_8() {
                 above: AdjacentRegion::Regular(vec![0]),
                 below: AdjacentRegion::None,
                 tail_escape_forbidden: false,
+                first_uncracked: false,
             }),
         ],
         10,
@@ -1278,6 +1298,7 @@ fn test_escape_cost_1() {
                 above: AdjacentRegion::None,
                 below: AdjacentRegion::Regular(vec![1]),
                 tail_escape_forbidden: false,
+                first_uncracked: false,
             }),
             Some(RegionPlanCandidate::blank(1, true, false, false)),
         ],
@@ -1309,6 +1330,7 @@ fn test_escape_cost_2() {
                 above: AdjacentRegion::None,
                 below: AdjacentRegion::Regular(vec![1]),
                 tail_escape_forbidden: false,
+                first_uncracked: false,
             }),
             Some(RegionPlanCandidate::blank(1, true, false, false)),
         ],
@@ -1341,6 +1363,7 @@ fn test_escape_cost_3() {
                 above: AdjacentRegion::None,
                 below: AdjacentRegion::Regular(vec![1]),
                 tail_escape_forbidden: false,
+                first_uncracked: false,
             }),
             Some(RegionPlanCandidate::blank(1, true, false, false)),
         ],
@@ -1371,14 +1394,16 @@ fn test_canyon_chain_1() {
             above: AdjacentRegion::None,
             below: AdjacentRegion::Regular(vec![1]),
             tail_escape_forbidden: false,
+            first_uncracked: false,
         }),
         Some(RegionPlanCandidate {
             this_region: 1,
             row_increasing: false,
             left_to_right0: true,
             above: AdjacentRegion::None,
-            below: AdjacentRegion::FirstUncracked(vec![2]),
+            below: AdjacentRegion::Regular(vec![2]),
             tail_escape_forbidden: false,
+            first_uncracked: true,
         }),
         Some(RegionPlanCandidate::blank(2, false, true, false)),
     ];
@@ -1454,13 +1479,9 @@ fn test_exclusive_first_uncracked_1() {
     let mut mask = 0;
     for (node, _cost) in ns {
         let uncracked = if let Node::A(_, plans) = node {
-            match plans[0].as_ref().unwrap().below {
-                AdjacentRegion::None => panic!("there should be at least one neighbor"),
-                AdjacentRegion::FirstUncracked(_) => true,
-                AdjacentRegion::Regular(_) => false,
-            }
+            plans[0].as_ref().unwrap().first_uncracked
         } else {
-            panic!("not A Node");
+            panic!("not A Node; {:?}", node);
         };
 
         mask = mask | if uncracked { 1 } else { 2 };
@@ -1489,13 +1510,9 @@ fn test_exclusive_first_uncracked_2() {
     let mut mask = 0;
     for (node, _cost) in ns {
         let uncracked = if let Node::A(_, plans) = node {
-            match plans[0].as_ref().unwrap().below {
-                AdjacentRegion::None => panic!("there should be at least one neighbor"),
-                AdjacentRegion::FirstUncracked(_) => true,
-                AdjacentRegion::Regular(_) => false,
-            }
+            plans[1].as_ref().unwrap().first_uncracked
         } else {
-            panic!("not A Node");
+            panic!("not A Node; {:?}", node);
         };
 
         mask = mask | if uncracked { 1 } else { 2 };
@@ -1521,13 +1538,10 @@ fn test_exclusive_first_uncracked_3() {
     let mut mask = 0;
     for (node, _cost) in ns {
         let uncracked = if let Node::A(_, plans) = node {
-            match plans[1].as_ref().unwrap().above {
-                AdjacentRegion::None => panic!("there should be at least one neighbor"),
-                AdjacentRegion::FirstUncracked(_) => true,
-                AdjacentRegion::Regular(_) => false,
-            }
+            println!("{:#?}", plans[0]);
+            plans[0].as_ref().unwrap().first_uncracked
         } else {
-            panic!("not A Node");
+            panic!("not A Node; {:?}", node);
         };
 
         mask = mask | if uncracked { 1 } else { 2 };
@@ -1556,13 +1570,9 @@ fn test_exclusive_first_uncracked_4() {
     let mut mask = 0;
     for (node, _cost) in ns {
         let uncracked = if let Node::A(_, plans) = node {
-            match plans[1].as_ref().unwrap().above {
-                AdjacentRegion::None => panic!("there should be at least one neighbor"),
-                AdjacentRegion::FirstUncracked(_) => true,
-                AdjacentRegion::Regular(_) => false,
-            }
+            plans[1].as_ref().unwrap().first_uncracked
         } else {
-            panic!("not A Node");
+            panic!("not A Node; {:?}", node);
         };
 
         mask = mask | if uncracked { 1 } else { 2 };
@@ -1608,6 +1618,7 @@ fn exp2() {
                 above: AdjacentRegion::None,
                 below: AdjacentRegion::Regular(vec![1, 2]),
                 tail_escape_forbidden: false,
+                first_uncracked: false,
             }),
             Some(RegionPlanCandidate::blank(1, false, true, false)),
             Some(RegionPlanCandidate::blank(2, false, false, false)),
@@ -1629,6 +1640,7 @@ fn exp2() {
                 above: AdjacentRegion::None,
                 below: AdjacentRegion::Regular(vec![1, 2]),
                 tail_escape_forbidden: false,
+                first_uncracked: false,
             }),
             Some(RegionPlanCandidate::blank(1, false, true, false)),
             Some(RegionPlanCandidate::blank(2, false, false, false)),
@@ -1650,6 +1662,7 @@ fn exp2() {
                 above: AdjacentRegion::None,
                 below: AdjacentRegion::Regular(vec![2, 1]),
                 tail_escape_forbidden: false,
+                first_uncracked: false,
             }),
             Some(RegionPlanCandidate::blank(1, false, true, false)),
             Some(RegionPlanCandidate::blank(2, false, false, false)),
@@ -1718,8 +1731,9 @@ fn mission_backfill_exp_4() -> Result<(), std::io::Error> {
                     row_increasing: false,
                     left_to_right0: false,
                     above: AdjacentRegion::None,
-                    below: AdjacentRegion::FirstUncracked(vec![1]),
+                    below: AdjacentRegion::Regular(vec![1]),
                     tail_escape_forbidden: false,
+                    first_uncracked: true,
                 },
                 r0,
             )),
@@ -1731,6 +1745,7 @@ fn mission_backfill_exp_4() -> Result<(), std::io::Error> {
                     above: AdjacentRegion::Regular(vec![2]),
                     below: AdjacentRegion::None,
                     tail_escape_forbidden: false,
+                    first_uncracked: false,
                 },
                 r1,
             )),
@@ -1790,7 +1805,7 @@ fn test_unconnected_1() {
         vec![Some(RegionPlanCandidate::blank(0, true, true, false)), None],
     ));
 
-    assert_eq!(neighbors.len(), 4);
+    assert_eq!(neighbors.len(), 8);
 
     let solution = ctx.astar();
 
@@ -1830,6 +1845,7 @@ fn test_sliver_1() {
             above: AdjacentRegion::Regular(vec![0, 2]),
             below: AdjacentRegion::None,
             tail_escape_forbidden: false,
+            first_uncracked: false,
         }),
         Some(RegionPlanCandidate::blank(2, false, true, false)),
     ];
@@ -1868,6 +1884,7 @@ fn test_sliver_neighbor_1() {
             above: AdjacentRegion::None,
             below: AdjacentRegion::None,
             tail_escape_forbidden: false,
+            first_uncracked: false,
         }),
         None,
     ];
@@ -1920,8 +1937,9 @@ fn test_sliver_sliver_1() {
                 row_increasing: false,
                 left_to_right0: true,
                 above: AdjacentRegion::None,
-                below: AdjacentRegion::FirstUncracked(vec![2, 1]),
+                below: AdjacentRegion::Regular(vec![2, 1]),
                 tail_escape_forbidden: false,
+                first_uncracked: true,
             }),
             Some(RegionPlanCandidate::blank(1, false, true, false)),
             Some(RegionPlanCandidate {
@@ -1931,6 +1949,7 @@ fn test_sliver_sliver_1() {
                 above: AdjacentRegion::Regular(vec![3, 4]),
                 below: AdjacentRegion::None,
                 tail_escape_forbidden: false,
+                first_uncracked: false,
             }),
             Some(RegionPlanCandidate::blank(3, false, false, false)),
             Some(RegionPlanCandidate::blank(4, false, false, false)),
@@ -2129,13 +2148,13 @@ fn test_problem_1() {
 
             match node {
                 StitchTreeNode::SubRegion(root, tree) => {
-                    assert_eq!(1 /*2*/, root);
+                    assert_eq!(/*1*/ 2, root);
                     //assert_eq!(6, tree.nodes.len());
                     let tail = tree.nodes.first().unwrap();
 
                     match tail {
                         StitchTreeNode::SubRegion(root2, _tree2) => {
-                            assert_eq!(0 /*1*/, *root2);
+                            assert_eq!(/*0*/ 1, *root2);
                         }
                         _ => {
                             println!("BAD stitch tree tail is {:#?}", tail);
@@ -2246,6 +2265,7 @@ fn test_covid_sequencing() {
                     above: AdjacentRegion::FirstUncracked(vec![0]),
                     below: AdjacentRegion::None,
                     tail_escape_forbidden: false,
+                    first_uncracked: false,
                 }),
                 None,
             ],
@@ -2418,6 +2438,7 @@ fn tail_escape_shape_1() -> FloodStitchPlan2 {
         region: r3,
         above: AdjacentRegion::None,
         below: AdjacentRegion::None,
+        first_uncracked: false,
     };
 
     let fsp0 = FloodStitchPlan2 {
@@ -2427,6 +2448,7 @@ fn tail_escape_shape_1() -> FloodStitchPlan2 {
         region: r0,
         above: AdjacentRegion::None,
         below: AdjacentRegion::Regular(vec![fsp3]),
+        first_uncracked: false,
     };
 
     FloodStitchPlan2 {
@@ -2436,6 +2458,7 @@ fn tail_escape_shape_1() -> FloodStitchPlan2 {
         region: r1,
         above: AdjacentRegion::Regular(vec![fsp0]),
         below: AdjacentRegion::None,
+        first_uncracked: false,
     }
 }
 
@@ -2490,7 +2513,7 @@ fn test_problem_potter() {
             ],
         },
         above: AdjacentRegion::None,
-        below: AdjacentRegion::FirstUncracked(vec![
+        below: AdjacentRegion::Regular(vec![
             FloodStitchPlan2 {
                 tag: 4,
                 row0_left_to_right: true,
@@ -2502,6 +2525,7 @@ fn test_problem_potter() {
                 },
                 above: AdjacentRegion::None,
                 below: AdjacentRegion::None,
+                first_uncracked: false,
             },
             FloodStitchPlan2 {
                 tag: 5,
@@ -2514,8 +2538,10 @@ fn test_problem_potter() {
                 },
                 above: AdjacentRegion::None,
                 below: AdjacentRegion::None,
+                first_uncracked: false,
             },
         ]),
+        first_uncracked: true,
     };
 
     let scale_y = 0.2;
@@ -2545,6 +2571,7 @@ fn test_problem_potter_2() {
         },
         above: None,
         below: None,
+        first_uncracked: false,
     };
     let fsp6 = FloodStitchPlan2 {
         tag: 6,
@@ -2583,6 +2610,7 @@ fn test_problem_potter_2() {
         },
         above: None,
         below: Regular(vec![fsp7]),
+        first_uncracked: false,
     };
     let fsp5 = FloodStitchPlan2 {
         tag: 5,
@@ -2608,6 +2636,7 @@ fn test_problem_potter_2() {
         },
         above: None,
         below: None,
+        first_uncracked: false,
     };
     let fsp0 = FloodStitchPlan2 {
         tag: 0,
@@ -2620,6 +2649,7 @@ fn test_problem_potter_2() {
         },
         above: None,
         below: None,
+        first_uncracked: false,
     };
     let fsp2 = FloodStitchPlan2 {
         tag: 2,
@@ -2632,6 +2662,7 @@ fn test_problem_potter_2() {
         },
         above: None,
         below: None,
+        first_uncracked: false,
     };
     let fsp1 = FloodStitchPlan2 {
         tag: 1,
@@ -2644,6 +2675,7 @@ fn test_problem_potter_2() {
         },
         above: Regular(vec![fsp5, fsp0, fsp2]),
         below: None,
+        first_uncracked: false,
     };
     let fsp3 = FloodStitchPlan2 {
         tag: 3,
@@ -2725,6 +2757,7 @@ fn test_problem_potter_2() {
         },
         above: Regular(vec![fsp1]),
         below: None,
+        first_uncracked: false,
     };
     let fsp4 = FloodStitchPlan2 {
         tag: 4,
@@ -2737,6 +2770,7 @@ fn test_problem_potter_2() {
         },
         above: Regular(vec![fsp3.clone()]),
         below: None,
+        first_uncracked: false,
     };
 
     assert!(fsp3.is_tail_escape(fsp4.region.min_row));
@@ -2750,8 +2784,9 @@ fn test_problem_potter_2() {
             row_count: 1,
             x_spans: vec![(105, 122)],
         },
-        above: FirstUncracked(vec![fsp6, fsp4.clone()]),
+        above: Regular(vec![fsp6, fsp4.clone()]),
         below: None,
+        first_uncracked: true,
     };
 
     assert!(fsp4.is_tail_escape(fsp8.region.min_row));
@@ -2829,6 +2864,7 @@ fn test_sequencing_1() {
                 above: AdjacentRegion::None,
                 below: AdjacentRegion::None,
                 tail_escape_forbidden: false,
+                first_uncracked: false,
             }),
             None,
             None,
@@ -2892,6 +2928,7 @@ fn test_problem_potter_3() {
         region: r5,
         above: None,
         below: None,
+        first_uncracked:false,
     };
     let fsp0 = FloodStitchPlan2 {
         tag: 0,
@@ -2900,6 +2937,7 @@ fn test_problem_potter_3() {
         region: r0,
         above: None,
         below: None,
+        first_uncracked:false,
     };
     let fsp2 = FloodStitchPlan2 {
         tag: 2,
@@ -2908,6 +2946,7 @@ fn test_problem_potter_3() {
         region: r2,
         above: None,
         below: None,
+        first_uncracked:false,
     };
     let fsp1 = FloodStitchPlan2 {
         tag: 1,
@@ -2922,6 +2961,7 @@ fn test_problem_potter_3() {
             ],
         ),
         below: None,
+        first_uncracked:false,
     };*/
 
     //
@@ -3158,18 +3198,20 @@ fn test_problem_potter_4() {
             above: AdjacentRegion::None,
             below: AdjacentRegion::None,
             tail_escape_forbidden: true,
+            first_uncracked: false,
         }),
         Some(RegionPlanCandidate {
             this_region: 2,
             row_increasing: true,
             left_to_right0: true,
-            above: AdjacentRegion::FirstUncracked(vec![1, 4]),
+            above: AdjacentRegion::Regular(vec![1, 4]),
             below: if false {
                 AdjacentRegion::Regular(vec![5, 7])
             } else {
                 AdjacentRegion::None
             },
             tail_escape_forbidden: false,
+            first_uncracked: true,
         }),
         None,
         Some(RegionPlanCandidate {
@@ -3179,6 +3221,7 @@ fn test_problem_potter_4() {
             above: AdjacentRegion::None,
             below: AdjacentRegion::None,
             tail_escape_forbidden: true,
+            first_uncracked: false,
         }),
         None,
         None,
@@ -3217,6 +3260,7 @@ fn test_region_compare() {
         region: r0,
         above: AdjacentRegion::None,
         below: AdjacentRegion::None,
+        first_uncracked: false,
     };
 
     assert_eq!(fsp.first_stitch_col(), 40);
@@ -3230,7 +3274,7 @@ fn test_region_compare() {
     fsp.region.row_count = 9;
 
     let mut points = Vec::new();
-    let stitches = fsp.stitch_a_row(8, &StitchFillPlan::tatami(0.2, 4.), 0.2, &mut points);
+    fsp.stitch_a_row(8, &StitchFillPlan::tatami(0.2, 4.), 0.2, &mut points);
     assert_eq!(points[0].0, 10.0 * 0.2);
 
     assert_eq!(fsp.first_stitch_col(), 10);
@@ -3437,6 +3481,7 @@ mod tail_escape {
             region: r3,
             above: AdjacentRegion::None,
             below: AdjacentRegion::None,
+            first_uncracked: false,
         };
 
         let (above, below) = if child_below {
@@ -3452,6 +3497,7 @@ mod tail_escape {
             region: r0,
             above,
             below,
+            first_uncracked: false,
         }
     }
 
@@ -3575,6 +3621,7 @@ mod tail_escape {
             region: r1,
             above: AdjacentRegion::None,
             below: AdjacentRegion::None,
+            first_uncracked: false,
         };
 
         FloodStitchPlan2 {
@@ -3584,6 +3631,7 @@ mod tail_escape {
             region: r0,
             above: AdjacentRegion::Regular(vec![fsp1]), // children of degenerate regions always accumulate in the `above` slot
             below: AdjacentRegion::None,
+            first_uncracked: false,
         }
     }
 

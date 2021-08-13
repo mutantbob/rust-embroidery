@@ -4,7 +4,7 @@ use crate::cracked_row::{index_to_crack, CrackDirection};
 use crate::flood_fill::FloodStitchRegion;
 use crate::flood_stitch_plan::{StitchTree, StitchTreeNode};
 use crate::optimize::search_context::SearchContext;
-use crate::optimize::AdjacentRegion::{FirstUncracked, Regular};
+use crate::optimize::AdjacentRegion::Regular;
 use crate::svg_diag::SVGCanyonDiagram;
 use crate::{Narrator, StitchFillPlan};
 use pathfinding::num_traits::Zero;
@@ -123,6 +123,7 @@ pub struct RegionPlanCandidate {
     above: AdjacentRegion<usize>,
     below: AdjacentRegion<usize>,
     tail_escape_forbidden: bool,
+    first_uncracked: bool,
 }
 
 pub fn left_to_right_for_row(subrow: usize, row_increasing: bool, left_to_right0: bool) -> bool {
@@ -143,7 +144,13 @@ impl RegionPlanCandidate {
             above: AdjacentRegion::None,
             below: AdjacentRegion::None,
             tail_escape_forbidden,
+            first_uncracked: false,
         }
+    }
+
+    pub fn with_first_uncracked(mut self) -> Self {
+        self.first_uncracked = true;
+        self
     }
 
     fn left_to_right_for_row(&self, subrow: usize) -> bool {
@@ -223,9 +230,10 @@ impl From<PlanCostLog> for f32 {
 #[derive(Debug, Clone)]
 pub enum AdjacentRegion<T> {
     None,
-    /// The first element of the vector does not participate in the cracking of the row of adjacent stitches.
-    /// Instead it is stitched before any of the adjacent row.
-    FirstUncracked(Vec<T>),
+    /*    /// The first element of the vector does not participate in the cracking of the row of adjacent stitches.
+        /// Instead it is stitched before any of the adjacent row.
+        FirstUncracked(Vec<T>),
+    */
     // The adjacent row of stitches will be cracked to accommodate these connected regions.
     Regular(Vec<T>),
 }
@@ -236,10 +244,6 @@ impl<T: PartialEq> PartialEq for AdjacentRegion<T> {
     fn eq(&self, other: &Self) -> bool {
         match self {
             AdjacentRegion::None => matches!(other, AdjacentRegion::None),
-            FirstUncracked(list1) => match other {
-                AdjacentRegion::FirstUncracked(list2) => list1.eq(list2),
-                _ => false,
-            },
             Regular(list1) => match other {
                 AdjacentRegion::Regular(list2) => list1.eq(list2),
                 _ => false,
@@ -252,10 +256,6 @@ impl<T: Hash> Hash for AdjacentRegion<T> {
     fn hash<H: Hasher>(&self, state: &mut H) {
         match self {
             AdjacentRegion::None => state.write_i8(42),
-            FirstUncracked(list) => {
-                state.write_i8(69);
-                list.hash(state);
-            }
             Regular(list) => {
                 state.write_i8(7);
                 list.hash(state);
@@ -268,16 +268,11 @@ impl<T> AdjacentRegion<T>
 where
     T: Clone,
 {
-    fn possible_appends(&self, val: T, first_may_uncrack: bool) -> Vec<AdjacentRegion<T>> {
+    fn possible_appends(&self, val: T) -> Vec<AdjacentRegion<T>> {
         match self {
             AdjacentRegion::None => {
-                if first_may_uncrack {
-                    vec![FirstUncracked(vec![val.clone()]), Regular(vec![val])]
-                } else {
-                    vec![Regular(vec![val])]
-                }
+                vec![Regular(vec![val])]
             }
-            FirstUncracked(regions) => vec![FirstUncracked(Self::vec_plus_one(regions, val))],
             Regular(regions) => vec![Regular(Self::vec_plus_one(regions, val))],
         }
     }
@@ -298,7 +293,6 @@ impl<T> AdjacentRegion<T> {
     {
         match self {
             AdjacentRegion::None => AdjacentRegion::None,
-            FirstUncracked(list) => AdjacentRegion::FirstUncracked(list.iter().map(f).collect()),
             Regular(list) => AdjacentRegion::Regular(list.iter().map(f).collect()),
         }
     }
@@ -306,21 +300,21 @@ impl<T> AdjacentRegion<T> {
     fn last(&self) -> Option<&T> {
         match self {
             AdjacentRegion::None => None,
-            FirstUncracked(list) | Regular(list) => list.last(),
+            Regular(list) => list.last(),
         }
     }
 
     fn len(&self) -> usize {
         match self {
             AdjacentRegion::None => 0,
-            FirstUncracked(list) | Regular(list) => list.len(),
+            Regular(list) => list.len(),
         }
     }
 
     pub fn is_empty(&self) -> bool {
         match self {
             AdjacentRegion::None => true,
-            FirstUncracked(list) | Regular(list) => list.is_empty(),
+            Regular(list) => list.is_empty(),
         }
     }
 
@@ -331,7 +325,7 @@ impl<T> AdjacentRegion<T> {
     pub fn as_slice(&'_ self) -> &'_ [T] {
         match self {
             AdjacentRegion::None => <&[T]>::default(),
-            FirstUncracked(regions) | Regular(regions) => regions,
+            Regular(regions) => regions,
         }
     }
 }
@@ -363,6 +357,7 @@ pub struct FloodStitchPlan2 {
     pub region: FloodStitchRegion,
     pub above: AdjacentRegion<FloodStitchPlan2>, // the stuff to stitch after we stitch our core, or maybe before if we're reversed.
     pub below: AdjacentRegion<FloodStitchPlan2>, // the stuff to stitch before we stitch our core
+    pub first_uncracked: bool,
 }
 
 impl FloodStitchPlan2 {
@@ -400,6 +395,7 @@ impl FloodStitchPlan2 {
                     self.region.min_row,
                     true,
                     false,
+                    self.first_uncracked,
                     canyon_pre2,
                     params,
                     plan,
@@ -412,6 +408,7 @@ impl FloodStitchPlan2 {
                     self.region.min_row + self.region.row_count as i32 - 1,
                     false,
                     true,
+                    false,
                     CanyonGeometryPlus::None,
                     params,
                     plan,
@@ -424,6 +421,7 @@ impl FloodStitchPlan2 {
                     self.region.min_row + self.region.row_count as i32 - 1,
                     true,
                     false,
+                    self.first_uncracked,
                     canyon_pre2,
                     params,
                     plan,
@@ -440,6 +438,7 @@ impl FloodStitchPlan2 {
                     self.region.min_row,
                     false,
                     true,
+                    false,
                     CanyonGeometryPlus::None,
                     params,
                     plan,
@@ -457,6 +456,7 @@ impl FloodStitchPlan2 {
                 self.region.min_row,
                 true,
                 true,
+                self.first_uncracked,
                 canyon_pre2,
                 params,
                 plan,
@@ -532,6 +532,7 @@ impl FloodStitchPlan2 {
         world_row: i32,
         first_crack: bool,
         tail_escape_permitted: bool,
+        first_uncrack: bool,
         canyon_pre: CanyonGeometryPlus,
         params: &CanyonParams,
         stitch_plan: &StitchFillPlan,
@@ -576,7 +577,7 @@ impl FloodStitchPlan2 {
 
                 sink.push(StitchTreeNode::Plain(first_row_points))
             }
-            FirstUncracked(cracks) => {
+            /* FirstUncracked(cracks) => {
                 if !first_crack {
                     panic!(
                         "invalid state: cracks are FirstUncracked, but this is not the first crack"
@@ -595,29 +596,42 @@ impl FloodStitchPlan2 {
                     &mut first_row_points,
                     &cracks[1..],
                 );
-            }
+            }*/
             Regular(cracks) => {
-                if let CanyonGeometryPlus::Complex(start_xy, geom) = canyon_pre {
-                    sink.push(calculate_run(
-                        start_xy,
-                        params.scale_x,
-                        params.scale_y,
-                        &geom,
-                        params.run_quantum,
-                        narrator,
-                        diag,
-                    ))
-                }
+                let start_idx = if first_uncrack && !cracks.is_empty() {
+                    // rustify this a little better
+                    if !first_crack {
+                        panic!(
+                            "invalid state: cracks are FirstUncracked, but this is not the first crack"
+                        );
+                    }
+                    let (_x, _dir) = &cracks[0];
+                    sink.push(children[0].stitch(canyon_pre, stitch_plan, params));
+                    1
+                } else {
+                    if let CanyonGeometryPlus::Complex(start_xy, geom) = canyon_pre {
+                        sink.push(calculate_run(
+                            start_xy,
+                            params.scale_x,
+                            params.scale_y,
+                            &geom,
+                            params.run_quantum,
+                            narrator,
+                            diag,
+                        ))
+                    }
+                    0
+                };
 
                 self.stitch_remaining_cracks(
                     sink,
-                    children.as_slice(),
+                    &children.as_slice()[start_idx..],
                     first_crack,
                     tail_escape_permitted,
                     params,
                     stitch_plan,
                     &mut first_row_points,
-                    &cracks,
+                    &cracks[start_idx..],
                 )
             }
         }
@@ -644,7 +658,7 @@ impl FloodStitchPlan2 {
             };
 
         println!(
-            "tail escape for r{} -> r{:?} = {}",
+            "tail escape for r{} -> r {:?} = {}",
             self.tag,
             children.last().map(|r| r.tag),
             tail_escape
@@ -814,16 +828,20 @@ fn first_neighbor(
     region_count: usize,
     row_increasing: bool,
     left_to_right0: bool,
+    first_uncracked: bool,
 ) -> Vec<Option<RegionPlanCandidate>> {
     (0..region_count)
         .map(|r| {
             if r == region {
-                Some(RegionPlanCandidate::blank(
-                    region,
+                Some(RegionPlanCandidate {
+                    this_region: region,
                     row_increasing,
                     left_to_right0,
-                    false,
-                ))
+                    above: AdjacentRegion::None,
+                    below: AdjacentRegion::None,
+                    tail_escape_forbidden: false,
+                    first_uncracked,
+                })
             } else {
                 None
             }
@@ -845,6 +863,10 @@ where
             vec![
                 RegionPlanCandidate::blank(idx, false, left_to_right0, tail_escape_forbidden),
                 RegionPlanCandidate::blank(idx, true, left_to_right0, tail_escape_forbidden),
+                RegionPlanCandidate::blank(idx, false, left_to_right0, tail_escape_forbidden)
+                    .with_first_uncracked(),
+                RegionPlanCandidate::blank(idx, true, left_to_right0, tail_escape_forbidden)
+                    .with_first_uncracked(),
             ]
         })
         .flatten()
@@ -915,6 +937,7 @@ fn convert_one_contiguous(
         row_increasing: rpc.row_increasing,
         above,
         below,
+        first_uncracked: rpc.first_uncracked,
     }
 }
 
