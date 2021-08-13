@@ -373,32 +373,30 @@ impl SearchContext {
         let curr = &self.regions[region];
 
         for (other_idx, other) in self.regions.iter().enumerate() {
-            if things[other_idx].is_none() {
-                if touch_predicate(other, curr) {
-                    let old = if let Some(node) = bootstrap.take() {
-                        vec![node]
-                    } else {
-                        rval
-                    };
-                    //println!("extending {} onto {:?}", other_idx, &old);
-                    rval = Vec::new();
-                    for (nq, _) in old.iter() {
-                        match nq {
-                            Node::A(roots2, things2) => {
-                                rval.extend(self.sorted_by_crack_multi(
-                                    candidates_callback(roots2, things2, region, other_idx),
-                                    region,
-                                ));
-                            }
-                            Node::Void => panic!("how?"),
-                            Node::Illegal => {
-                                rval.push((Node::Illegal, Cost::from(-1.0)));
-                            }
+            if things[other_idx].is_none() && touch_predicate(other, curr) {
+                let old = if let Some(node) = bootstrap.take() {
+                    vec![node]
+                } else {
+                    rval
+                };
+                //println!("extending {} onto {:?}", other_idx, &old);
+                rval = Vec::new();
+                for (nq, _) in old.iter() {
+                    match nq {
+                        Node::A(roots2, things2) => {
+                            rval.extend(self.sorted_by_crack_multi(
+                                candidates_callback(roots2, things2, region, other_idx),
+                                region,
+                            ));
+                        }
+                        Node::Void => panic!("how?"),
+                        Node::Illegal => {
+                            rval.push((Node::Illegal, Cost::from(-1.0)));
                         }
                     }
-
-                    //check_for_duplicates(&rval);
                 }
+
+                //check_for_duplicates(&rval);
             }
         }
 
