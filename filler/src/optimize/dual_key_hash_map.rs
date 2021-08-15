@@ -138,7 +138,7 @@ impl<K: Hash + Eq, V, S: BuildHasher> DualKeyHashMap<K, V, S> {
 mod test {
     use crate::optimize::dual_key_hash_map::{make_hash, DualKeyHashMap};
     use crate::optimize::search_context::{CostKey, RefCostKey};
-    use crate::optimize::AdjacentRegion;
+    use crate::optimize::{AdjacentRegion, StitchNeighbors};
     use crate::optimize::{PlanCostLog, RegionPlanCandidate};
     use hashbrown::hash_map::DefaultHashBuilder;
     use std::hash::BuildHasher;
@@ -217,10 +217,11 @@ mod test {
             this_region: 2,
             row_increasing: false,
             left_to_right0: false,
-            above: AdjacentRegion::Regular(vec![2]),
-            below: AdjacentRegion::None,
+            children: AdjacentRegion::Regular(StitchNeighbors {
+                above: vec![2],
+                below: vec![],
+            }),
             tail_escape_forbidden: false,
-            first_uncracked: false,
         };
 
         compare_keys(

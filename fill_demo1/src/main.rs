@@ -539,8 +539,7 @@ fn mission_canyon_test_1(csv_fname: &str, svg_fname: &str) -> Result<(), Error> 
             row0_left_to_right: false,
             row_increasing: false,
             region: r1,
-            above: AdjacentRegion::None,
-            below: AdjacentRegion::None,
+            children: AdjacentRegion::None,
         };
 
         let stitch_plan = StitchFillPlan::new(0.0, pitch, StitchFillPattern::tatami(4.0), 0.0);

@@ -4,14 +4,13 @@ use crate::cracked_row::{index_to_crack, CrackDirection};
 use crate::flood_fill::FloodStitchRegion;
 use crate::flood_stitch_plan::{StitchTree, StitchTreeNode};
 use crate::optimize::search_context::SearchContext;
-use crate::optimize::AdjacentRegion::Regular;
+use crate::optimize::AdjacentRegion::{FirstUncracked, Regular};
 use crate::svg_diag::SVGCanyonDiagram;
 use crate::{Narrator, StitchFillPlan};
 use pathfinding::num_traits::Zero;
 use std::cmp::Ordering;
 use std::fmt::{Debug, Display, Formatter};
 use std::hash::{Hash, Hasher};
-use std::ops::Index;
 
 pub mod dual_key_hash_map;
 pub mod search_context;
@@ -116,14 +115,34 @@ pub enum Node {
 //
 
 #[derive(Eq, Hash, PartialEq, Clone, Debug)]
+pub struct StitchNeighbors<T> {
+    pub above: Vec<T>,
+    pub below: Vec<T>,
+}
+
+impl<T> StitchNeighbors<T> {
+    pub fn for_each<F>(&self, mut f: F)
+    where
+        F: FnMut(&T),
+    {
+        for x in &self.above {
+            f(x)
+        }
+        for x in &self.below {
+            f(x)
+        }
+    }
+}
+
+//
+
+#[derive(Eq, Hash, PartialEq, Clone, Debug)]
 pub struct RegionPlanCandidate {
     this_region: usize,
     row_increasing: bool,
     left_to_right0: bool,
-    above: AdjacentRegion<usize>,
-    below: AdjacentRegion<usize>,
+    children: AdjacentRegion<StitchNeighbors<usize>>,
     tail_escape_forbidden: bool,
-    first_uncracked: bool,
 }
 
 pub fn left_to_right_for_row(subrow: usize, row_increasing: bool, left_to_right0: bool) -> bool {
@@ -141,16 +160,9 @@ impl RegionPlanCandidate {
             this_region: idx,
             row_increasing,
             left_to_right0,
-            above: AdjacentRegion::None,
-            below: AdjacentRegion::None,
+            children: AdjacentRegion::None,
             tail_escape_forbidden,
-            first_uncracked: false,
         }
-    }
-
-    pub fn with_first_uncracked(mut self) -> Self {
-        self.first_uncracked = true;
-        self
     }
 
     fn left_to_right_for_row(&self, subrow: usize) -> bool {
@@ -171,6 +183,26 @@ impl RegionPlanCandidate {
         };
 
         plan.xy_for(col, region.min_row + subrow as i32)
+    }
+
+    pub fn last_stitch_point(&self, region: &FloodStitchRegion, plan: &CanyonParams) -> (f32, f32) {
+        let last_subrow = if self.row_increasing {
+            region.row_count - 1
+        } else {
+            0
+        };
+        let x_span = &region.x_spans[last_subrow];
+        let col = if left_to_right_for_row(last_subrow, self.row_increasing, self.left_to_right0) {
+            x_span.1
+        } else {
+            x_span.0
+        };
+
+        plan.xy_for(col, region.min_row + last_subrow as i32)
+    }
+
+    pub fn first_uncracked(&self) -> bool {
+        matches!(self.children, AdjacentRegion::FirstUncracked(_))
     }
 }
 
@@ -230,12 +262,46 @@ impl From<PlanCostLog> for f32 {
 #[derive(Debug, Clone)]
 pub enum AdjacentRegion<T> {
     None,
-    /*    /// The first element of the vector does not participate in the cracking of the row of adjacent stitches.
-        /// Instead it is stitched before any of the adjacent row.
-        FirstUncracked(Vec<T>),
-    */
+    /// The first element of the vector does not participate in the cracking of the row of adjacent stitches.
+    /// Instead it is stitched before any of the adjacent row.
+    FirstUncracked(T),
     // The adjacent row of stitches will be cracked to accommodate these connected regions.
-    Regular(Vec<T>),
+    Regular(T),
+}
+
+impl<T> AdjacentRegion<T> {
+    pub fn unpacked(&'_ self) -> (bool, Option<&'_ T>) {
+        match self {
+            AdjacentRegion::None => (false, None),
+            AdjacentRegion::FirstUncracked(inner) => (true, Some(inner)),
+            AdjacentRegion::Regular(inner) => (false, Some(inner)),
+        }
+    }
+
+    pub fn map<F, S>(&self, mut f: F) -> AdjacentRegion<S>
+    where
+        F: FnMut(&T) -> S,
+    {
+        match self {
+            AdjacentRegion::None => AdjacentRegion::None,
+            AdjacentRegion::FirstUncracked(inner) => AdjacentRegion::FirstUncracked(f(inner)),
+            AdjacentRegion::Regular(inner) => AdjacentRegion::Regular(f(inner)),
+        }
+    }
+
+    pub fn as_option(&'_ self) -> Option<&'_ T> {
+        match self {
+            AdjacentRegion::None => None,
+            AdjacentRegion::FirstUncracked(inner) | AdjacentRegion::Regular(inner) => Some(inner),
+        }
+    }
+
+    pub fn as_mut_option(&'_ mut self) -> Option<&'_ mut T> {
+        match self {
+            AdjacentRegion::None => None,
+            AdjacentRegion::FirstUncracked(inner) | AdjacentRegion::Regular(inner) => Some(inner),
+        }
+    }
 }
 
 impl<T: Eq> Eq for AdjacentRegion<T> {}
@@ -244,6 +310,10 @@ impl<T: PartialEq> PartialEq for AdjacentRegion<T> {
     fn eq(&self, other: &Self) -> bool {
         match self {
             AdjacentRegion::None => matches!(other, AdjacentRegion::None),
+            FirstUncracked(list1) => match other {
+                FirstUncracked(list2) => list1.eq(list2),
+                _ => false,
+            },
             Regular(list1) => match other {
                 AdjacentRegion::Regular(list2) => list1.eq(list2),
                 _ => false,
@@ -256,6 +326,10 @@ impl<T: Hash> Hash for AdjacentRegion<T> {
     fn hash<H: Hasher>(&self, state: &mut H) {
         match self {
             AdjacentRegion::None => state.write_i8(42),
+            FirstUncracked(elt) => {
+                state.write_i8(69);
+                elt.hash(state);
+            }
             Regular(list) => {
                 state.write_i8(7);
                 list.hash(state);
@@ -268,82 +342,10 @@ impl<T> AdjacentRegion<T>
 where
     T: Clone,
 {
-    fn possible_appends(&self, val: T) -> Vec<AdjacentRegion<T>> {
-        match self {
-            AdjacentRegion::None => {
-                vec![Regular(vec![val])]
-            }
-            Regular(regions) => vec![Regular(Self::vec_plus_one(regions, val))],
-        }
-    }
-
     fn vec_plus_one(list: &[T], one: T) -> Vec<T> {
         let mut rval: Vec<T> = Vec::from(list);
         rval.push(one);
         rval
-    }
-}
-
-impl<T> AdjacentRegion<T> {
-    fn map<S, F>(&self, f: F) -> AdjacentRegion<S>
-    where
-        S: std::marker::Sized,
-        T: Sized,
-        F: FnMut(&T) -> S,
-    {
-        match self {
-            AdjacentRegion::None => AdjacentRegion::None,
-            Regular(list) => AdjacentRegion::Regular(list.iter().map(f).collect()),
-        }
-    }
-
-    fn last(&self) -> Option<&T> {
-        match self {
-            AdjacentRegion::None => None,
-            Regular(list) => list.last(),
-        }
-    }
-
-    fn len(&self) -> usize {
-        match self {
-            AdjacentRegion::None => 0,
-            Regular(list) => list.len(),
-        }
-    }
-
-    pub fn is_empty(&self) -> bool {
-        match self {
-            AdjacentRegion::None => true,
-            Regular(list) => list.is_empty(),
-        }
-    }
-
-    pub fn iter(&'_ self) -> impl Iterator<Item = &'_ T> + '_ {
-        self.as_slice().iter()
-    }
-
-    pub fn as_slice(&'_ self) -> &'_ [T] {
-        match self {
-            AdjacentRegion::None => <&[T]>::default(),
-            Regular(regions) => regions,
-        }
-    }
-}
-
-impl<T> Index<usize> for AdjacentRegion<T> {
-    type Output = T;
-
-    fn index(&self, index: usize) -> &Self::Output {
-        &self.as_slice()[index]
-    }
-}
-
-impl<'a, T> IntoIterator for &'a AdjacentRegion<T> {
-    type Item = &'a T;
-    type IntoIter = Box<dyn Iterator<Item = &'a T> + 'a>;
-
-    fn into_iter(self) -> <Self as IntoIterator>::IntoIter {
-        Box::new(self.iter())
     }
 }
 
@@ -355,9 +357,7 @@ pub struct FloodStitchPlan2 {
     pub row0_left_to_right: bool, // what direction would a forward stitch of region.min_row go?
     pub row_increasing: bool,
     pub region: FloodStitchRegion,
-    pub above: AdjacentRegion<FloodStitchPlan2>, // the stuff to stitch after we stitch our core, or maybe before if we're reversed.
-    pub below: AdjacentRegion<FloodStitchPlan2>, // the stuff to stitch before we stitch our core
-    pub first_uncracked: bool,
+    pub children: AdjacentRegion<StitchNeighbors<FloodStitchPlan2>>,
 }
 
 impl FloodStitchPlan2 {
@@ -387,15 +387,17 @@ impl FloodStitchPlan2 {
             )
         };
 
+        let (first_uncracked, children) = self.children.unpacked();
+
         if self.region.row_count > 1 {
             if self.row_increasing {
                 self.stitch_cracks(
                     &mut pieces,
-                    &self.above,
+                    children.map(|children| &children.above).unwrap_or(&vec![]),
                     self.region.min_row,
                     true,
                     false,
-                    self.first_uncracked,
+                    first_uncracked,
                     canyon_pre2,
                     params,
                     plan,
@@ -404,7 +406,7 @@ impl FloodStitchPlan2 {
                 pieces.push(self.stitch_core(plan, params.scale_x, 1..self.region.row_count - 1));
                 self.stitch_cracks(
                     &mut pieces,
-                    &self.below,
+                    children.map(|children| &children.below).unwrap_or(&vec![]),
                     self.region.min_row + self.region.row_count as i32 - 1,
                     false,
                     true,
@@ -417,11 +419,11 @@ impl FloodStitchPlan2 {
             } else {
                 self.stitch_cracks(
                     &mut pieces,
-                    &self.below,
+                    children.map(|children| &children.below).unwrap_or(&vec![]),
                     self.region.min_row + self.region.row_count as i32 - 1,
                     true,
                     false,
-                    self.first_uncracked,
+                    first_uncracked,
                     canyon_pre2,
                     params,
                     plan,
@@ -434,7 +436,7 @@ impl FloodStitchPlan2 {
                 ));
                 self.stitch_cracks(
                     &mut pieces,
-                    &self.above,
+                    children.map(|children| &children.above).unwrap_or(&vec![]),
                     self.region.min_row,
                     false,
                     true,
@@ -446,17 +448,14 @@ impl FloodStitchPlan2 {
                 );
             }
         } else {
-            let mut children = self.above.as_slice().to_vec();
-            children.extend(self.below.as_slice().iter().cloned());
-            children.sort_by(Self::sliver_child_comparator(self.region.min_row));
-            println!("SORT ME");
+            let children = self.sorted_children_for_sliver();
             self.stitch_cracks(
                 &mut pieces,
-                &AdjacentRegion::Regular(children),
+                &children,
                 self.region.min_row,
                 true,
                 true,
-                self.first_uncracked,
+                first_uncracked,
                 canyon_pre2,
                 params,
                 plan,
@@ -465,6 +464,18 @@ impl FloodStitchPlan2 {
         }
 
         StitchTreeNode::SubRegion(self.tag, StitchTree { nodes: pieces })
+    }
+
+    pub fn sorted_children_for_sliver(&self) -> Vec<FloodStitchPlan2> {
+        match &self.children {
+            AdjacentRegion::None => vec![],
+            AdjacentRegion::FirstUncracked(children) | AdjacentRegion::Regular(children) => {
+                let mut rval = children.above.clone();
+                rval.extend(children.below.iter().cloned());
+                rval.sort_by(Self::sliver_child_comparator(self.region.min_row));
+                rval
+            }
+        }
     }
 
     pub fn sliver_child_comparator(
@@ -528,7 +539,7 @@ impl FloodStitchPlan2 {
     pub fn stitch_cracks(
         &self,
         sink: &mut Vec<StitchTreeNode>,
-        children: &AdjacentRegion<FloodStitchPlan2>,
+        children: &[FloodStitchPlan2],
         world_row: i32,
         first_crack: bool,
         tail_escape_permitted: bool,
@@ -538,18 +549,21 @@ impl FloodStitchPlan2 {
         stitch_plan: &StitchFillPlan,
         narrator: &mut Narrator,
     ) {
-        let cracks = children.map(|plan2| {
-            let backstitch_row_increasing = world_row > plan2.region.min_row;
-            let tops = !backstitch_row_increasing;
-            SearchContext::crack_for(
-                &plan2.region,
-                plan2.row_increasing,
-                plan2.row0_left_to_right,
-                backstitch_row_increasing,
-                tops,
-                params,
-            )
-        });
+        let cracks = children
+            .iter()
+            .map(|plan2| {
+                let backstitch_row_increasing = world_row > plan2.region.min_row;
+                let tops = !backstitch_row_increasing;
+                SearchContext::crack_for(
+                    &plan2.region,
+                    plan2.row_increasing,
+                    plan2.row0_left_to_right,
+                    backstitch_row_increasing,
+                    tops,
+                    params,
+                )
+            })
+            .collect::<Vec<_>>();
 
         let mut first_row_points: Vec<(f32, f32)> = Vec::new();
         self.stitch_a_row(
@@ -561,8 +575,32 @@ impl FloodStitchPlan2 {
 
         let diag = &mut SVGCanyonDiagram::none();
 
-        match cracks {
-            AdjacentRegion::None => {
+        if cracks.is_empty() {
+            if let CanyonGeometryPlus::Complex(start_xy, geom) = canyon_pre {
+                sink.push(calculate_run(
+                    start_xy,
+                    params.scale_x,
+                    params.scale_y,
+                    &geom,
+                    params.run_quantum,
+                    narrator,
+                    diag,
+                ));
+            }
+
+            sink.push(StitchTreeNode::Plain(first_row_points))
+        } else {
+            let start_idx = if first_uncrack && !cracks.is_empty() {
+                // rustify this a little better
+                if !first_crack {
+                    panic!(
+                        "invalid state: cracks are FirstUncracked, but this is not the first crack"
+                    );
+                }
+                let (_x, _dir) = &cracks[0];
+                sink.push(children[0].stitch(canyon_pre, stitch_plan, params));
+                1
+            } else {
                 if let CanyonGeometryPlus::Complex(start_xy, geom) = canyon_pre {
                     sink.push(calculate_run(
                         start_xy,
@@ -572,68 +610,21 @@ impl FloodStitchPlan2 {
                         params.run_quantum,
                         narrator,
                         diag,
-                    ));
+                    ))
                 }
+                0
+            };
 
-                sink.push(StitchTreeNode::Plain(first_row_points))
-            }
-            /* FirstUncracked(cracks) => {
-                if !first_crack {
-                    panic!(
-                        "invalid state: cracks are FirstUncracked, but this is not the first crack"
-                    );
-                }
-                let (_x, _dir) = &cracks[0];
-                sink.push(children[0].stitch(canyon_pre, stitch_plan, params));
-
-                self.stitch_remaining_cracks(
-                    sink,
-                    &(children.as_slice()[1..]),
-                    first_crack,
-                    tail_escape_permitted,
-                    params,
-                    stitch_plan,
-                    &mut first_row_points,
-                    &cracks[1..],
-                );
-            }*/
-            Regular(cracks) => {
-                let start_idx = if first_uncrack && !cracks.is_empty() {
-                    // rustify this a little better
-                    if !first_crack {
-                        panic!(
-                            "invalid state: cracks are FirstUncracked, but this is not the first crack"
-                        );
-                    }
-                    let (_x, _dir) = &cracks[0];
-                    sink.push(children[0].stitch(canyon_pre, stitch_plan, params));
-                    1
-                } else {
-                    if let CanyonGeometryPlus::Complex(start_xy, geom) = canyon_pre {
-                        sink.push(calculate_run(
-                            start_xy,
-                            params.scale_x,
-                            params.scale_y,
-                            &geom,
-                            params.run_quantum,
-                            narrator,
-                            diag,
-                        ))
-                    }
-                    0
-                };
-
-                self.stitch_remaining_cracks(
-                    sink,
-                    &children.as_slice()[start_idx..],
-                    first_crack,
-                    tail_escape_permitted,
-                    params,
-                    stitch_plan,
-                    &mut first_row_points,
-                    &cracks[start_idx..],
-                )
-            }
+            self.stitch_remaining_cracks(
+                sink,
+                &children[start_idx..],
+                first_crack,
+                tail_escape_permitted,
+                params,
+                stitch_plan,
+                &mut first_row_points,
+                &cracks[start_idx..],
+            )
         }
     }
 
@@ -793,7 +784,7 @@ impl FloodStitchPlan2 {
     pub fn is_tail_escape(&self, parent_min_row: i32) -> bool {
         if self.region.x_spans.len() <= 1 {
             // degenerate region, 1 stitch row
-            let last_subregion = self.above.as_slice().last();
+            let last_subregion = self.sorted_children_for_sliver().last().cloned();
             match last_subregion {
                 Some(last_subregion) => {
                     let last_subregion_above = last_subregion.region.min_row < self.region.min_row;
@@ -805,13 +796,16 @@ impl FloodStitchPlan2 {
             let parent_above = parent_min_row < self.region.min_row;
 
             let row_increasing = self.row_increasing;
-            let final_subregions = if self.row_increasing {
-                &self.below
-            } else {
-                &self.above
-            };
-            let last_subregion_row_increasing =
-                final_subregions.as_slice().last().map(|r| r.row_increasing);
+            let last_subregion_row_increasing = self.children.as_option().and_then(|children| {
+                let final_subregions = if self.row_increasing {
+                    &children.below
+                } else {
+                    &children.above
+                };
+                let last_subregion_row_increasing =
+                    final_subregions.as_slice().last().map(|r| r.row_increasing);
+                last_subregion_row_increasing
+            });
 
             (match last_subregion_row_increasing {
                 None => false,
@@ -828,20 +822,16 @@ fn first_neighbor(
     region_count: usize,
     row_increasing: bool,
     left_to_right0: bool,
-    first_uncracked: bool,
 ) -> Vec<Option<RegionPlanCandidate>> {
     (0..region_count)
         .map(|r| {
             if r == region {
-                Some(RegionPlanCandidate {
-                    this_region: region,
+                Some(RegionPlanCandidate::blank(
+                    region,
                     row_increasing,
                     left_to_right0,
-                    above: AdjacentRegion::None,
-                    below: AdjacentRegion::None,
-                    tail_escape_forbidden: false,
-                    first_uncracked,
-                })
+                    false,
+                ))
             } else {
                 None
             }
@@ -863,10 +853,6 @@ where
             vec![
                 RegionPlanCandidate::blank(idx, false, left_to_right0, tail_escape_forbidden),
                 RegionPlanCandidate::blank(idx, true, left_to_right0, tail_escape_forbidden),
-                RegionPlanCandidate::blank(idx, false, left_to_right0, tail_escape_forbidden)
-                    .with_first_uncracked(),
-                RegionPlanCandidate::blank(idx, true, left_to_right0, tail_escape_forbidden)
-                    .with_first_uncracked(),
             ]
         })
         .flatten()
@@ -919,6 +905,24 @@ pub fn zip_weirdly(
         .collect()
 }
 
+fn convert_neighbors(
+    children: &StitchNeighbors<usize>,
+    plan: &mut Vec<Option<(RegionPlanCandidate, FloodStitchRegion)>>,
+) -> StitchNeighbors<FloodStitchPlan2> {
+    StitchNeighbors {
+        above: children
+            .above
+            .iter()
+            .map(|idx| convert_one_contiguous(plan, *idx))
+            .collect(),
+        below: children
+            .below
+            .iter()
+            .map(|idx| convert_one_contiguous(plan, *idx))
+            .collect(),
+    }
+}
+
 fn convert_one_contiguous(
     plan: &mut Vec<Option<(RegionPlanCandidate, FloodStitchRegion)>>,
     root_index: usize,
@@ -927,17 +931,16 @@ fn convert_one_contiguous(
         .take()
         .unwrap_or_else(|| panic!("did region {} get converted already?", root_index));
 
-    let above = rpc.above.map(|idx| convert_one_contiguous(plan, *idx));
-    let below = rpc.below.map(|idx| convert_one_contiguous(plan, *idx));
+    let children = rpc
+        .children
+        .map(|children| convert_neighbors(children, plan));
 
     FloodStitchPlan2 {
         tag: root_index,
         region,
         row0_left_to_right: rpc.left_to_right0,
         row_increasing: rpc.row_increasing,
-        above,
-        below,
-        first_uncracked: rpc.first_uncracked,
+        children,
     }
 }
 

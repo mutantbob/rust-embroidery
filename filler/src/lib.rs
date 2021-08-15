@@ -3,7 +3,7 @@ use std::io::{ErrorKind, Write};
 
 use crate::canyon_params::CanyonParams;
 use crate::flood_fill::FloodStitchRegion;
-use crate::optimize::FloodStitchPlan2;
+use crate::optimize::{AdjacentRegion, FloodStitchPlan2};
 pub use baste_maze::baste_maze;
 #[cfg(feature = "canyon-debug")]
 use canyon_debug::SVGCanyonDebug;
@@ -406,11 +406,11 @@ fn paint_flood_plan_recurse(plan: &FloodStitchPlan2, target: &mut BoolImage) {
     let region = &plan.region;
     paint_regions_into(vec![region], target);
 
-    for other in &plan.above {
-        paint_flood_plan_recurse(other, target);
-    }
-    for other in &plan.below {
-        paint_flood_plan_recurse(other, target);
+    match &plan.children {
+        AdjacentRegion::None => {}
+        AdjacentRegion::FirstUncracked(children) | AdjacentRegion::Regular(children) => {
+            children.for_each(move |other| paint_flood_plan_recurse(other, target))
+        }
     }
 }
 
