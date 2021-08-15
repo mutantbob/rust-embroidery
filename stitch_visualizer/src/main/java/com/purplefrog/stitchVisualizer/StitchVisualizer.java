@@ -26,37 +26,40 @@ public class StitchVisualizer
         throws Exception
     {
         List<String> argv = this.getParameters().getRaw();
-        String fname;
-        if (argv.size()>0) {
-            fname = argv.get(0);
-        } else {
-            fname = "/tmp/dai2.csv";
-        }
-        stage.setTitle("thread visualizer");
-
-        StackPane root = new StackPane();
-
-        StitchCanvas canvas = new StitchCanvas(EmbroideryPattern.parseCSV(new FileReader(fname)));
-        root.getChildren().add(canvas);
-
-        StitchControls controls = new StitchControls(canvas);
-        root.getChildren().add(controls);
-
-        int width = 1200;
-        int height = 900;
-
-        {
-            BoundingBox bbox = canvas.dataBoundingBox();
-            Point2D cxy = StitchCanvas.getCenter(bbox);
-            double mag = Math.min(width/bbox.getWidth(), height/bbox.getHeight());
-            mag = mag*0.875;
-            Scale scale = new Scale(mag, -mag, cxy.getX(), cxy.getY());
-            canvas.getTransforms().add(scale);
+        if (argv.size() <= 0) {
+            argv = Collections.singletonList("/tmp/dai2.csv");
         }
 
-        Scene scene = new Scene(root, width, height);
-        stage.setScene(scene);
-        stage.show();
+        for (String fname : argv) {
+
+            stage.setTitle("thread visualizer");
+
+            StackPane root = new StackPane();
+
+            StitchCanvas canvas = new StitchCanvas(EmbroideryPattern.parseCSV(new FileReader(fname)));
+            root.getChildren().add(canvas);
+
+            StitchControls controls = new StitchControls(canvas);
+            root.getChildren().add(controls);
+
+            int width = 1200;
+            int height = 900;
+
+            {
+                BoundingBox bbox = canvas.dataBoundingBox();
+                Point2D cxy = StitchCanvas.getCenter(bbox);
+                double mag = Math.min(width / bbox.getWidth(), height / bbox.getHeight());
+                mag = mag * 0.875;
+                Scale scale = new Scale(mag, -mag, cxy.getX(), cxy.getY());
+                canvas.getTransforms().add(scale);
+            }
+
+            Scene scene = new Scene(root, width, height);
+            stage.setScene(scene);
+            stage.show();
+
+            stage = new Stage();
+        }
     }
 
     public static class Other
