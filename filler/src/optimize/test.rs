@@ -13,6 +13,36 @@ use crate::{Narrator, StitchFillPlan};
 use assert_approx_eq::assert_approx_eq;
 use embroidery_stitcher::{EmbroideryStitcher, StitchSink, ThreadColor};
 
+pub fn dump_stitches<I>(tree: I, ofname: &str) -> Result<(), std::io::Error>
+where
+    I: IntoIterator<Item = (f32, f32)>,
+{
+    let mut es = EmbroideryStitcher::new(vec![ThreadColor::new(0, 0, 0, 0, "black")], ofname)?;
+    es.set_svg_auto()?;
+
+    es.stitch_multi_iter(tree, false)
+}
+
+pub fn dump_stitch_plans<I>(
+    plans: I,
+    ofname: &str,
+    params: &CanyonParams,
+) -> Result<(), std::io::Error>
+where
+    I: IntoIterator<Item = FloodStitchPlan2>,
+{
+    let fill_plan = StitchFillPlan::tatami(params.scale_y, 4.0);
+    let stitches = plans
+        .into_iter()
+        .map(|plan| {
+            plan.stitch(CanyonGeometryPlus::None, &fill_plan, params)
+                .into_iter()
+        })
+        .flatten();
+
+    dump_stitches(stitches, ofname)
+}
+
 #[test]
 fn test1() {
     let regions = vec![FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 0, 10))];
@@ -137,6 +167,318 @@ fn test_cost_2() {
         let cost: f32 = cost.into();
         assert_approx_eq!(cost, 0.10);
     }
+}
+
+#[test]
+fn test_cost_3() {
+    // do we calculate cost of first_uncracked when it jumps back to the parent region?
+    let r0 = FloodStitchRegion::new(&rectangular_pixel_run(0, 100, 0, 10));
+    let r1 = FloodStitchRegion::new(&rectangular_pixel_run(0, 100, 10, 20));
+
+    let ctx = SearchContext::for_testing(vec![r0, r1]);
+
+    let plans = vec![
+        Some(RegionPlanCandidate {
+            this_region: 0,
+            row_increasing: false,
+            left_to_right0: false,
+            children: AdjacentRegion::FirstUncracked(StitchNeighbors {
+                above: vec![],
+                below: vec![1],
+            }),
+            tail_escape_forbidden: false,
+        }),
+        Some(RegionPlanCandidate {
+            this_region: 1,
+            row_increasing: false,
+            left_to_right0: true,
+            children: AdjacentRegion::None,
+            tail_escape_forbidden: false,
+        }),
+    ];
+
+    let cost = ctx.cost_for(&[0], &plans);
+
+    println!("{:#?}", cost);
+    let cost = Into::<f32>::into(cost);
+    println!("{}", cost);
+
+    assert_approx_eq!(cost, (100.01f32).sqrt());
+
+    let plans = ctx.node_to_plan_inner(&[0], plans);
+
+    //
+
+    let fsp0 = &plans[0];
+
+    let params = CanyonParams {
+        scale_x: 0.2,
+        scale_y: 0.2,
+        run_quantum: 4.0,
+    };
+
+    let stitch_plan = StitchFillPlan::tatami(params.scale_y, 4.0);
+
+    let x = fsp0.stitch(CanyonGeometryPlus::None, &stitch_plan, &params);
+
+    println!("{:#?}", x);
+}
+
+fn hole2_regions() -> Vec<FloodStitchRegion> {
+    vec![
+        FloodStitchRegion {
+            min_row: 8,
+            row_count: 8,
+            x_spans: vec![
+                (10, 60),
+                (10, 60),
+                (10, 60),
+                (10, 60),
+                (10, 60),
+                (10, 60),
+                (10, 60),
+                (10, 60),
+            ],
+        },
+        FloodStitchRegion {
+            min_row: 16,
+            row_count: 8,
+            x_spans: vec![
+                (10, 20),
+                (10, 20),
+                (10, 20),
+                (10, 20),
+                (10, 20),
+                (10, 20),
+                (10, 20),
+                (10, 20),
+            ],
+        },
+        FloodStitchRegion {
+            min_row: 16,
+            row_count: 8,
+            x_spans: vec![
+                (30, 40),
+                (30, 40),
+                (30, 40),
+                (30, 40),
+                (30, 40),
+                (30, 40),
+                (30, 40),
+                (30, 40),
+            ],
+        },
+        FloodStitchRegion {
+            min_row: 16,
+            row_count: 8,
+            x_spans: vec![
+                (50, 60),
+                (50, 60),
+                (50, 60),
+                (50, 60),
+                (50, 60),
+                (50, 60),
+                (50, 60),
+                (50, 60),
+            ],
+        },
+        FloodStitchRegion {
+            min_row: 24,
+            row_count: 8,
+            x_spans: vec![
+                (10, 60),
+                (10, 60),
+                (10, 60),
+                (10, 60),
+                (10, 60),
+                (10, 60),
+                (10, 60),
+                (10, 60),
+            ],
+        },
+        FloodStitchRegion {
+            min_row: 32,
+            row_count: 8,
+            x_spans: vec![
+                (10, 20),
+                (10, 20),
+                (10, 20),
+                (10, 20),
+                (10, 20),
+                (10, 20),
+                (10, 20),
+                (10, 20),
+            ],
+        },
+        FloodStitchRegion {
+            min_row: 32,
+            row_count: 8,
+            x_spans: vec![
+                (30, 40),
+                (30, 40),
+                (30, 40),
+                (30, 40),
+                (30, 40),
+                (30, 40),
+                (30, 40),
+                (30, 40),
+            ],
+        },
+        FloodStitchRegion {
+            min_row: 32,
+            row_count: 8,
+            x_spans: vec![
+                (50, 60),
+                (50, 60),
+                (50, 60),
+                (50, 60),
+                (50, 60),
+                (50, 60),
+                (50, 60),
+                (50, 60),
+            ],
+        },
+        FloodStitchRegion {
+            min_row: 40,
+            row_count: 8,
+            x_spans: vec![
+                (10, 60),
+                (10, 60),
+                (10, 60),
+                (10, 60),
+                (10, 60),
+                (10, 60),
+                (10, 60),
+                (10, 60),
+            ],
+        },
+    ]
+}
+
+#[test]
+fn test_cost_4() {
+    let regions = hole2_regions();
+
+    let rpc4 = RegionPlanCandidate {
+        this_region: 4,
+        row_increasing: true,
+        left_to_right0: true,
+        children: AdjacentRegion::Regular(StitchNeighbors {
+            above: vec![1],
+            below: vec![],
+        }),
+        tail_escape_forbidden: false,
+    };
+    let rpc1 = RegionPlanCandidate {
+        this_region: 1,
+        row_increasing: true,
+        left_to_right0: false,
+        children: AdjacentRegion::None,
+        tail_escape_forbidden: true,
+    };
+
+    let rpc7 = RegionPlanCandidate {
+        this_region: 7,
+        row_increasing: false,
+        left_to_right0: true,
+        children: AdjacentRegion::FirstUncracked(StitchNeighbors {
+            above: vec![4],
+            below: vec![],
+        }),
+        tail_escape_forbidden: false,
+    };
+
+    let plans = vec![
+        None,
+        Some(rpc1.clone()),
+        None,
+        None,
+        Some(rpc4.clone()),
+        None,
+        None,
+        Some(rpc7.clone()),
+    ];
+
+    let ctx = SearchContext::for_testing(regions.clone());
+
+    assert_eq!(
+        ctx.params.xy_for(20, 16 + 7),
+        plans[1]
+            .as_ref()
+            .unwrap()
+            .last_stitch_point(&regions[1], &ctx.params)
+    );
+
+    let mut narrator = Narrator::new("/tmp/test_cost_4.txt");
+
+    let root = 7;
+    let (cost, _end_xy) = ctx.cost_for_one(
+        root,
+        CanyonGeometryPlus::None, //Start(ctx.params.xy_for(60, 31))
+        &plans,
+        &mut narrator,
+    );
+
+    println!("{:#?}", cost);
+    let cost1: f32 = cost.into();
+    println!("{}", cost1);
+
+    dump_stitch_plans(
+        ctx.node_to_plan_inner(&[root], plans),
+        "/tmp/test_cost_4.csv",
+        &ctx.params,
+    )
+    .unwrap();
+
+    //
+    narrator.maybe_log_str("\n\n\n");
+
+    let mut rpc4b = rpc4.clone();
+    rpc4b.children = AdjacentRegion::FirstUncracked(StitchNeighbors {
+        above: vec![1],
+        below: vec![],
+    });
+    let mut rpc1b = rpc1.clone();
+    rpc1b.left_to_right0 = !rpc1b.left_to_right0;
+
+    let plans = vec![
+        None,
+        Some(rpc1b),
+        None,
+        None,
+        Some(rpc4b),
+        None,
+        None,
+        Some(rpc7),
+    ];
+
+    assert_eq!(
+        ctx.params.xy_for(10, 16 + 7),
+        plans[1]
+            .as_ref()
+            .unwrap()
+            .last_stitch_point(&regions[1], &ctx.params)
+    );
+
+    let (cost, _end_xy) = ctx.cost_for_one(
+        root,
+        CanyonGeometryPlus::None, //Start(ctx.params.xy_for(60, 31))
+        &plans,
+        &mut narrator,
+    );
+
+    println!("{:#?}", cost);
+    let cost2: f32 = cost.into();
+    println!("{}", cost2);
+
+    dump_stitch_plans(
+        ctx.node_to_plan_inner(&[root], plans),
+        "/tmp/test_cost_4b.csv",
+        &ctx.params,
+    )
+    .unwrap();
+
+    assert!(cost2 < cost1)
 }
 
 fn assert_region_row_direction(
@@ -492,7 +834,7 @@ fn test_neighbors_9() {
 }
 
 mod test_sorted_neighbors {
-    use super::dump_neighbors_to_text_files;
+    use super::{dump_neighbors_to_text_files, dump_stitches};
     use crate::canyon_navigator::CanyonGeometryPlus;
     use crate::canyon_params::CanyonParams;
     use crate::flood_fill::test::rectangular_pixel_run;
@@ -500,7 +842,6 @@ mod test_sorted_neighbors {
     use crate::optimize::search_context::SearchContext;
     use crate::optimize::{AdjacentRegion, Node, RegionPlanCandidate, StitchNeighbors};
     use crate::{StitchFillPlan, StitchTreeNode};
-    use embroidery_stitcher::{EmbroideryStitcher, StitchSink, ThreadColor};
     use CrackAssertion::*;
 
     pub enum CrackAssertion {
@@ -753,6 +1094,10 @@ mod test_sorted_neighbors {
 
         println!("{:#?}", tree);
 
+        if true {
+            dump_stitches(tree.iter().copied(), "/tmp/sorted-neighbors.csv").unwrap();
+        }
+
         if let StitchTreeNode::SubRegion(region0, tree) = &tree {
             assert_eq!(0, *region0);
             CrackAssertion::assert_matches(&tree.nodes, assertions)
@@ -872,7 +1217,7 @@ mod test_sorted_neighbors {
     #[test]
     fn test_sorted_neighbors_22() {
         let assertions = [
-            //StitchesDirection(false),
+            StitchesDirection(false),
             SubRegion(3),
             StitchesDirection(false),
             SubRegion(2),
@@ -964,7 +1309,7 @@ fn test_crack_cost_1() {
     println!("crack cost 1 is {:#?}", cost);
     let cost: f32 = cost.into();
 
-    assert_eq!(cost, 1.0)
+    assert_approx_eq!(cost, 1.1)
 }
 
 #[test]
@@ -976,28 +1321,33 @@ fn test_crack_cost_2() {
 
     let ctx = SearchContext::for_testing(regions);
 
-    let (cost, end_xy) = ctx.cost_for_one(
-        0,
-        CanyonGeometryPlus::None,
-        &[
-            Some(RegionPlanCandidate {
-                this_region: 0,
-                row_increasing: true,
-                left_to_right0: true,
-                children: AdjacentRegion::Regular(StitchNeighbors {
-                    above: vec![],
-                    below: vec![1],
-                }),
-                tail_escape_forbidden: false,
+    let plans = vec![
+        Some(RegionPlanCandidate {
+            this_region: 0,
+            row_increasing: true,
+            left_to_right0: true,
+            children: AdjacentRegion::Regular(StitchNeighbors {
+                above: vec![],
+                below: vec![1],
             }),
-            Some(RegionPlanCandidate::blank(1, false, false, false)),
-        ],
-        &mut Narrator::none(),
-    );
+            tail_escape_forbidden: false,
+        }),
+        Some(RegionPlanCandidate::blank(1, false, false, false)),
+    ];
+    let (cost, end_xy) =
+        ctx.cost_for_one(0, CanyonGeometryPlus::None, &plans, &mut Narrator::none());
     assert_xy_eq!(end_xy, 0.0, -0.9);
+    println!("{:#?}", cost);
     let cost: f32 = cost.into();
 
-    assert_approx_eq!(cost, 1.0 + 1.0)
+    dump_stitch_plans(
+        ctx.node_to_plan_inner(&[0], plans),
+        "/tmp/test_crack_cost_2.csv",
+        &ctx.params,
+    )
+    .unwrap();
+
+    assert_approx_eq!(cost, 1.1 + 1.25f32.sqrt())
 }
 
 #[test]
@@ -1039,7 +1389,7 @@ fn test_crack_cost_3() {
     assert_xy_eq!(end_xy, 0.5, -1.0);
     let cost: f32 = cost.into();
 
-    assert_eq!(cost, 1.0)
+    assert_approx_eq!(cost, 1.1)
 }
 
 #[test]
@@ -1081,7 +1431,7 @@ fn test_crack_cost_4() {
     assert_xy_eq!(end_xy, 0.5, -1.0);
     let cost: f32 = cost.into();
 
-    assert_approx_eq!(cost, 2.0)
+    assert_approx_eq!(cost, 1.1 + 1.25f32.sqrt())
 }
 
 #[test]
@@ -1471,13 +1821,29 @@ fn test_canyon_chain_1() {
         Some(RegionPlanCandidate::blank(2, false, true, false)),
     ];
 
+    if true {
+        let geom = CanyonGeometryPlus::Complex(
+            (0.0, -0.90000004),
+            crate::canyon_navigator::CanyonGeometry {
+                min_row: 10,
+                row_count: 4,
+                x_spans: region2.x_spans.clone(),
+                row_increasing: false,
+                row0_left_to_right: true,
+            },
+        );
+
+        let (cost, _end_xy) = ctx.cost_for_one(2, geom, &plans, &mut Narrator::none());
+        println!("canyon chain 2 cost i {:#?}", cost);
+    }
+
     let (cost, end_xy) =
         ctx.cost_for_one(0, CanyonGeometryPlus::None, &plans, &mut Narrator::none());
     assert_xy_eq!(end_xy, 0.0, -0.9);
     println!("canyon chain 1 cost is {:#?}", cost);
     let cost: f32 = cost.into();
 
-    assert_approx_eq!(cost, 1.5);
+    assert_approx_eq!(cost, 1.7);
 
     {
         println!(
@@ -1916,8 +2282,8 @@ fn test_sliver_1() {
             row_increasing: true,
             left_to_right0: true,
             children: AdjacentRegion::Regular(StitchNeighbors {
-                above: vec![0, 2],
-                below: vec![],
+                above: vec![0],
+                below: vec![2],
             }),
             tail_escape_forbidden: false,
         }),
@@ -1930,7 +2296,7 @@ fn test_sliver_1() {
     println!("cost {:#?}", cost);
 
     let cost: f32 = cost.into();
-    assert_approx_eq!(cost, 2.0);
+    assert_approx_eq!(cost, 2.2);
 
     let mut x: Vec<Option<(RegionPlanCandidate, FloodStitchRegion)>> =
         zip_weirdly(&ctx.regions, plans);
@@ -2226,13 +2592,13 @@ fn test_problem_1() {
 
             match node {
                 StitchTreeNode::SubRegion(root, tree) => {
-                    assert_eq!(/*1*/ 2, root);
+                    assert_eq!(1 /*2*/, root);
                     //assert_eq!(6, tree.nodes.len());
                     let tail = tree.nodes.first().unwrap();
 
                     match tail {
                         StitchTreeNode::SubRegion(root2, _tree2) => {
-                            assert_eq!(/*0*/ 1, *root2);
+                            assert_eq!(0 /*1*/, *root2);
                         }
                         _ => {
                             println!("BAD stitch tree tail is {:#?}", tail);

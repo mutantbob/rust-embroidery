@@ -1,6 +1,6 @@
 use embroidery_stitcher::{EmbroideryStitcher, StitchSink, ThreadColor};
 use filler::baste_maze::BasteCanyonOptimizer;
-use filler::{save_as_PBM, BoolImage, image_to_stitches3};
+use filler::{save_as_PBM, BoolImage};
 
 fn coordinates_for(width: usize, height: usize) -> impl Iterator<Item = (usize, usize)> {
     (0..height)

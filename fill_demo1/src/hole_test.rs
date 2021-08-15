@@ -3,11 +3,12 @@ extern crate filler;
 use embroidery_stitcher::{EmbroideryStitcher, StitchSink, ThreadColor};
 use filler::canyon_navigator::CanyonGeometryPlus;
 use filler::canyon_params::CanyonParams;
-use filler::flood_fill::FloodStitchRegion;
+use filler::flood_fill::{FloodStitchRegion, ScaleInfo};
 use filler::optimize::search_context::SearchContext;
 use filler::optimize::{convert, zip_weirdly, FloodStitchPlan2, Node};
 use filler::pixel_run::PixelRun;
-use filler::{StitchFillPattern, StitchFillPlan};
+use filler::svg_diag::SVGRegionDebug;
+use filler::StitchFillPlan;
 
 pub fn rectangular_pixel_run(x1: i32, x2: i32, y1: i32, y2: i32) -> Vec<PixelRun> {
     (y1..y2)
@@ -35,6 +36,14 @@ fn main() -> Result<(), std::io::Error> {
                 regions.len()
             );
             //println!("{:#?}", &regions);
+            let _ = SVGRegionDebug::dump_regions(
+                &regions,
+                "/tmp/regions.svg",
+                &Some(ScaleInfo {
+                    x: params.scale_x,
+                    y: params.scale_y,
+                }),
+            );
             let ctx: SearchContext = SearchContext::new(regions, params.clone(), None);
 
             let _result = ctx.astar();
@@ -48,8 +57,15 @@ fn main() -> Result<(), std::io::Error> {
 
             let x = _result.unwrap();
             let mut x = x.0;
-            let x = x.pop().unwrap();
-            stitch_to_file(ctx, x, &params, &format!("/tmp/hole_{}x{}.csv", cols, rows))?;
+            let win = x.pop().unwrap();
+            //println!("win {:#?}", win);
+
+            stitch_to_file(
+                ctx,
+                win,
+                &params,
+                &format!("/tmp/hole_{}x{}.csv", cols, rows),
+            )?;
         }
     }
     Ok(())

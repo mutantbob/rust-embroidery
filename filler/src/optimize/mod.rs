@@ -236,7 +236,10 @@ impl TravelAccumulator {
 pub enum PlanCostLog {
     Canyon(f32),
     CrackSum(Vec<PlanCostLog>),
+    Region(i32, Vec<PlanCostLog>),
     InterCrack(f32),
+    CrackReturn(f32),
+    Prefix(f32),
     Rollback(f32), // the value should probably be negative
 }
 
@@ -245,8 +248,12 @@ impl From<&PlanCostLog> for f32 {
         match arg {
             PlanCostLog::Canyon(val)
             | PlanCostLog::InterCrack(val)
+            | PlanCostLog::CrackReturn(val)
+            | PlanCostLog::Prefix(val)
             | PlanCostLog::Rollback(val) => *val,
-            PlanCostLog::CrackSum(list) => list.iter().map(|x| -> f32 { x.into() }).sum(),
+            PlanCostLog::CrackSum(list) | PlanCostLog::Region(_, list) => {
+                list.iter().map(|x| -> f32 { x.into() }).sum()
+            }
         }
     }
 }
@@ -660,6 +667,13 @@ impl FloodStitchPlan2 {
         } else {
             cracks
         };
+        /*println!(
+            " stitch_remaining_cracks; tail-escape {}; normal_cracks[{}]; children[{}]",
+            tail_escape,
+            normal_cracks.len(),
+            children.len()
+        );*/
+
         for (i, crack) in normal_cracks.iter().enumerate() {
             let plan2 = &children[i];
             let cursor = index_to_crack(first_row_points, *crack);
@@ -691,6 +705,8 @@ impl FloodStitchPlan2 {
             let idx =
                 index_to_crack(first_row_points, (last_crack.0, last_crack.1.flip())) as usize;
 
+            //println!("tail escape last crack {:?}", last_crack);
+            //println!("tail escape crack from {}..{}", first_row_points.len(), idx);
 
             let retro = first_row_points[idx..]
                 .iter()
@@ -884,13 +900,7 @@ pub fn optimize_stitches(
     println!("stitch routing cost {:?}", cost.val());
     let win = nodes.pop().unwrap();
 
-    match win {
-        Node::A(roots, plans) => {
-            let mut tmp = zip_weirdly(&ctx.regions, plans);
-            convert(&mut tmp, &roots)
-        }
-        _ => panic!("stitch optimize result is void ?"),
-    }
+    ctx.node_to_plan(win)
 }
 
 pub fn zip_weirdly(

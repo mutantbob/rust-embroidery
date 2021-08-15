@@ -107,7 +107,10 @@ pub fn index_to_crack(stitch_points: &[(f32, f32)], crack: Crack) -> i32 {
                 }
                 CrackDirection::OrLesser => {
                     if crack.0 < x {
-                        return i as i32 - 1;
+                        if i < 1 {
+                            println!("crack {:?} -vs- [{}] ({},{}) ", crack, i, x, _y);
+                        }
+                        return (i as i32 - 1).max(0);
                     }
                 }
             }
@@ -122,7 +125,11 @@ pub fn index_to_crack(stitch_points: &[(f32, f32)], crack: Crack) -> i32 {
                         return i as i32;
                     }
                     if crack.0 > x {
-                        return i as i32 - 1;
+                        if i < 1 {
+                            println!("stitch points {:?}", stitch_points);
+                            println!("crack {:?} -vs- [{}] ({},{}) ", crack, i, x, _y);
+                        }
+                        return (i as i32 - 1).max(0);
                     }
                 }
                 CrackDirection::OrLesser => {

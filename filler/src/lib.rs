@@ -359,6 +359,8 @@ pub fn image_to_stitches4(
 
     let flood_plans = optimize_stitches(regions, prev_xy, (x_scale, plan.pitch), restrict_l2r);
 
+    //println!("flood plans {:#?}", flood_plans);
+
     for flood_plan in flood_plans {
         let node = flood_plan.stitch(
             CanyonGeometryPlus::None,

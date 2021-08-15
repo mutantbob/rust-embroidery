@@ -140,12 +140,18 @@ impl SearchContext {
 
     pub fn node_to_plan(&self, win: Node) -> Vec<FloodStitchPlan2> {
         match win {
-            Node::A(roots, plans) => {
-                let mut tmp = zip_weirdly(&self.regions, plans);
-                convert(&mut tmp, &roots)
-            }
+            Node::A(roots, plans) => self.node_to_plan_inner(&roots, plans),
             _ => panic!("stitch optimize result is void ?"),
         }
+    }
+
+    pub fn node_to_plan_inner(
+        &self,
+        roots: &[usize],
+        plans: Vec<Option<RegionPlanCandidate>>,
+    ) -> Vec<FloodStitchPlan2> {
+        let mut tmp = zip_weirdly(&self.regions, plans);
+        convert(&mut tmp, roots)
     }
 
     pub fn neighbors_of(&self, node: &Node) -> Vec<(Node, Cost)> {
@@ -402,7 +408,7 @@ impl SearchContext {
                                 self.sorted_by_crack_multi(raw_candidates, region);
                             let filtered = sorted_candidates
                                 .into_iter()
-                                .filter(|candidate| self.legal_children(candidate, region));
+                                .filter(|candidate| Self::legal_children(candidate, region));
                             rval.extend(filtered);
                         }
                         Node::Void => panic!("how?"),
@@ -734,74 +740,76 @@ impl SearchContext {
         rval
     }
 
-    pub fn legal_children(&self, node: &Node, region: usize) -> bool {
+    pub fn legal_children(node: &Node, region: usize) -> bool {
         match node {
-            Node::A(_roots, plans) => {
-                let curr_plan = plans[region].as_ref().unwrap();
-
-                let above: Option<&[usize]> = curr_plan
-                    .children
-                    .as_option()
-                    .map(|children| children.above.as_slice());
-                let above: Option<&[usize]> = if curr_plan.row_increasing {
-                    above
-                } else {
-                    // the last one is allowed to tail-escape, so don't check it
-                    above
-                        .and_then(|above| above.split_last())
-                        .map(|(_omega, early)| early)
-                };
-
-                if let Some(above) = above {
-                    for (i, child_region) in above.iter().enumerate() {
-                        if !plans[*child_region].as_ref().unwrap().row_increasing {
-                            if false {
-                                println!(
-                                    "above[{}/{}] reject illegal stitch-out; parent.row_increasing {}",
-                                    i,
-                                    curr_plan.children.as_option().unwrap().above.len(),
-                                    curr_plan.row_increasing
-                                );
-                            }
-                            return false;
-                        }
-                    }
-                }
-
-                let below: Option<&[usize]> = curr_plan
-                    .children
-                    .as_option()
-                    .map(|children| children.below.as_slice());
-                let below: Option<&[usize]> = if curr_plan.row_increasing {
-                    // the last one is allowed to tail-escape, so don't check it
-                    below
-                        .and_then(|below| below.split_last())
-                        .map(|(_omega, early)| early)
-                } else {
-                    below
-                };
-
-                if let Some(below) = below {
-                    for (i, child_region) in below.iter().enumerate() {
-                        if plans[*child_region].as_ref().unwrap().row_increasing {
-                            if false {
-                                println!(
-                                    "below[{}/{}] reject illegal stitch-out; parent.row_increasing {}",
-                                    i,
-                                    curr_plan.children.as_option().unwrap().below.len(),
-                                    curr_plan.row_increasing
-                                );
-                            }
-                            return false;
-                        }
-                    }
-                }
-
-                true
-            }
+            Node::A(_roots, plans) => SearchContext::legal_children_inner(region, plans),
             Node::Illegal => true,
             _ => panic!("impossible candidate {:?}", node),
         }
+    }
+
+    pub fn legal_children_inner(region: usize, plans: &[Option<RegionPlanCandidate>]) -> bool {
+        let curr_plan = plans[region].as_ref().unwrap();
+
+        let above: Option<&[usize]> = curr_plan
+            .children
+            .as_option()
+            .map(|children| children.above.as_slice());
+        let above: Option<&[usize]> = if curr_plan.row_increasing {
+            above
+        } else {
+            // the last one is allowed to tail-escape, so don't check it
+            above
+                .and_then(|above| above.split_last())
+                .map(|(_omega, early)| early)
+        };
+
+        if let Some(above) = above {
+            for (i, child_region) in above.iter().enumerate() {
+                if !plans[*child_region].as_ref().unwrap().row_increasing {
+                    if false {
+                        println!(
+                            "above[{}/{}] reject illegal stitch-out; parent.row_increasing {}",
+                            i,
+                            curr_plan.children.as_option().unwrap().above.len(),
+                            curr_plan.row_increasing
+                        );
+                    }
+                    return false;
+                }
+            }
+        }
+
+        let below: Option<&[usize]> = curr_plan
+            .children
+            .as_option()
+            .map(|children| children.below.as_slice());
+        let below: Option<&[usize]> = if curr_plan.row_increasing {
+            // the last one is allowed to tail-escape, so don't check it
+            below
+                .and_then(|below| below.split_last())
+                .map(|(_omega, early)| early)
+        } else {
+            below
+        };
+
+        if let Some(below) = below {
+            for (i, child_region) in below.iter().enumerate() {
+                if plans[*child_region].as_ref().unwrap().row_increasing {
+                    if false {
+                        println!(
+                            "below[{}/{}] reject illegal stitch-out; parent.row_increasing {}",
+                            i,
+                            curr_plan.children.as_option().unwrap().below.len(),
+                            curr_plan.row_increasing
+                        );
+                    }
+                    return false;
+                }
+            }
+        }
+
+        true
     }
 
     pub fn clear_cache(&self) {
@@ -863,7 +871,7 @@ impl SearchContext {
                     let xy = self.first_stitch_point(*root0, plans);
                     //first_stitch_point(&self.regions[*root0], &self.params, tmp.row_increasing, tmp.left_to_right0.unwrap());
                     let distance = L2(xy.0 - start_xy.0, xy.1 - start_xy.1);
-                    let cost: PlanCostLog = PlanCostLog::Canyon(distance);
+                    let cost: PlanCostLog = PlanCostLog::Prefix(distance);
                     narrator.maybe_log(|| format!("inter-adjacent cost {:?}", cost));
                     cost_log.push(cost);
                 }
@@ -935,8 +943,6 @@ impl SearchContext {
 
         let mut cost_log = Vec::new();
 
-        let q = canyon_pre;
-
         let (first_uncracked, children) = curr_plan.children.unpacked();
 
         /*println!(
@@ -945,49 +951,69 @@ impl SearchContext {
         );*/
 
         let end_xy = if let Some(children) = children {
-            let first_uncracked_above = first_uncracked && curr_plan.row_increasing;
-            let cost_above = |q, cost_log: &mut Vec<PlanCostLog>, narrator| {
-                let (cost, end_xy) = self.cost_for_cracks(
-                    &children.above,
-                    curr_plan.left_to_right_for_row(0),
-                    curr_region.x_spans[0],
-                    regions,
-                    q,
-                    curr_region.min_row,
-                    first_uncracked_above,
-                    narrator,
-                );
-                cost_log.push(cost);
-                end_xy
-            };
-
-            let first_uncracked_below = first_uncracked && !curr_plan.row_increasing;
-            let cost_below = |q, cost_log: &mut Vec<PlanCostLog>, narrator| {
-                let r9 = curr_region.row_count - 1;
-                let (cost, end_xy) = self.cost_for_cracks(
-                    &children.below,
-                    curr_plan.left_to_right_for_row(r9),
-                    curr_region.x_spans[r9],
-                    regions,
-                    q,
-                    curr_region.min_row + r9 as i32,
-                    first_uncracked_below,
-                    narrator,
-                );
-                cost_log.push(cost);
-                end_xy
-            };
-
-            if curr_plan.row_increasing {
-                cost_above(q, &mut cost_log, narrator);
-                cost_below(CanyonGeometryPlus::None, &mut cost_log, narrator)
-            } else {
-                cost_below(q, &mut cost_log, narrator);
-                cost_above(CanyonGeometryPlus::None, &mut cost_log, narrator)
+            if true {
+                if !Self::legal_children_inner(start_index, regions) {
+                    panic!("non-tail stitch escape")
+                }
             }
+
+            let (children_before, children_after, row_first, row_last) = if curr_plan.row_increasing
+            {
+                (
+                    &children.above,
+                    &children.below,
+                    0,
+                    curr_region.row_count - 1,
+                )
+            } else {
+                (
+                    &children.below,
+                    &children.above,
+                    curr_region.row_count - 1,
+                    0,
+                )
+            };
+
+            //let first_core_xy = curr_plan.first_stitch_point(curr_region, &self.params);
+
+            //println!("cost for {} canyon_pre = {:?}", start_index, &canyon_pre);
+
+            let (cost, _end_xy) = self.cost_for_cracks(
+                children_before,
+                curr_plan.left_to_right_for_row(row_first),
+                curr_region.x_spans[row_first],
+                regions,
+                canyon_pre,
+                curr_region.min_row + row_first as i32,
+                first_uncracked,
+                narrator,
+            );
+            cost_log.push(cost);
+
+            /*
+                        println!("first uncracked stitchback  {:?} -> {:?}", end_xy, first_core_xy);
+                        cost_log.push(PlanCostLog::InterCrack(L2(first_core_xy.0-end_xy.0,
+                        first_core_xy.1 - end_xy.1)));
+            */
+
+            let (cost, end_xy) = self.cost_for_cracks(
+                children_after,
+                curr_plan.left_to_right_for_row(row_last),
+                curr_region.x_spans[row_last],
+                regions,
+                CanyonGeometryPlus::None,
+                curr_region.min_row + row_last as i32,
+                false,
+                narrator,
+            );
+            cost_log.push(cost);
+
+            end_xy
         } else {
             let mut diag = Self::canyon_diagram();
-            cost_log.push(Self::cost_for_canyon(&q, narrator, &mut diag, &self.params));
+            let cost = Self::cost_for_canyon(&canyon_pre, narrator, &mut diag, &self.params);
+            //println!("no children, canyon cost {:?}", cost);
+            cost_log.push(cost);
             curr_plan.last_stitch_point(curr_region, &self.params)
         };
 
@@ -1001,7 +1027,7 @@ impl SearchContext {
 
         //println!("cost = sum( {:?} )", cost_log);
 
-        (PlanCostLog::CrackSum(cost_log), end_xy)
+        (PlanCostLog::Region(start_index as i32, cost_log), end_xy)
     }
 
     fn cost_for_canyon<D>(
@@ -1075,12 +1101,9 @@ impl SearchContext {
         let (mut sum, end_xy) = if cracks.is_empty() {
             let mut diag = SearchContext::canyon_diagram();
 
-            sum.log.push(Self::cost_for_canyon(
-                &canyon_pre,
-                narrator,
-                &mut diag,
-                &self.params,
-            ));
+            let cost = Self::cost_for_canyon(&canyon_pre, narrator, &mut diag, &self.params);
+            //println!("no cracks, canyon to subregion {:?}", cost);
+            sum.log.push(cost);
 
             sum.check_in(end_x);
 
@@ -1098,21 +1121,39 @@ impl SearchContext {
                     self.cost_for_one(candidate0.this_region, canyon_pre, plans, narrator)
                         .0,
                 );
+                let end_xy = candidate0
+                    .last_stitch_point(&self.regions[candidate0.this_region], &self.params);
+
+                let next_x = self
+                    .params
+                    .x_for_col(if left_to_right { x_span.0 } else { x_span.1 });
+                let next_y = self.params.y_for_row(world_row);
+
+                let stitchback_cost = L2(end_xy.0 - next_x, end_xy.1 - next_y);
+                //println!("first uncracked stitchback cost {} for {:?} -> ({}, {})", stitchback_cost, end_xy, next_x, next_y);
+
+                sum.log.push(PlanCostLog::InterCrack(stitchback_cost));
+
                 remainder
             } else {
                 let mut diag = Self::canyon_diagram();
-                sum.log.push(Self::cost_for_canyon(
-                    &canyon_pre,
-                    narrator,
-                    &mut diag,
-                    &self.params,
-                ));
+
+                let cost = Self::cost_for_canyon(&canyon_pre, narrator, &mut diag, &self.params);
+                //println!("cost for canyon {:?}\n  to cracks = {:?}", canyon_pre, cost);
+                sum.log.push(cost);
 
                 &cracks
             };
 
-            let end_xy =
-                self.cost_for_cracks_tail(plans, world_row, cracks_tail, end_x, &mut sum, narrator);
+            let end_xy = self.cost_for_cracks_tail(
+                plans,
+                world_row,
+                cracks_tail,
+                end_x,
+                x_span,
+                &mut sum,
+                narrator,
+            );
             (sum, end_xy)
         };
         let scale_x = self.params.scale_x;
@@ -1139,6 +1180,7 @@ impl SearchContext {
         world_row: i32,
         cracks: &[(Crack, RegionPlanCandidate)],
         end_x: f32,
+        x_span: (i32, i32),
         sum: &mut TravelAccumulator,
         narrator: &mut Narrator,
     ) -> (f32, f32) {
@@ -1154,6 +1196,8 @@ impl SearchContext {
         } else {
             (None, cracks)
         };
+
+        // println!("tail {:?}; cracks{:?}", tail, cracks);
 
         let mut push_subregion_cost =
             |x: f32, plan2: &RegionPlanCandidate, sum: &mut TravelAccumulator| -> (f32, f32) {
@@ -1180,8 +1224,19 @@ impl SearchContext {
                 end_xy
             };
 
+        let crack_y = self.params.y_for_row(world_row);
+        let x_span_world = (
+            self.params.x_for_col(x_span.0),
+            self.params.x_for_col(x_span.1),
+        );
         for ((x, _dir), plan2) in cracks {
-            push_subregion_cost(*x, plan2, sum);
+            let stitch_x = x.max(x_span_world.0).min(x_span_world.1);
+            let end_xy = push_subregion_cost(stitch_x, plan2, sum);
+
+            let dist = L2(x - end_xy.0, crack_y - end_xy.1);
+            //println!("cost {} for return to crack {:?} -> ({}, {})", dist, end_xy, x, crack_y);
+            sum.log.push(PlanCostLog::CrackReturn(dist));
+
             sum.check_in(*x);
         }
 
