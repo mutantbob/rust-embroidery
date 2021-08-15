@@ -51,10 +51,7 @@ fn main() -> Result<(), std::io::Error> {
     )?;
     es.set_svg_auto()?;
 
-    es.stitch_multi_iter(
-        result,
-        false,
-    )?;
+    es.stitch_multi_iter(result, false)?;
 
     Ok(())
 }

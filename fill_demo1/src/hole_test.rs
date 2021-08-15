@@ -96,12 +96,11 @@ fn stitch_to_file(
 
     let plans = node_to_plan(&ctx, x);
 
-    let stitch_fill_plan =
-        StitchFillPlan::tatami(params.scale_y, 2.);
+    let stitch_fill_plan = StitchFillPlan::tatami(params.scale_y, 2.);
 
     for plan in plans {
         //println!("{:#?}", plan);
-        let node = plan.stitch(CanyonGeometryPlus::None, &stitch_fill_plan, &params);
+        let node = plan.stitch(CanyonGeometryPlus::None, &stitch_fill_plan, params);
         es.stitch_multi_iter(node, false)?;
     }
 

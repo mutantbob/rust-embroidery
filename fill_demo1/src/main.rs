@@ -239,25 +239,25 @@ fn three_hole_rect(mut stitch_points: &mut Vec<(f32, f32)>, plan: &StitchFillPla
     let x1 = -49.;
     let x2 = -20.;
     if true {
-        tatami_rect_fancy(&mut stitch_points, x1, x2, 0, 18, &plan, true);
+        tatami_rect_fancy(&mut stitch_points, x1, x2, 0, 18, plan, true);
         stitch_points.push((x2 - 2., plan.y_for_row(25)));
-        tatami_rect_fancy(&mut stitch_points, x2, -27., 39, 20, &plan, true);
+        tatami_rect_fancy(&mut stitch_points, x2, -27., 39, 20, plan, true);
     }
     stitch_horiz_run2(&mut stitch_points, x2, x1, 19, plan, true, true);
-    tatami_rect_fancy(&mut stitch_points, x1, -35., 20, 28, &plan, true);
+    tatami_rect_fancy(&mut stitch_points, x1, -35., 20, 28, plan, true);
     let mut row29 = Vec::new();
-    stitch_horiz_run2(&mut row29, -35., x1, 29, &plan, true, true);
+    stitch_horiz_run2(&mut row29, -35., x1, 29, plan, true, true);
     let mut split29 = crack_stitch_points(&row29, &[(-40., CrackDirection::OrGreater)]);
     stitch_points.append(&mut split29.remove(0));
 
-    detour1(&mut stitch_points, x2, &plan);
+    detour1(&mut stitch_points, x2, plan);
     //return;
-    tatami_rect_fancy(&mut stitch_points, -40., -35., 40, 30, &plan, true);
+    tatami_rect_fancy(&mut stitch_points, -40., -35., 40, 30, plan, true);
     stitch_points.append(&mut split29.remove(0));
     //stitch_horiz_run(&mut stitch_points, x3, x1, x1b, y1 + 29. * pitch, -run, true, true);
-    tatami_rect_fancy(&mut stitch_points, x1, -46., 30, 59, &plan, true);
-    tatami_rect_fancy(&mut stitch_points, x1, -33., 60, 79, &plan, true);
-    tatami_rect_fancy(&mut stitch_points, x1, x2, 80, 99, &plan, true);
+    tatami_rect_fancy(&mut stitch_points, x1, -46., 30, 59, plan, true);
+    tatami_rect_fancy(&mut stitch_points, x1, -33., 60, 79, plan, true);
+    tatami_rect_fancy(&mut stitch_points, x1, x2, 80, 99, plan, true);
 }
 
 fn detour1(mut stitch_points: &mut Vec<(f32, f32)>, x2: f32, plan: &StitchFillPlan) {
@@ -267,7 +267,7 @@ fn detour1(mut stitch_points: &mut Vec<(f32, f32)>, x2: f32, plan: &StitchFillPl
     tatami_rect_fancy(&mut stitch_points, -40., -33., 59, 50, plan, true);
 
     let mut row49 = Vec::new();
-    stitch_horiz_run2(&mut row49, -40., x2, 49, &plan, true, true);
+    stitch_horiz_run2(&mut row49, -40., x2, 49, plan, true, true);
 
     let mut split49 = crack_stitch_points(&row49, &[(-25., CrackDirection::OrGreater)]);
     stitch_points.append(&mut split49.remove(0));
@@ -395,7 +395,7 @@ fn backfill_regions_2() -> Vec<FloodStitchRegion> {
         FloodStitchRegion::new(
             &
             //rectangular_pixel_run(10,20, 15,20)
-            &region3,
+            region3,
         ),
         FloodStitchRegion::new(&rectangular_pixel_run(-30, 30, 20, 30)),
         FloodStitchRegion::new(&rectangular_pixel_run(-15, -5, 30, 35)),
@@ -453,7 +453,9 @@ fn mission_backfill_test_3b(csv_fname: &str, svg_fname: &str) -> Result<(), Erro
     let regions = backfill_regions_3();
 
     let pitch = 0.27;
-    let x = optimize_stitches(regions, None, (pitch, pitch), None).pop().unwrap();
+    let x = optimize_stitches(regions, None, (pitch, pitch), None)
+        .pop()
+        .unwrap();
 
     println!("backfill 3 b stitch plan {:#?}", x);
 

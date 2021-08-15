@@ -163,25 +163,9 @@ pub fn tatami_rect_fancy(
         row >= end_row
     } {
         if (row % 2 == 0) == increasing_rows {
-            stitch_horiz_run2(
-                stitch_points,
-                x1,
-                x2,
-                row,
-                &plan,
-                square_sides,
-                square_sides,
-            );
+            stitch_horiz_run2(stitch_points, x1, x2, row, plan, square_sides, square_sides);
         } else {
-            stitch_horiz_run2(
-                stitch_points,
-                x2,
-                x1,
-                row,
-                &plan,
-                square_sides,
-                square_sides,
-            );
+            stitch_horiz_run2(stitch_points, x2, x1, row, plan, square_sides, square_sides);
         }
 
         if increasing_rows {

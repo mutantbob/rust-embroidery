@@ -8,30 +8,28 @@ fn coordinates_for(width: usize, height: usize) -> impl Iterator<Item = (usize, 
         .flatten()
 }
 
-struct Spiral
-{
+struct Spiral {
     width: usize,
     height: usize,
 }
 
 impl Spiral {
-    fn color_for(&self, x: usize, y: usize) -> bool
-    {
-        let cx = self.width/2;
-        let cy = self.height/2;
+    fn color_for(&self, x: usize, y: usize) -> bool {
+        let cx = self.width / 2;
+        let cy = self.height / 2;
         let radius = cx.min(cy);
 
-        let dx = x as i32-cx as i32;
-        let dy = y as i32-cy as i32;
+        let dx = x as i32 - cx as i32;
+        let dy = y as i32 - cy as i32;
 
         let theta = (dy as f32).atan2(dx as f32);
-        let r = ((dx*dx+dy*dy) as f32).sqrt();
+        let r = ((dx * dx + dy * dy) as f32).sqrt();
 
-        let q = r/3.-theta + 10.;
+        let q = r / 3. - theta + 10.;
 
         use std::f32::consts::PI;
 
-        r>=radius as f32 || q%(PI*2.)<(PI*1.)
+        r >= radius as f32 || q % (PI * 2.) < (PI * 1.)
     }
 }
 
@@ -44,20 +42,26 @@ fn main() -> Result<(), std::io::Error> {
 
     let x_scale = 0.4;
     let y_scale = 0.4;
-    baste_canyon(width, height, &img, x_scale, y_scale);
+    baste_canyon(width, height, &img, x_scale, y_scale)?;
 
     Ok(())
 }
 
-
-fn baste_canyon(width: usize, height: usize, img: &BoolImage, x_scale: f32, y_scale: f32)
-->Result<(), std::io::Error>
-{
+fn baste_canyon(
+    width: usize,
+    height: usize,
+    img: &BoolImage,
+    x_scale: f32,
+    y_scale: f32,
+) -> Result<(), std::io::Error> {
     let m1 = (width as f32 / 2. - 2., height as f32 / 2.);
-    println!("start color {}", img[(m1.0.floor() as i32, m1.1.floor() as i32)]);
+    println!(
+        "start color {}",
+        img[(m1.0.floor() as i32, m1.1.floor() as i32)]
+    );
     let result = BasteCanyonOptimizer::bridge_baste_to_flood(
         &[m1],
-        &img,
+        img,
         (x_scale, y_scale),
         ((width - 1) as f32 * x_scale, (height - 1) as f32 * -y_scale),
     );
@@ -70,27 +74,18 @@ fn baste_canyon(width: usize, height: usize, img: &BoolImage, x_scale: f32, y_sc
     )?;
     es.set_svg_auto()?;
 
-    es.stitch_multi_iter(
-        result,
-        false,
-    )
+    es.stitch_multi_iter(result, false)
 }
 
 fn paint_spiral(width: usize, height: usize) -> BoolImage {
-    let spiral = Spiral {
-        width,
-        height
-    };
+    let spiral = Spiral { width, height };
     let pixels = coordinates_for(width, height)
-        .map(|(x, y)| {
-            spiral.color_for(x, y)
-        })
+        .map(|(x, y)| spiral.color_for(x, y))
         .collect::<Vec<_>>();
 
-    let img = BoolImage {
+    BoolImage {
         width: width as i32,
         height: height as i32,
         pixels,
-    };
-    img
+    }
 }
