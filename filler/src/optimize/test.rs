@@ -2138,7 +2138,7 @@ fn test_stitch_subset() {
     {
         let x = FloodStitchPlan2::stitch_subset(&points, 3, 3);
 
-        assert_eq!(x.len(), 0);
+        assert_eq!(x.len(), 1);
     }
 }
 

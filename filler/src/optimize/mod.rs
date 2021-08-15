@@ -755,7 +755,7 @@ impl FloodStitchPlan2 {
                 rval.reverse();
                 rval
             }
-            Ordering::Equal => vec![],
+            Ordering::Equal => vec![points[start]],
             Ordering::Greater => Vec::from(&points[start..end_inclusive + 1]),
         }
     }
