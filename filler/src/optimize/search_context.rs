@@ -396,10 +396,14 @@ impl SearchContext {
                 for nq in old.iter() {
                     match nq {
                         Node::A(roots2, things2) => {
-                            rval.extend(self.sorted_by_crack_multi(
-                                candidates_callback(roots2, things2, region, other_idx),
-                                region,
-                            ));
+                            let raw_candidates =
+                                candidates_callback(roots2, things2, region, other_idx);
+                            let sorted_candidates =
+                                self.sorted_by_crack_multi(raw_candidates, region);
+                            let filtered = sorted_candidates
+                                .into_iter()
+                                .filter(|candidate| self.legal_children(candidate, region));
+                            rval.extend(filtered);
                         }
                         Node::Void => panic!("how?"),
                         Node::Illegal => {
@@ -698,6 +702,7 @@ impl SearchContext {
         increasing: bool,
     ) -> Vec<usize> {
         let cracks = self.cracks_for(sequence, plans, tgt_region.min_row);
+        //let cracks = cracks.as_slice();
         let mut replacement_above = (0..sequence.len()).collect::<Vec<_>>();
         let compare_crack_index = |a: &usize, b: &usize| {
             let crack_a: Crack = cracks[*a].0;
@@ -727,6 +732,76 @@ impl SearchContext {
             println!("sorted {:#?}", rval)
         }
         rval
+    }
+
+    pub fn legal_children(&self, node: &Node, region: usize) -> bool {
+        match node {
+            Node::A(_roots, plans) => {
+                let curr_plan = plans[region].as_ref().unwrap();
+
+                let above: Option<&[usize]> = curr_plan
+                    .children
+                    .as_option()
+                    .map(|children| children.above.as_slice());
+                let above: Option<&[usize]> = if curr_plan.row_increasing {
+                    above
+                } else {
+                    // the last one is allowed to tail-escape, so don't check it
+                    above
+                        .and_then(|above| above.split_last())
+                        .map(|(_omega, early)| early)
+                };
+
+                if let Some(above) = above {
+                    for (i, child_region) in above.iter().enumerate() {
+                        if !plans[*child_region].as_ref().unwrap().row_increasing {
+                            if false {
+                                println!(
+                                    "above[{}/{}] reject illegal stitch-out; parent.row_increasing {}",
+                                    i,
+                                    curr_plan.children.as_option().unwrap().above.len(),
+                                    curr_plan.row_increasing
+                                );
+                            }
+                            return false;
+                        }
+                    }
+                }
+
+                let below: Option<&[usize]> = curr_plan
+                    .children
+                    .as_option()
+                    .map(|children| children.below.as_slice());
+                let below: Option<&[usize]> = if curr_plan.row_increasing {
+                    // the last one is allowed to tail-escape, so don't check it
+                    below
+                        .and_then(|below| below.split_last())
+                        .map(|(_omega, early)| early)
+                } else {
+                    below
+                };
+
+                if let Some(below) = below {
+                    for (i, child_region) in below.iter().enumerate() {
+                        if plans[*child_region].as_ref().unwrap().row_increasing {
+                            if false {
+                                println!(
+                                    "below[{}/{}] reject illegal stitch-out; parent.row_increasing {}",
+                                    i,
+                                    curr_plan.children.as_option().unwrap().below.len(),
+                                    curr_plan.row_increasing
+                                );
+                            }
+                            return false;
+                        }
+                    }
+                }
+
+                true
+            }
+            Node::Illegal => true,
+            _ => panic!("impossible candidate {:?}", node),
+        }
     }
 
     pub fn clear_cache(&self) {

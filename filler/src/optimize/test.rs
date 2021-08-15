@@ -446,9 +446,17 @@ fn test_neighbors_8() {
     );
     let neighbors = ctx.neighbors_of(&node1);
 
-    assert_eq!(neighbors.len(), 4);
+    //dump_neighbors_to_text_files(&neighbors);
 
-    assert_region_both_directions(&neighbors, 2);
+    if false {
+        assert_eq!(neighbors.len(), 4);
+        // only possible if region sequences are possible that don't match the left_to_right (old expensive A* neighbor scheme)
+        assert_region_both_directions(&neighbors, 2);
+    } else {
+        assert_eq!(neighbors.len(), 2);
+        // bulk_neighbors sorts the children, so some things are impossible
+        assert_region_row_direction(&neighbors, 2, true);
+    }
 }
 
 /// scenario: r0 is row-decreasing.  r1 is a sliver; r0 is below, so not a stitch-out
@@ -1966,20 +1974,9 @@ fn test_sliver_neighbor_1() {
             if false {
                 assert_eq!(node2[1].as_ref().unwrap().children, AdjacentRegion::None)
             } else {
-                let node2_1_children = node2[1]
-                    .as_ref()
-                    .unwrap()
-                    .children
-                    .as_option()
-                    .unwrap();
-                let below = node2_1_children
-                    .below
-                    .as_slice()
-                    .eq(&[2]);
-                let above = node2_1_children
-                    .above
-                    .as_slice()
-                    .eq(&[0]);
+                let node2_1_children = node2[1].as_ref().unwrap().children.as_option().unwrap();
+                let below = node2_1_children.below.as_slice().eq(&[2]);
+                let above = node2_1_children.above.as_slice().eq(&[0]);
                 assert!(above || below);
             }
 
@@ -3093,18 +3090,9 @@ fn test_problem_potter_3() {
                     }
                 }
 
-                let plan1_children = plans[1]
-                    .as_ref()
-                    .unwrap()
-                    .children
-                    .as_option()
-                    .unwrap();
-                let aboves = plan1_children
-                    .above
-                    .as_slice();
-                let belows = plan1_children
-                    .below
-                    .as_slice();
+                let plan1_children = plans[1].as_ref().unwrap().children.as_option().unwrap();
+                let aboves = plan1_children.above.as_slice();
+                let belows = plan1_children.below.as_slice();
                 println!("aboves {:?} ; belows {:?}", aboves, belows);
                 assert!(
                     (aboves.eq(&[0, 2]) && belows.eq(&[])) || (aboves.eq(&[]) && belows.eq(&[3]))
