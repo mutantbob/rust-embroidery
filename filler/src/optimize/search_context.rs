@@ -72,6 +72,16 @@ impl<'a> Hash for RefCostKey<'a> {
 
 //
 
+pub struct AlgorithmParameters {
+    pub bulk_add: bool,
+}
+
+impl Default for AlgorithmParameters {
+    fn default() -> Self {
+        AlgorithmParameters { bulk_add: true }
+    }
+}
+
 /// this object provides context for the A* optimization search,
 /// allowing the individual nodes to occupy less RAM because they only have indices
 /// instead of entire copies of FloodStitchRegion.
@@ -82,6 +92,7 @@ pub struct SearchContext {
     cost_cache: RefCell<DualKeyHashMap<CostKey, PlanCostLog>>,
     cache_hit_count: RefCell<usize>,
     pub left_to_right_options: Vec<bool>,
+    pub algo: AlgorithmParameters,
 }
 
 impl SearchContext {
@@ -97,6 +108,7 @@ impl SearchContext {
             cost_cache: RefCell::new(Default::default()),
             cache_hit_count: RefCell::new(0),
             left_to_right_options: vec![true, false],
+            algo: AlgorithmParameters::default(),
         }
     }
 
@@ -160,7 +172,7 @@ impl SearchContext {
         let rval = match node {
             Node::Void => self.all_starting_options(),
             Node::A(roots, things) => {
-                let rval = if true {
+                let rval = if self.algo.bulk_add {
                     self.neighbors_bulk(roots, things)
                 } else {
                     self.neighbors_granular(roots, things)
@@ -241,28 +253,22 @@ impl SearchContext {
         }
     }
 
-    fn all_starting_options(&self) -> Vec<(Node, Cost)> {
+    pub fn all_starting_options(&self) -> Vec<(Node, Cost)> {
         let mut rval: Vec<(Node, Cost)> = Vec::with_capacity(self.regions.len() * 4);
 
         for region in 0..self.regions.len() {
-            for l2r in std::iter::once(true) {
+            for l2r in [false, true] {
                 for row_increasing in [false, true].iter() {
                     let plans: Vec<Option<RegionPlanCandidate>> =
                         first_neighbor(region, self.regions.len(), *row_increasing, l2r);
-                    let cost = match self.start_xy {
-                        None => Cost::zero(),
-                        Some(xy) => {
-                            let xy2 = self.first_stitch_point(region, &plans);
-                            //println!("first_stitch_point = {:?} for\n{:#?}\n{:#?}", xy2, &plans[region], &self.regions[region]);
-                            //let xy2 = (xy2.0*self.params.scale_x, xy2.1 * self.params.scale_y);
-                            let dx = xy.0 - xy2.0;
-                            let dy = xy.1 - xy2.1;
-                            let dist = L2(dx, dy);
-                            //println!("cost r{} {:?} .. {:?} = {}", region, xy, xy2, dist);
-                            Cost::from(dist)
-                        }
-                    };
-                    rval.push((Node::A(vec![region], plans), cost));
+                    let (cost, _end_xy) = self.cost_for_one(
+                        region,
+                        CanyonGeometryPlus::None,
+                        &plans,
+                        &mut Narrator::none(),
+                    );
+                    let node = Node::A(vec![region], plans);
+                    rval.push((node, cost.into()));
                 }
             }
         }
@@ -408,7 +414,8 @@ impl SearchContext {
                                 self.sorted_by_crack_multi(raw_candidates, region);
                             let filtered = sorted_candidates
                                 .into_iter()
-                                .filter(|candidate| Self::legal_children(candidate, region));
+                                .filter(|candidate| Self::legal_children(candidate, region))
+                                .filter(|candidate| Self::legal_roots(candidate));
                             rval.extend(filtered);
                         }
                         Node::Void => panic!("how?"),
@@ -463,6 +470,16 @@ impl SearchContext {
 
                     new_parent.children = new_chain;
 
+                    let bifurcate_uncracked =
+                        SearchContext::will_bifurcate_uncracked(parent, new_parent);
+
+                    if bifurcate_uncracked {
+                        rval.push(Node::A(Vec::from(roots), tmp.clone()));
+                        let new_parent = tmp[region].as_mut().unwrap();
+                        new_parent.children = AdjacentRegion::FirstUncracked(
+                            new_parent.children.as_option().unwrap().clone(),
+                        );
+                    }
                     rval.push(Node::A(Vec::from(roots), tmp));
                 }
             } else if already_tail_escape {
@@ -470,6 +487,34 @@ impl SearchContext {
             }
         }
         rval
+    }
+
+    pub fn will_bifurcate_uncracked(
+        orig_parent: &RegionPlanCandidate,
+        new_parent: &RegionPlanCandidate,
+    ) -> bool {
+        let new_first_chain_is_empty = if orig_parent.row_increasing {
+            &new_parent.children.as_option().unwrap().above
+        } else {
+            &new_parent.children.as_option().unwrap().below
+        }
+        .is_empty();
+
+        let old_first_empty = match &orig_parent.children {
+            AdjacentRegion::None => true,
+            AdjacentRegion::FirstUncracked(children) | AdjacentRegion::Regular(children) => {
+                let old_first_chain = if orig_parent.row_increasing {
+                    &children.above
+                } else {
+                    &children.below
+                };
+                old_first_chain.is_empty()
+            }
+        };
+
+        //println!("old_first_empty {}; new_first_empty {}", old_first_empty, new_first_chain_is_empty);
+
+        old_first_empty && !new_first_chain_is_empty
     }
 
     fn possible_appends_below(
@@ -483,7 +528,7 @@ impl SearchContext {
                     below: vec![other_idx],
                 };
                 vec![
-                    AdjacentRegion::FirstUncracked(inner.clone()),
+                    //AdjacentRegion::FirstUncracked(inner.clone()),
                     AdjacentRegion::Regular(inner),
                 ]
             }
@@ -600,11 +645,21 @@ impl SearchContext {
                 for new_above in Self::possible_appends_above(other_idx, parent) {
                     let mut tmp = Vec::from(things); //things.clone();
                     tmp[other_idx] = Some(other_candidate.clone());
-                    let parent = tmp[region].as_mut().unwrap();
-                    // XXX what if multiple regions stitch out instead of the final one stitching out?
-                    parent.children = new_above;
+                    let mut new_parent = tmp[region].as_mut().unwrap();
 
-                    rval.push(Node::A(roots.to_owned(), tmp));
+                    new_parent.children = new_above;
+
+                    let bifurcate_uncracked =
+                        SearchContext::will_bifurcate_uncracked(parent, new_parent);
+
+                    if bifurcate_uncracked {
+                        rval.push(Node::A(Vec::from(roots), tmp.clone()));
+                        let new_parent = tmp[region].as_mut().unwrap();
+                        new_parent.children = AdjacentRegion::FirstUncracked(
+                            new_parent.children.as_option().unwrap().clone(),
+                        );
+                    }
+                    rval.push(Node::A(Vec::from(roots), tmp));
                 }
             } else if already_tail_escape {
                 rval.push(Node::Illegal)
@@ -624,7 +679,7 @@ impl SearchContext {
                     below: vec![],
                 };
                 vec![
-                    AdjacentRegion::FirstUncracked(inner.clone()),
+                    //AdjacentRegion::FirstUncracked(inner.clone()),
                     AdjacentRegion::Regular(inner),
                 ]
             }
@@ -812,6 +867,17 @@ impl SearchContext {
         true
     }
 
+    pub fn legal_roots(node: &Node) -> bool {
+        match node {
+            Node::A(roots, plans) => {
+                let last_root = roots.last().unwrap();
+                !matches!(plans[*last_root].as_ref().unwrap().children, AdjacentRegion::FirstUncracked(_))
+            }
+            Node::Illegal => false,
+            _ => panic!("impossible candidate {:?}", node),
+        }
+    }
+
     pub fn clear_cache(&self) {
         let mut cost_cache = self.cost_cache.borrow_mut();
         cost_cache.clear();
@@ -854,6 +920,13 @@ impl SearchContext {
         }*/
         cost_cache.insert(key.into_value(), rval.clone());
         rval
+    }
+
+    pub fn cost_for_node(&self, node: &Node) -> PlanCostLog {
+        match node {
+            Node::A(roots, plans) => self.cost_for(roots, plans),
+            _ => PlanCostLog::Prefix(0.0),
+        }
     }
 
     fn cost_for_tail_recursive(

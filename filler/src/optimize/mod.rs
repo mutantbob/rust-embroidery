@@ -264,6 +264,13 @@ impl From<PlanCostLog> for f32 {
     }
 }
 
+impl From<PlanCostLog> for Cost {
+    fn from(arg: PlanCostLog) -> Self {
+        let cost: f32 = arg.into();
+        Self::new(cost)
+    }
+}
+
 //
 
 #[derive(Debug, Clone)]

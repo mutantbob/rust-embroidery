@@ -1,14 +1,14 @@
 use crate::canyon_navigator::CanyonGeometryPlus;
 use crate::canyon_params::CanyonParams;
 use crate::flood_fill::test::{rectangular_pixel_run, tatami4};
-use crate::flood_fill::FloodStitchRegion;
+use crate::flood_fill::{FloodStitchRegion, ScaleInfo};
 use crate::flood_stitch_plan::StitchTreeNode;
 use crate::optimize::search_context::SearchContext;
-use crate::optimize::AdjacentRegion::FirstUncracked;
 use crate::optimize::{
     convert, left_to_right_for_row, optimize_stitches, zip_weirdly, AdjacentRegion, Cost,
     FloodStitchPlan2, Node, RegionPlanCandidate, StitchNeighbors,
 };
+use crate::svg_diag::SVGRegionDebug;
 use crate::{Narrator, StitchFillPlan};
 use assert_approx_eq::assert_approx_eq;
 use embroidery_stitcher::{EmbroideryStitcher, StitchSink, ThreadColor};
@@ -529,7 +529,7 @@ fn test_neighbors_1() {
 
     //dump_neighbors_to_text_files(&neighbors);
 
-    assert_eq!(neighbors.len(), 8);
+    assert_eq!(neighbors.len(), 4);
 
     assert_region_both_directions(&neighbors, 1);
 }
@@ -552,7 +552,7 @@ fn test_neighbors_2() {
     );
     let neighbors = ctx.neighbors_of(&node1);
 
-    assert_eq!(neighbors.len(), 8);
+    assert_eq!(neighbors.len(), 4);
 
     assert_region_both_directions(&neighbors, 0);
 
@@ -589,7 +589,7 @@ fn test_neighbors_3() {
 
     //dump_neighbors_to_text_files(&neighbors);
 
-    assert_eq!(neighbors.len(), 4);
+    assert_eq!(neighbors.len(), 2);
 
     assert_region_row_direction(&neighbors, 1, false);
 }
@@ -601,11 +601,9 @@ where
     for (i, n) in neighbors.into_iter().enumerate() {
         use std::fs::File;
         use std::io::Write;
-        let _ = writeln!(
-            File::create(&format!("/tmp/n{}.txt", i)).unwrap(),
-            "{:#?}",
-            n.0
-        );
+        let ofname = format!("/tmp/n{}.txt", i);
+        let _ = writeln!(File::create(&ofname).unwrap(), "{:#?}", n.0);
+        println!("wrote {}", ofname);
     }
 }
 
@@ -624,7 +622,9 @@ fn test_neighbors_4() {
     );
     let neighbors = ctx.neighbors_of(&node1);
 
-    assert_eq!(neighbors.len(), 4);
+    //dump_neighbors_to_text_files(&neighbors);
+
+    assert_eq!(neighbors.len(), 2);
 
     assert_region_row_direction(&neighbors, 1, true);
 }
@@ -641,7 +641,8 @@ fn test_neighbors_5() {
         FloodStitchRegion::new(&rectangular_pixel_run(0, 1, 10, 12)),
     ];
 
-    let ctx = SearchContext::for_testing(regions);
+    let mut ctx = SearchContext::for_testing(regions);
+    ctx.algo.bulk_add = false;
 
     let node1: Node = Node::A(
         vec![0],
@@ -723,7 +724,8 @@ fn test_neighbors_7() {
         FloodStitchRegion::new(&rectangular_pixel_run(13, 15, 7, 10)),
     ];
 
-    let ctx = SearchContext::for_testing(regions);
+    let mut ctx = SearchContext::for_testing(regions);
+    ctx.algo.bulk_add = false;
 
     let node1: Node = Node::A(
         vec![0],
@@ -821,7 +823,7 @@ fn test_neighbors_9() {
 
     let neighbors = ctx.neighbors_of(&node0);
 
-    assert_eq!(neighbors.len(), 4);
+    assert_eq!(neighbors.len(), 2);
 
     for (node, _cost) in neighbors {
         match node {
@@ -1050,35 +1052,28 @@ mod test_sorted_neighbors {
             if let Node::A(_roots, plans) = node {
                 let plan0 = plans[0].as_ref().unwrap();
 
-                let match_above = plan0
-                    .children
-                    .as_option()
-                    .unwrap()
-                    .above
-                    .as_slice()
-                    .eq(above_if_exist);
-                let match_below = plan0
-                    .children
-                    .as_option()
-                    .unwrap()
-                    .below
-                    .as_slice()
-                    .eq(below_if_exist);
+                let children0 = plan0.children.as_option().unwrap();
+                let match_above = children0.above.as_slice().eq(above_if_exist);
+                let match_below = children0.below.as_slice().eq(below_if_exist);
                 assert!(
                     match_above || match_below,
                     "bad above or below {:?}, {:?}",
-                    plan0.children.as_option().unwrap().above,
-                    plan0.children.as_option().unwrap().below
+                    children0.above,
+                    children0.below
                 );
             }
         }
+
+        //
 
         let (win_path, _cost) = ctx.astar_starting_at(&node0).unwrap();
 
         let plan = ctx.node_to_plan(win_path.last().unwrap().clone());
 
+        if 1 != plan.len() {
+            println!("{:#?}", plan);
+        }
         assert_eq!(1, plan.len());
-        println!("{:#?}", plan);
 
         let scale = 0.2;
         let canyon_params = CanyonParams {
@@ -1109,6 +1104,7 @@ mod test_sorted_neighbors {
     #[test]
     fn test_sorted_neighbors_20() {
         let assertions = [
+            StitchesDirection(true),
             SubRegion(1),
             StitchesDirection(true),
             SubRegion(2),
@@ -1194,7 +1190,7 @@ mod test_sorted_neighbors {
             CrackAssertion::assert_matches(
                 &tree.nodes,
                 &[
-                    //StitchesDirection(true),
+                    StitchesDirection(true),
                     SubRegion(4),
                     StitchesDirection(true),
                     SubRegion(5),
@@ -1244,7 +1240,7 @@ mod test_sorted_neighbors {
     #[test]
     fn test_sorted_neighbors_30() {
         let assertions = [
-            //StitchesDirection(true),
+            StitchesDirection(true),
             SubRegion(4),
             StitchesDirection(true),
             SubRegion(1),
@@ -1921,7 +1917,7 @@ fn test_exclusive_first_uncracked_1() {
         mask = mask | if uncracked { 1 } else { 2 };
     }
 
-    assert_eq!(mask, /*2*/ 3);
+    assert_eq!(mask, 2 /*3*/);
 }
 
 #[test]
@@ -2012,7 +2008,7 @@ fn test_exclusive_first_uncracked_4() {
         mask = mask | if uncracked { 1 } else { 2 };
     }
 
-    assert_eq!(mask, 3);
+    assert_eq!(mask, 2);
 }
 
 #[test]
@@ -2556,16 +2552,49 @@ fn test_problem_1() {
         },
     ];
 
+    let scale_x = 0.27;
+    let scale_y = 0.27;
+
+    SVGRegionDebug::dump_regions(
+        &regions,
+        "/tmp/regions.svg",
+        &Some(ScaleInfo {
+            x: scale_x,
+            y: scale_y,
+        }),
+    )
+    .unwrap();
+
     let mut ctx = SearchContext::for_testing(regions);
     ctx.start_xy = Some((0., 0.));
 
-    let (mut nodes, _cost) = ctx.astar().unwrap();
+    let (mut nodes, _cost) = ctx
+        .astar_starting_at(&Node::A(
+            vec![1],
+            vec![
+                None,
+                Some(RegionPlanCandidate::blank(1, true, true, false)),
+                None,
+                None,
+            ],
+        ))
+        .unwrap();
 
     let win = nodes.pop().unwrap();
 
-    let scale_x = 0.27;
-    let scale_y = 0.27;
+    //
+
+    if true {
+        let cost1: f32 = ctx.cost_for_node(&win).into();
+    }
+
+    //
+
     let stitch_fill_plan: StitchFillPlan = tatami4(scale_y);
+
+    let plans = ctx.node_to_plan(win.clone());
+    println!("plans: {:#?}", plans);
+    dump_stitch_plans(plans, "/tmp/test_problem_1.csv", &ctx.params).unwrap();
 
     match win {
         Node::A(roots, plans) => {
@@ -2594,11 +2623,11 @@ fn test_problem_1() {
                 StitchTreeNode::SubRegion(root, tree) => {
                     assert_eq!(1 /*2*/, root);
                     //assert_eq!(6, tree.nodes.len());
-                    let tail = tree.nodes.first().unwrap();
+                    let tail = tree.nodes.last().unwrap();
 
                     match tail {
                         StitchTreeNode::SubRegion(root2, _tree2) => {
-                            assert_eq!(0 /*1*/, *root2);
+                            assert_eq!(2 /*0*/ /*1*/, *root2);
                         }
                         _ => {
                             println!("BAD stitch tree tail is {:#?}", tail);
@@ -3258,9 +3287,6 @@ fn test_problem_potter_2() {
 
 #[test]
 fn test_sequencing_1() {
-    use std::fs::File;
-    use std::io::Write;
-
     let r0 = FloodStitchRegion {
         min_row: 10,
         row_count: 1,
@@ -3312,8 +3338,25 @@ fn test_sequencing_1() {
 
     println!("nodes {:#?}", candidates);
 
-    writeln!(File::create("/tmp/a.txt").unwrap(), "{:#?}", candidates[0]).unwrap();
-    writeln!(File::create("/tmp/b.txt").unwrap(), "{:#?}", candidates[1]).unwrap();
+    dump_neighbors_to_text_files(&candidates);
+
+    for (node, _cost) in &candidates {
+        match node {
+            Node::A(_roots, plans) => {
+                assert_eq!(
+                    vec![2, 3, 1],
+                    plans[0]
+                        .as_ref()
+                        .unwrap()
+                        .children
+                        .as_option()
+                        .unwrap()
+                        .above
+                );
+            }
+            _ => panic!("should have been Node::A, not {:?}", node),
+        }
+    }
 }
 
 #[test]
@@ -3636,7 +3679,7 @@ fn test_problem_potter_4() {
             this_region: 2,
             row_increasing: true,
             left_to_right0: true,
-            children: FirstUncracked(StitchNeighbors {
+            children: AdjacentRegion::Regular(StitchNeighbors {
                 above: vec![1, 4],
                 below: if false { vec![5, 7] } else { vec![] },
             }),
@@ -3710,7 +3753,7 @@ mod candidate_impossible {
     use crate::flood_fill::test::rectangular_pixel_run;
     use crate::flood_fill::FloodStitchRegion;
     use crate::optimize::search_context::SearchContext;
-    use crate::optimize::RegionPlanCandidate;
+    use crate::optimize::{AdjacentRegion, RegionPlanCandidate, StitchNeighbors};
 
     #[test]
     fn test_candidate_impossible_1() {
@@ -3854,8 +3897,8 @@ mod candidate_impossible {
             FloodStitchRegion::new(&rectangular_pixel_run(0, 100, 10, 20)),
         ];
 
-        let things = vec![None, Some(RegionPlanCandidate::blank(0, false, true, true))];
-        let parent = things[1].as_ref().unwrap();
+        let things = vec![Some(RegionPlanCandidate::blank(0, false, true, true)), None];
+        let parent = things[0].as_ref().unwrap();
         {
             let other_candidate = RegionPlanCandidate::blank(1, true, true, false);
 
