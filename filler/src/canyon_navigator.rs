@@ -351,15 +351,6 @@ impl CanyonGeometryPlus {
             self
         }
     }
-
-    pub(crate) fn is_below(&self, other_row: i32) -> bool {
-        match self {
-            CanyonGeometryPlus::None => true,
-            CanyonGeometryPlus::Start(_) => true,
-            CanyonGeometryPlus::Complex(_, geom) => geom.min_row > other_row,
-        }
-    }
-
     /// return a CanyonGeometryPlus with `region` at the start (lesser row/y) and geometry from `self` at the end (greater row/y)
     /// `row_increasing` should be true.  The resulting canyon will be stitched from greater Y to lesser Y.
     pub fn combine_canyon_prelude_forward(

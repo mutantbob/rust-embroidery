@@ -665,6 +665,8 @@ fn test_neighbors_5() {
 
     // region 2 counts as discontiguous, this is going to cause problems
 
+    //dump_neighbors_to_text_files(&neighbors);
+
     for (node, _cost) in neighbors {
         if let Node::Illegal = node {
             // hooray
@@ -3706,7 +3708,8 @@ fn test_problem_potter_4() {
 
     let neighbors = ctx.neighbors_of(&node);
 
-    //println!("neighbors {:#?}", neighbors);
+    //dump_neighbors_to_text_files(&neighbors);
+
     for (node, _cost) in neighbors {
         match node {
             Node::A(_roots, plans) => {
@@ -3915,6 +3918,192 @@ mod candidate_impossible {
             assert!(!impossible);
             assert!(!already_tail_escape);
         }
+    }
+
+    fn check_candidate_impossible3(
+        parent_row_increasing: bool,
+        already_below: bool,
+        already_row_increasing: bool,
+        new_row_increasing: bool,
+        //    expected_impossible: expr, expected_already_tail_escape:expr
+    ) -> (bool, bool) {
+        let regions = vec![
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 100, 0, 10)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 100, 10, 20)),
+            FloodStitchRegion::new(&rectangular_pixel_run(0, 100, 20, 30)),
+        ];
+
+        let (rpc0, rpc2, children, other_candidate) = if already_below {
+            let rpc0 = RegionPlanCandidate::blank(0, new_row_increasing, true, false);
+            let rpc2 = RegionPlanCandidate::blank(2, already_row_increasing, true, false);
+
+            (
+                None,
+                Some(rpc2),
+                AdjacentRegion::Regular(StitchNeighbors {
+                    above: vec![],
+                    below: vec![2],
+                }),
+                rpc0,
+            )
+        } else {
+            let rpc0 = RegionPlanCandidate::blank(0, already_row_increasing, true, false);
+            let rpc2 = RegionPlanCandidate::blank(2, new_row_increasing, true, false);
+
+            (
+                Some(rpc0),
+                None,
+                AdjacentRegion::Regular(StitchNeighbors {
+                    above: vec![0],
+                    below: vec![],
+                }),
+                rpc2,
+            )
+        };
+        let rpc1 = RegionPlanCandidate {
+            this_region: 1,
+            row_increasing: parent_row_increasing,
+            left_to_right0: false,
+            children: children,
+            tail_escape_forbidden: false,
+        };
+
+        let plans = vec![rpc0, Some(rpc1.clone()), rpc2];
+
+        let parent = plans[1].as_ref().unwrap();
+
+        //println!("other candidate {:?}", &other_candidate);
+
+        SearchContext::candidate_impossible(parent, &plans, &other_candidate, &regions)
+    }
+
+    #[test]
+    fn test_candidate_impossible3_a() {
+        assert_eq!(
+            check_candidate_impossible3(false, false, false, false),
+            (false, true)
+        );
+    }
+
+    /* illegal stitch-out
+    #[test]
+    fn test_candidate_impossible3_b() {
+        assert_eq!(check_candidate_impossible3(false, false, false, true), (false, false));
+    }*/
+
+    #[test]
+    fn test_candidate_impossible3_c() {
+        assert_eq!(
+            check_candidate_impossible3(false, false, true, false),
+            (false, false)
+        );
+    }
+
+    #[test]
+    fn test_candidate_impossible3_d() {
+        assert_eq!(
+            check_candidate_impossible3(false, false, true, true),
+            (true, false)
+        );
+    }
+
+    #[test]
+    fn test_candidate_impossible3_e() {
+        assert_eq!(
+            check_candidate_impossible3(false, true, false, false),
+            (false, false)
+        );
+    }
+
+    #[test]
+    fn test_candidate_impossible3_f() {
+        assert_eq!(
+            check_candidate_impossible3(false, true, false, true),
+            (false, false)
+        );
+    }
+
+    /* illegal stitch-out
+    #[test]
+    fn test_candidate_impossible3_g() {
+        assert_eq!(
+            check_candidate_impossible3(false, true, true, false),
+            (false, false)
+        );
+    }
+
+    #[test]
+    fn test_candidate_impossible3_h() {
+        assert_eq!(
+            check_candidate_impossible3(false, true, true, true),
+            (false, false)
+        );
+    }*/
+
+    /* illegal stitch-out
+    #[test]
+    fn test_candidate_impossible3_i() {
+        assert_eq!(
+            check_candidate_impossible3(true, false, false, false),
+            (false, false)
+        );
+    }
+
+    #[test]
+    fn test_candidate_impossible3_j() {
+        assert_eq!(
+            check_candidate_impossible3(true, false, false, true),
+            (false, false)
+        );
+    }*/
+
+    #[test]
+    fn test_candidate_impossible3_k() {
+        assert_eq!(
+            check_candidate_impossible3(true, false, true, false),
+            (false, false)
+        );
+    }
+
+    #[test]
+    fn test_candidate_impossible3_l() {
+        assert_eq!(
+            check_candidate_impossible3(true, false, true, true),
+            (false, false)
+        );
+    }
+
+    #[test]
+    fn test_candidate_impossible3_m() {
+        assert_eq!(
+            check_candidate_impossible3(true, true, false, false),
+            (true, false)
+        );
+    }
+
+    #[test]
+    fn test_candidate_impossible3_n() {
+        assert_eq!(
+            check_candidate_impossible3(true, true, false, true),
+            (false, false)
+        );
+    }
+
+    /* illegal stitch-out
+    #[test]
+    fn test_candidate_impossible3_o() {
+        assert_eq!(
+            check_candidate_impossible3(true, true, true, false),
+            (false, true)
+        );
+    }*/
+
+    #[test]
+    fn test_candidate_impossible3_p() {
+        assert_eq!(
+            check_candidate_impossible3(true, true, true, true),
+            (false, true)
+        );
     }
 }
 

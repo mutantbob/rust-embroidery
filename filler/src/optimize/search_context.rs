@@ -16,7 +16,6 @@ use crate::svg_diag::CanyonDiagnostic;
 use crate::svg_diag::SVGCanyonDiagram;
 use crate::{FloodStitchPlan2, Narrator};
 use pathfinding::directed::astar::astar;
-use pathfinding::num_traits::Zero;
 use std::cell::RefCell;
 use std::hash::{Hash, Hasher};
 
@@ -415,7 +414,7 @@ impl SearchContext {
                             let filtered = sorted_candidates
                                 .into_iter()
                                 .filter(|candidate| Self::legal_children(candidate, region))
-                                .filter(|candidate| Self::legal_roots(candidate));
+                                .filter(|candidate| Self::legal_last_root(candidate));
                             rval.extend(filtered);
                         }
                         Node::Void => panic!("how?"),
@@ -438,7 +437,7 @@ impl SearchContext {
             .collect()
     }
 
-    fn maybe_add_below(
+    pub fn maybe_add_below(
         &self,
         roots: &[usize],
         things: &[Option<RegionPlanCandidate>],
@@ -569,13 +568,24 @@ impl SearchContext {
             regions[parent.this_region].min_row < regions[other_candidate.this_region].min_row;
         //println!("candidate_below {}", candidate_below);
 
-        let already_tail_escape = if let Some(&last_idx_after) = last_child {
+        let candidate_after = parent.row_increasing == candidate_below;
+        let already_tail_escape = //candidate_after &&
+            if let Some(&last_idx_after) = last_child {
             let last_after: &RegionPlanCandidate = things[last_idx_after].as_ref().unwrap();
             //println!("last_after.row_increasing {:?}", last_after.row_increasing);
-            last_after.row_increasing == candidate_below
+            last_after.row_increasing == parent.row_increasing
         } else {
             false
         };
+
+        if !candidate_after {
+            let impossible = candidate_below == other_candidate.row_increasing;
+            /*println!(
+                "impossible = {}=={}",
+                candidate_below, other_candidate.row_increasing
+            );*/
+            return (impossible, already_tail_escape);
+        }
 
         let pri = parent.row_increasing;
         let ocri = other_candidate.row_increasing;
@@ -604,10 +614,10 @@ impl SearchContext {
             other_candidate.row_increasing
         );*/
 
-        let impossible1 = already_tail_escape || doom1b;
+        let impossible1 = (candidate_after && already_tail_escape) || doom1b;
         /*println!(
-            "impossible1 = {} = {} || {}",
-            impossible1, already_tail_escape, doom1b
+            "impossible1 = {} = ({}&&{}) || {}",
+            impossible1, candidate_after, already_tail_escape, doom1b
         );*/
         let impossible2 = parent.tail_escape_forbidden && attempted_escape;
         /*println!(
@@ -867,11 +877,15 @@ impl SearchContext {
         true
     }
 
-    pub fn legal_roots(node: &Node) -> bool {
+    pub fn legal_last_root(node: &Node) -> bool {
         match node {
             Node::A(roots, plans) => {
                 let last_root = roots.last().unwrap();
-                !matches!(plans[*last_root].as_ref().unwrap().children, AdjacentRegion::FirstUncracked(_))
+                let illegal = matches!(
+                    plans[*last_root].as_ref().unwrap().children,
+                    AdjacentRegion::FirstUncracked(_)
+                );
+                !illegal
             }
             Node::Illegal => false,
             _ => panic!("impossible candidate {:?}", node),
