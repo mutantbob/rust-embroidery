@@ -9,7 +9,7 @@ use crate::optimize::{
     FloodStitchPlan2, Node, RegionPlanCandidate, StitchNeighbors,
 };
 use crate::svg_diag::SVGRegionDebug;
-use crate::{Narrator, StitchFillPlan};
+use crate::{Narrator, StitchFillPlan, L2};
 use assert_approx_eq::assert_approx_eq;
 use embroidery_stitcher::{EmbroideryStitcher, StitchSink, ThreadColor};
 
@@ -402,7 +402,7 @@ fn test_cost_4() {
     let ctx = SearchContext::for_testing(regions.clone());
 
     assert_eq!(
-        ctx.params.xy_for(20, 16 + 7),
+        ctx.params.xy_for(20 + 1, 16 + 7),
         plans[1]
             .as_ref()
             .unwrap()
@@ -1042,7 +1042,7 @@ mod test_sorted_neighbors {
 
         let neighbors = ctx.neighbors_of(&node0);
 
-        if true {
+        if false {
             dump_neighbors_to_text_files(
                 neighbors
                     .iter()
@@ -1345,7 +1345,10 @@ fn test_crack_cost_2() {
     )
     .unwrap();
 
-    assert_approx_eq!(cost, 1.1 + 1.36f32.sqrt())
+    assert_approx_eq!(
+        cost,
+        L2(15.0 - 10.0, 20.0 - 10.0) * 0.1 + L2(16.0 - 11.0, 10.0 - 9.0) * 0.1
+    )
 }
 
 #[test]
@@ -1385,9 +1388,10 @@ fn test_crack_cost_3() {
         &mut Narrator::none(),
     );
     assert_xy_eq!(end_xy, 0.5, -1.0);
+    //println!("{:#?}", cost);
     let cost: f32 = cost.into();
 
-    assert_approx_eq!(cost, 1.01_f32.sqrt() + 0.1)
+    assert_approx_eq!(cost, 0.1 + 1.0)
 }
 
 #[test]
@@ -1429,7 +1433,7 @@ fn test_crack_cost_4() {
     assert_xy_eq!(end_xy, 0.5, -1.0);
     let cost: f32 = cost.into();
 
-    assert_approx_eq!(cost, 1.1 + 1.25f32.sqrt())
+    assert_approx_eq!(cost, (L2(5.0, 10.0) + L2(5.0, 1.0)) * 0.1)
 }
 
 #[test]
@@ -1460,7 +1464,7 @@ fn test_cracks_1() {
     );
 
     assert_eq!(cracks.len(), 1);
-    assert_approx_eq!((cracks[0].0).0, 1.0);
+    assert_approx_eq!((cracks[0].0).0, 1.1);
 }
 
 #[test]
@@ -1523,7 +1527,7 @@ fn test_cracks_3() {
     );
 
     assert_eq!(cracks.len(), 1);
-    assert_approx_eq!((cracks[0].0).0, 1.0);
+    assert_approx_eq!((cracks[0].0).0, 1.1);
 }
 
 /// this is a stitch-out.  make sure the crack is at the start of the successor region
@@ -1617,7 +1621,7 @@ fn test_cracks_6() {
     );
 
     assert_eq!(cracks.len(), 1);
-    assert_approx_eq!((cracks[0].0).0, 1.0);
+    assert_approx_eq!((cracks[0].0).0, 1.1);
 }
 
 #[test]
@@ -1679,7 +1683,7 @@ fn test_cracks_8() {
     );
 
     assert_eq!(cracks.len(), 1);
-    assert_approx_eq!((cracks[0].0).0, 1.0);
+    assert_approx_eq!((cracks[0].0).0, 1.1);
 }
 
 #[test]
@@ -1808,10 +1812,11 @@ fn test_escape_cost_1() {
         ],
         &mut Narrator::none(),
     );
-    assert_xy_eq!(end_xy, 1.0, -1.9);
+    assert_xy_eq!(end_xy, 1.1, -1.9);
+    //println!("{:#?}", cost);
     let cost: f32 = cost.into();
 
-    assert_approx_eq!(cost, 0.02_f32.sqrt());
+    assert_approx_eq!(cost, 0.1);
 }
 
 #[test]
@@ -1841,11 +1846,11 @@ fn test_escape_cost_2() {
         ],
         &mut Narrator::none(),
     );
-    assert_xy_eq!(end_xy, 0.8, -1.9);
+    assert_xy_eq!(end_xy, 0.9, -1.9);
     println!("cost {:#?}", cost);
     let cost: f32 = cost.into();
 
-    assert_approx_eq!(cost, 0.2 + 0.02_f32.sqrt());
+    assert_approx_eq!(cost, 0.2 + 0.1);
 }
 
 #[test]
@@ -1875,11 +1880,11 @@ fn test_escape_cost_3() {
         ],
         &mut Narrator::none(),
     );
-    assert_xy_eq!(end_xy, 0.8, -1.9);
+    assert_xy_eq!(end_xy, 0.9, -1.9);
     println!("cost {:#?}", cost);
     let cost: f32 = cost.into();
 
-    assert_approx_eq!(cost, 0.8 + 0.02_f32.sqrt());
+    assert_approx_eq!(cost, 1.0);
 }
 
 #[test]
@@ -1932,6 +1937,12 @@ fn test_canyon_chain_1() {
 
         let (cost, _end_xy) = ctx.cost_for_one(2, geom, &plans, &mut Narrator::none());
         println!("canyon chain 2 cost i {:#?}", cost);
+    }
+
+    if false {
+        let floods = ctx.node_to_plan_inner(&[0], plans.to_vec());
+        println!("floods {:#?}", floods);
+        dump_stitch_plans(floods, "/tmp/test_canyon_chain_1.csv", &ctx.params).unwrap();
     }
 
     let (cost, end_xy) =
@@ -2180,7 +2191,7 @@ fn exp2() {
         ],
         &mut narrator,
     );
-    assert_xy_eq!(end_xy, 1.0, -0.9);
+    assert_xy_eq!(end_xy, (10.0 + 1.0) * 0.1, -0.9);
     let c2: f32 = c2.into();
     println!("\n\n#\n#\n#\n\n\n");
 
@@ -2203,7 +2214,7 @@ fn exp2() {
         ],
         &mut narrator,
     );
-    assert_xy_eq!(end_xy, 1.0, -0.9);
+    assert_xy_eq!(end_xy, (10.0 + 1.0) * 0.1, -0.9);
     let c3: f32 = c3.into();
 
     println!("\n\n#\n#\n#\n\n\n");
@@ -2388,7 +2399,7 @@ fn test_sliver_1() {
     ];
     let (cost, end_xy) =
         ctx.cost_for_one(1, CanyonGeometryPlus::None, &plans, &mut Narrator::none());
-    assert_xy_eq!(end_xy, 1.0, -1.0);
+    assert_xy_eq!(end_xy, 1.1, -1.0);
 
     println!("cost {:#?}", cost);
 
@@ -3439,7 +3450,7 @@ fn test_sequencing_1() {
 
     println!("nodes {:#?}", candidates);
 
-    dump_neighbors_to_text_files(&candidates);
+    //dump_neighbors_to_text_files(&candidates);
 
     for (node, _cost) in &candidates {
         match node {
@@ -3573,7 +3584,7 @@ fn test_problem_potter_3() {
 
     println!("{} options", neighbors.len());
 
-    dump_neighbors_to_text_files(&neighbors);
+    //dump_neighbors_to_text_files(&neighbors);
 
     println!("{:#?}", neighbors);
     for (root, _cost) in neighbors {

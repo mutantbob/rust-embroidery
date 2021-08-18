@@ -1011,7 +1011,10 @@ impl SearchContext {
 
         let curr_plan = regions[start_index].as_ref().unwrap();
 
-        //println!("plan[{}].row_increasing {:?}", start_index, curr_plan.row_increasing);
+        /*println!(
+            "plan[{}].row_increasing {:?}",
+            start_index, curr_plan.row_increasing
+        );*/
         if curr_plan.row_increasing {
             canyon_pre = canyon_pre.combine_canyon_prelude_forward(
                 narrator,
@@ -1020,6 +1023,10 @@ impl SearchContext {
                 curr_plan.left_to_right0,
             )
         } else {
+            /*println!(
+                "concatenate {:?}\nand{:?}  {:?}",
+                canyon_pre, curr_plan, curr_region
+            );*/
             canyon_pre = canyon_pre.combine_canyon_prelude_backward(
                 narrator,
                 curr_region,
@@ -1145,6 +1152,7 @@ impl SearchContext {
                 Self::cost_for_stitches(&stitches)
             }
         };
+        // println!("cost_for_canyon {} for {:?}", cost, canyon_pre);
         PlanCostLog::Canyon(cost)
     }
 
@@ -1176,9 +1184,9 @@ impl SearchContext {
         //println!("cracks = {:?}", cracks);
 
         let (start_col, end_col) = if left_to_right {
-            x_span
+            (x_span.0, x_span.1 + 1)
         } else {
-            (x_span.1, x_span.0)
+            (x_span.1 + 1, x_span.0)
         };
 
         let start_x = self.params.x_for_col(start_col);
@@ -1211,6 +1219,12 @@ impl SearchContext {
                 let end_xy = candidate0
                     .last_stitch_point(&self.regions[candidate0.this_region], &self.params);
 
+                /*println!("last stitch point r{} {:?}", candidate0.this_region, end_xy);
+
+                println!(
+                    "l2r {}; x_span {:?}; world_row {}",
+                    left_to_right, x_span, world_row
+                );*/
                 let next_x = self
                     .params
                     .x_for_col(if left_to_right { x_span.0 } else { x_span.1 });
@@ -1249,7 +1263,7 @@ impl SearchContext {
         let scale_x = self.params.scale_x;
         let dc2dx = |dc: i32| -> f32 { dc as f32 * scale_x };
 
-        let d1 = dc2dx(x_span.1 - x_span.0);
+        let d1 = dc2dx(x_span.1 + 1 - x_span.0);
         sum.log.push(PlanCostLog::Rollback(-d1));
 
         //println!("{}\n}}", msg);
@@ -1304,6 +1318,7 @@ impl SearchContext {
                         other_region.min_row + other_region.row_count as i32
                     }
                 };
+                //println!("cost canyon starting {}, {}", x, self.params.y_for_row(row));
                 let (cost, end_xy) = self.cost_for_one(
                     plan2.this_region,
                     CanyonGeometryPlus::Start((x, self.params.y_for_row(row))),
@@ -1317,17 +1332,21 @@ impl SearchContext {
         let crack_y = self.params.y_for_row(world_row);
         let x_span_world = (
             self.params.x_for_col(x_span.0),
-            self.params.x_for_col(x_span.1),
+            self.params.x_for_col(x_span.1 + 1),
         );
         for ((x, _dir), plan2) in cracks {
+            //println!("crack x {}", x);
             let stitch_x = x.max(x_span_world.0).min(x_span_world.1);
             let end_xy = push_subregion_cost(stitch_x, plan2, sum);
 
-            let dist = L2(x - end_xy.0, crack_y - end_xy.1);
-            //println!("cost {} for return to crack {:?} -> ({}, {})", dist, end_xy, x, crack_y);
+            let dist = L2(stitch_x - end_xy.0, crack_y - end_xy.1);
+            /*println!(
+                "cost {} for return to crack {:?} -> ({}, {})",
+                dist, end_xy, stitch_x, crack_y
+            );*/
             sum.log.push(PlanCostLog::CrackReturn(dist));
 
-            sum.check_in(*x);
+            sum.check_in(stitch_x);
         }
 
         sum.check_in(end_x);
@@ -1366,6 +1385,7 @@ impl SearchContext {
         plans: &[Option<RegionPlanCandidate>],
         world_row: i32,
     ) -> Vec<(Crack, RegionPlanCandidate)> {
+        //println!("cracks_for(\n{:?},\n {:?},\n {})", others, plans, world_row);
         others
             .iter()
             .map(|&other_idx| {
@@ -1421,7 +1441,7 @@ impl SearchContext {
         };
         let l2r = left_to_right_for_row(subrow, row_increasing, left_to_right_0);
         let x_spans = other_region.x_spans[subrow];
-        let col = if l2r { x_spans.1 } else { x_spans.0 };
+        let col = if l2r { x_spans.1 + 1 } else { x_spans.0 };
         let dir = if l2r {
             CrackDirection::OrLesser
         } else {

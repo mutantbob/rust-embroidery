@@ -556,7 +556,7 @@ impl FloodStitchPlan {
 
         let y = y_mapping(row + self.region.min_row as usize);
 
-        println!("first_stitch_point = {},{}; row={}", x, y, row);
+        //println!("first_stitch_point = {},{}; row={}", x, y, row);
 
         (x, y)
     }

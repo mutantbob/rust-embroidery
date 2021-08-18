@@ -196,8 +196,15 @@ impl RegionPlanCandidate {
             0
         };
         let x_span = &region.x_spans[last_subrow];
+        /*println!(
+            "last_stitch_point; subrow={}; ri {}; l2r0 {}; l2r {}",
+            last_subrow,
+            self.row_increasing,
+            self.left_to_right0,
+            left_to_right_for_row(last_subrow, self.row_increasing, self.left_to_right0)
+        );*/
         let col = if left_to_right_for_row(last_subrow, self.row_increasing, self.left_to_right0) {
-            x_span.1
+            x_span.1 + 1
         } else {
             x_span.0
         };
@@ -666,12 +673,12 @@ impl FloodStitchPlan2 {
                 false
             };
 
-        println!(
+        /*println!(
             "tail escape for r{} -> r {:?} = {}",
             self.tag,
             children.last().map(|r| r.tag),
             tail_escape
-        );
+        );*/
 
         let normal_cracks = if tail_escape {
             cracks.split_last().unwrap().1

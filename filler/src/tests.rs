@@ -232,7 +232,8 @@ fn test_canyon_2() {
 }
 
 pub fn dump_stitches<I>(node: I)
-    where I: IntoIterator<Item=(f32,f32)>
+where
+    I: IntoIterator<Item = (f32, f32)>,
 {
     let basename = "/tmp/x";
     dump_stitches_(node, basename)
@@ -240,7 +241,8 @@ pub fn dump_stitches<I>(node: I)
 }
 
 pub fn dump_stitches_<I>(node: I, basename: &str) -> Result<(), std::io::Error>
-    where I: IntoIterator<Item=(f32,f32)>
+where
+    I: IntoIterator<Item = (f32, f32)>,
 {
     let mut es = EmbroideryStitcher::new(
         vec![ThreadColor::new(1, 0, 0, 255, "blue")],
