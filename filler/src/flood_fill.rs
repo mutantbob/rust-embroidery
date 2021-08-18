@@ -1,4 +1,5 @@
 use super::{BoolImage, RGBImage};
+use crate::optimize::left_to_right_for_row;
 use crate::pixel_run::{find_horiz_runs_bw, PixelRun, SearchDirection};
 use crate::svg_diag::SVGRegionDebug;
 use std::cmp::{max, min};
@@ -45,10 +46,17 @@ impl FloodStitchRegion {
         )
     }
 
-    pub fn left_to_right_for_other(&self, my_row0_l2r: bool, other: &FloodStitchRegion) -> bool {
-        let preserve = (self.min_row - other.min_row) % 2 == 0;
-
-        my_row0_l2r == preserve
+    pub fn left_to_right_for_other(
+        &self,
+        my_row0_l2r: bool,
+        row_increasing: bool,
+        other: &FloodStitchRegion,
+    ) -> bool {
+        left_to_right_for_row(
+            (self.min_row - other.min_row) as usize,
+            row_increasing,
+            my_row0_l2r,
+        )
     }
 }
 

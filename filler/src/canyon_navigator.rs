@@ -1,6 +1,7 @@
 use crate::canyon_params::CanyonParams;
 use crate::flood_fill::FloodStitchRegion;
 use crate::flood_stitch_plan::{FloodStitchIdea, FloodStitchPlan, StitchTreeNode};
+use crate::optimize::left_to_right_for_row;
 use crate::svg_diag::CanyonDiagnostic;
 use crate::Narrator;
 use std::fmt::{Debug, Formatter};
@@ -75,7 +76,11 @@ impl CanyonGeometry {
 
     /// return a CanyonGeometry with the spans from `self` at the beginning, and spans from `region at the end
     #[allow(clippy::collapsible_if)]
-    pub fn concatenated(&self, next_region: &FloodStitchRegion) -> CanyonGeometry {
+    pub fn concatenated(
+        &self,
+        next_region: &FloodStitchRegion,
+        row0_left_to_right: bool,
+    ) -> CanyonGeometry {
         if next_region.min_row != self.min_row + self.row_count as i32 {
             println!("self = {:#?}", self);
             println!("next = {:#?}", &next_region);
@@ -98,7 +103,7 @@ impl CanyonGeometry {
             row_count,
             x_spans,
             row_increasing: self.row_increasing,
-            row0_left_to_right: self.row0_left_to_right,
+            row0_left_to_right,
         }
     }
 
@@ -108,6 +113,7 @@ impl CanyonGeometry {
         &self,
         region: &FloodStitchRegion,
         region_row_increasing: bool,
+        row0_left_to_right: bool,
     ) -> CanyonGeometry {
         if region.min_row + region.row_count as i32 != self.min_row {
             println!("self {:#?}\nregion{:#?}", self, region);
@@ -128,12 +134,12 @@ impl CanyonGeometry {
             row_count,
             x_spans,
             row_increasing: self.row_increasing,
-            row0_left_to_right: self.row0_left_to_right,
+            row0_left_to_right,
         }
     }
 
     pub fn row_left_to_right(&self, row: usize) -> bool {
-        self.row0_left_to_right == (row % 2 == 0)
+        left_to_right_for_row(row, self.row_increasing, self.row0_left_to_right)
     }
 
     pub fn first_stitch_point<F>(&self, y_mapping: F, x_scale: f32) -> (f32, f32)
@@ -145,11 +151,11 @@ impl CanyonGeometry {
         } else {
             self.row_count - 1
         };
-        let left_to_right = self.row_left_to_right(row) == self.row_increasing;
+        let left_to_right = self.row_left_to_right(row);
         let x = if left_to_right {
             self.x_spans[row].0
         } else {
-            self.x_spans[row].1
+            self.x_spans[row].1 + 1
         };
         let x = x as f32 * x_scale;
 
@@ -219,7 +225,7 @@ where
 {
     let y1 = -(region.min_row + row as i32) as f32 * scale_y;
     let x1 = region.x_spans[row].0 as f32 * scale_x;
-    let x2 = (region.x_spans[row].1) as f32 * scale_x;
+    let x2 = (region.x_spans[row].1 + 1) as f32 * scale_x;
     let dy = y1 - y0;
 
     diag.log_ray((x1, y1), (x2, y0));
@@ -390,7 +396,7 @@ impl CanyonGeometryPlus {
 
                 CanyonGeometryPlus::Complex(
                     start_xy,
-                    canyon_pre.preconcatenated(region, row_increasing),
+                    canyon_pre.preconcatenated(region, row_increasing, row0_left_to_right),
                 )
             }
         }
@@ -429,7 +435,10 @@ impl CanyonGeometryPlus {
                     )
                 });
 
-                CanyonGeometryPlus::Complex(start_xy, canyon_pre.concatenated(region))
+                CanyonGeometryPlus::Complex(
+                    start_xy,
+                    canyon_pre.concatenated(region, row0_left_to_right),
+                )
             }
         }
     }

@@ -166,10 +166,14 @@ impl RegionPlanCandidate {
     }
 
     fn left_to_right_for_row(&self, subrow: usize) -> bool {
-        ((subrow % 2 == 0) == self.row_increasing) == self.left_to_right0
+        left_to_right_for_row(subrow, self.row_increasing, self.left_to_right0)
     }
 
-    fn first_stitch_point(&self, region: &FloodStitchRegion, plan: &CanyonParams) -> (f32, f32) {
+    pub fn first_stitch_point(
+        &self,
+        region: &FloodStitchRegion,
+        plan: &CanyonParams,
+    ) -> (f32, f32) {
         let subrow = if self.row_increasing {
             0
         } else {
@@ -517,7 +521,7 @@ impl FloodStitchPlan2 {
         } else {
             self.region.row_count - 1
         };
-        let left_to_right = self.row_left_to_right(first_subrow) == self.row_increasing;
+        let left_to_right = self.row_left_to_right(first_subrow);
 
         let span = self.region.x_spans[first_subrow];
 
@@ -536,7 +540,7 @@ impl FloodStitchPlan2 {
         } else {
             0
         };
-        let left_to_right = self.row_left_to_right(last_subrow) == self.row_increasing;
+        let left_to_right = self.row_left_to_right(last_subrow);
 
         let span = self.region.x_spans[last_subrow];
 
@@ -792,7 +796,7 @@ impl FloodStitchPlan2 {
 
         let mut x1 = xspan.0 as f32 * x_scale;
         let mut x2 = (xspan.1 + 1) as f32 * x_scale;
-        let left_to_right = self.row_left_to_right(subrow) == self.row_increasing;
+        let left_to_right = self.row_left_to_right(subrow);
         if !left_to_right {
             std::mem::swap(&mut x1, &mut x2);
         }
@@ -801,7 +805,7 @@ impl FloodStitchPlan2 {
     }
 
     pub fn row_left_to_right(&self, row: usize) -> bool {
-        self.row0_left_to_right == (row % 2 == 0)
+        left_to_right_for_row(row, self.row_increasing, self.row0_left_to_right)
     }
 
     pub fn is_tail_escape(&self, parent_min_row: i32) -> bool {

@@ -1345,7 +1345,7 @@ fn test_crack_cost_2() {
     )
     .unwrap();
 
-    assert_approx_eq!(cost, 1.1 + 1.25f32.sqrt())
+    assert_approx_eq!(cost, 1.1 + 1.36f32.sqrt())
 }
 
 #[test]
@@ -1387,7 +1387,7 @@ fn test_crack_cost_3() {
     assert_xy_eq!(end_xy, 0.5, -1.0);
     let cost: f32 = cost.into();
 
-    assert_approx_eq!(cost, 1.1)
+    assert_approx_eq!(cost, 1.01_f32.sqrt() + 0.1)
 }
 
 #[test]
@@ -1683,6 +1683,105 @@ fn test_cracks_8() {
 }
 
 #[test]
+fn test_cracks_9() {
+    let plans = vec![
+        Some(RegionPlanCandidate {
+            this_region: 0,
+            row_increasing: true,
+            left_to_right0: true,
+            children: AdjacentRegion::Regular(StitchNeighbors {
+                above: vec![],
+                below: vec![1],
+            }),
+            tail_escape_forbidden: false,
+        }),
+        Some(RegionPlanCandidate {
+            this_region: 1,
+            row_increasing: false,
+            left_to_right0: false,
+            children: AdjacentRegion::FirstUncracked(StitchNeighbors {
+                above: vec![],
+                below: vec![2],
+            }),
+            tail_escape_forbidden: false,
+        }),
+        Some(RegionPlanCandidate {
+            this_region: 2,
+            row_increasing: false,
+            left_to_right0: false,
+            children: AdjacentRegion::None,
+            tail_escape_forbidden: false,
+        }),
+    ];
+
+    let regions = vec![
+        FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 0, 10)),
+        FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 10, 14)),
+        FloodStitchRegion::new(&rectangular_pixel_run(0, 12, 14, 19)),
+    ];
+
+    let ctx = SearchContext::for_testing(regions);
+    let cracks = ctx.cracks_for(&[1], &plans, 9);
+    println!("{:?}", cracks);
+
+    let rpc2 = plans[2].as_ref().unwrap();
+    let fsp2 = FloodStitchPlan2 {
+        tag: 2,
+        row0_left_to_right: rpc2.left_to_right0,
+        row_increasing: rpc2.row_increasing,
+        region: ctx.regions[2].clone(),
+        children: AdjacentRegion::None,
+    };
+
+    let rpc1 = plans[1].as_ref().unwrap();
+    let fsp1 = FloodStitchPlan2 {
+        tag: 1,
+        row0_left_to_right: rpc1.left_to_right0,
+        row_increasing: rpc1.row_increasing,
+        region: ctx.regions[1].clone(),
+        children: AdjacentRegion::None,
+    };
+
+    let region_1_last_x = {
+        let tree = fsp1.stitch(
+            CanyonGeometryPlus::None,
+            &StitchFillPlan::tatami(ctx.params.scale_y, 4.0),
+            &ctx.params,
+        );
+        let stitches = tree.into_iter().collect::<Vec<_>>();
+
+        println!("stitches {:?}", stitches);
+        let last_stitch = stitches.last();
+        last_stitch.unwrap().0
+    };
+
+    let other_region = &ctx.regions[1];
+    let other_plan = plans[1].as_ref().unwrap();
+    let backstitch_row_increasing = 9 > other_region.min_row;
+    let tops = !backstitch_row_increasing;
+    let col = SearchContext::col_crack_for(
+        other_region,
+        other_plan.row_increasing,
+        other_plan.left_to_right0,
+        backstitch_row_increasing,
+        tops,
+    );
+    println!("{:?}", col);
+
+    let crack2 = SearchContext::crack_for(
+        other_region,
+        other_plan.row_increasing,
+        other_plan.left_to_right0,
+        backstitch_row_increasing,
+        tops,
+        &ctx.params,
+    );
+    println!("{:?}", crack2);
+
+    assert_approx_eq!(crack2.0, region_1_last_x);
+}
+
+#[test]
 fn test_escape_cost_1() {
     let regions = vec![
         FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 0, 10)),
@@ -1712,7 +1811,7 @@ fn test_escape_cost_1() {
     assert_xy_eq!(end_xy, 1.0, -1.9);
     let cost: f32 = cost.into();
 
-    assert_approx_eq!(cost, 0.1);
+    assert_approx_eq!(cost, 0.02_f32.sqrt());
 }
 
 #[test]
@@ -1746,7 +1845,7 @@ fn test_escape_cost_2() {
     println!("cost {:#?}", cost);
     let cost: f32 = cost.into();
 
-    assert_approx_eq!(cost, 0.3);
+    assert_approx_eq!(cost, 0.2 + 0.02_f32.sqrt());
 }
 
 #[test]
@@ -1780,7 +1879,7 @@ fn test_escape_cost_3() {
     println!("cost {:#?}", cost);
     let cost: f32 = cost.into();
 
-    assert_approx_eq!(cost, 0.9);
+    assert_approx_eq!(cost, 0.8 + 0.02_f32.sqrt());
 }
 
 #[test]
@@ -1841,7 +1940,7 @@ fn test_canyon_chain_1() {
     println!("canyon chain 1 cost is {:#?}", cost);
     let cost: f32 = cost.into();
 
-    assert_approx_eq!(cost, 1.7);
+    assert_approx_eq!(cost, 2.5_f32.sqrt() + 0.1 + 0.1);
 
     {
         println!(
@@ -3737,7 +3836,7 @@ fn test_region_compare() {
     assert_eq!(fsp.first_stitch_col(), 40);
     assert_eq!(fsp.last_stitch_col(), 40);
 
-    fsp.row_increasing = false;
+    fsp.row_increasing = !fsp.row_increasing;
 
     assert_eq!(fsp.first_stitch_col(), 40);
     assert_eq!(fsp.last_stitch_col(), 40);

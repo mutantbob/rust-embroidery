@@ -231,13 +231,17 @@ fn test_canyon_2() {
     }
 }
 
-pub fn dump_stitches(node: StitchTreeNode) {
+pub fn dump_stitches<I>(node: I)
+    where I: IntoIterator<Item=(f32,f32)>
+{
     let basename = "/tmp/x";
     dump_stitches_(node, basename)
         .unwrap_or_else(|e| panic!("failed to save to {}\n{}", basename, e));
 }
 
-pub fn dump_stitches_(node: StitchTreeNode, basename: &str) -> Result<(), std::io::Error> {
+pub fn dump_stitches_<I>(node: I, basename: &str) -> Result<(), std::io::Error>
+    where I: IntoIterator<Item=(f32,f32)>
+{
     let mut es = EmbroideryStitcher::new(
         vec![ThreadColor::new(1, 0, 0, 255, "blue")],
         &format!("{}.csv", basename),

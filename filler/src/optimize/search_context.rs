@@ -1217,9 +1217,12 @@ impl SearchContext {
                 let next_y = self.params.y_for_row(world_row);
 
                 let stitchback_cost = L2(end_xy.0 - next_x, end_xy.1 - next_y);
-                //println!("first uncracked stitchback cost {} for {:?} -> ({}, {})", stitchback_cost, end_xy, next_x, next_y);
+                /*println!(
+                    "first uncracked stitchback cost {} for {:?} -> ({}, {})",
+                    stitchback_cost, end_xy, next_x, next_y
+                );*/
 
-                sum.log.push(PlanCostLog::InterCrack(stitchback_cost));
+                sum.log.push(PlanCostLog::CrackReturn(stitchback_cost));
 
                 remainder
             } else {
@@ -1393,6 +1396,23 @@ impl SearchContext {
         tops: bool,
         params: &CanyonParams,
     ) -> Crack {
+        let (col, dir) = Self::col_crack_for(
+            other_region,
+            row_increasing,
+            left_to_right_0,
+            backstitch_row_increasing,
+            tops,
+        );
+        (params.x_for_col(col), dir)
+    }
+
+    pub fn col_crack_for(
+        other_region: &FloodStitchRegion,
+        row_increasing: bool,
+        left_to_right_0: bool,
+        backstitch_row_increasing: bool,
+        tops: bool,
+    ) -> (i32, CrackDirection) {
         let exit = backstitch_row_increasing == row_increasing;
         let subrow = if tops == exit {
             0
@@ -1402,13 +1422,12 @@ impl SearchContext {
         let l2r = left_to_right_for_row(subrow, row_increasing, left_to_right_0);
         let x_spans = other_region.x_spans[subrow];
         let col = if l2r { x_spans.1 } else { x_spans.0 };
-        let exit_x = params.x_for_col(col);
         let dir = if l2r {
             CrackDirection::OrLesser
         } else {
             CrackDirection::OrGreater
         };
-        (exit_x, dir)
+        (col, dir)
     }
 
     pub fn hash_count(&self) -> usize {

@@ -102,7 +102,7 @@ impl CanyonParams {
     ) -> Option<CanyonResult> {
         let next_row = plan.x_spans[row2];
         let x1 = self.x_for_col(next_row.0);
-        let x2 = self.x_for_col(next_row.1);
+        let x2 = self.x_for_col(next_row.1 + 1);
 
         let (x0, y0) = start_xy;
 

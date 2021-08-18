@@ -4,9 +4,11 @@ use crate::canyon_navigator::{
 };
 use crate::flood_fill::FloodStitchRegion;
 use crate::flood_stitch_plan::{FloodStitchIdea, StitchTreeNode};
+use crate::optimize::FloodStitchPlan2;
 use crate::svg_diag::{NoCanyonDiagram, SVGCanyonDiagram};
 use crate::tests::rectangular_pixel_run;
-use crate::{paint_regions, save_as_PBM, Narrator};
+use crate::{paint_regions, save_as_PBM, Narrator, StitchFillPlan};
+use assert_approx_eq::assert_approx_eq;
 use embroidery_stitcher::{EmbroideryStitcher, StitchSink, ThreadColor};
 
 #[test]
@@ -148,7 +150,7 @@ fn test_preconcatenated() {
 
     let cg2 = CanyonGeometry::from_single_region(&r2, true, true);
 
-    let cg = cg2.preconcatenated(&r1, true);
+    let cg = cg2.preconcatenated(&r1, true, true);
 
     assert_eq!(cg.min_row, 0);
     assert_eq!(cg.row_count, 20);
@@ -243,7 +245,7 @@ fn test_horiz_1() {
     };
 
     assert_eq!(
-        (20., -19.),
+        (21., -19.),
         geom.first_stitch_point(|row| params.y_for_row(row), params.scale_x)
     );
 
@@ -294,7 +296,7 @@ fn test_horiz_2() {
     };
 
     assert_eq!(
-        (20., 0.),
+        (21., 0.),
         geom.first_stitch_point(|row| params.y_for_row(row), params.scale_x)
     );
 
@@ -546,4 +548,81 @@ fn test_problem_3c() -> Result<(), std::io::Error> {
     es.stitch(fsp)?;
 
     Ok(())
+}
+
+#[test]
+fn test_canyon_geometry_stitch() {
+    use crate::optimize::AdjacentRegion;
+
+    let canyon_pre = CanyonGeometry {
+        min_row: 24,
+        row_count: 16,
+        x_spans: vec![
+            (10, 60),
+            (10, 60),
+            (10, 60),
+            (10, 60),
+            (10, 60),
+            (10, 60),
+            (10, 60),
+            (10, 60),
+            (50, 60),
+            (50, 60),
+            (50, 60),
+            (50, 60),
+            (50, 60),
+            (50, 60),
+            (50, 60),
+            (50, 60),
+        ],
+        row_increasing: false,
+        row0_left_to_right: false,
+    };
+
+    let r8 = FloodStitchRegion {
+        min_row: 40,
+        row_count: 8,
+        x_spans: vec![
+            (10, 60),
+            (10, 60),
+            (10, 60),
+            (10, 60),
+            (10, 60),
+            (10, 60),
+            (10, 60),
+            (10, 60),
+        ],
+    };
+
+    let fsp = FloodStitchPlan2 {
+        tag: 0,
+        row0_left_to_right: true,
+        row_increasing: false,
+        region: r8,
+        children: AdjacentRegion::None,
+    };
+
+    let canyon_pre = canyon_pre.concatenated(&fsp.region, fsp.row0_left_to_right);
+
+    let y_scale = 0.1;
+    let x_scale = 0.1;
+    let (x1, y1) = canyon_pre.first_stitch_point(|row| -y_scale * row as f32, x_scale);
+
+    let col = fsp.first_stitch_col();
+
+    let tree = fsp.stitch(
+        CanyonGeometryPlus::None,
+        &StitchFillPlan::tatami(0.1, 4.0),
+        &CanyonParams {
+            scale_x: x_scale,
+            scale_y: y_scale,
+            run_quantum: 0.4,
+        },
+    );
+
+    let (x, y) = tree.into_iter().next().unwrap();
+    println!("{},{}", x, y);
+
+    assert_approx_eq!(y1, y);
+    assert_approx_eq!(x1, x);
 }

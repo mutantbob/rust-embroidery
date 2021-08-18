@@ -1,6 +1,7 @@
 use crate::canyon_navigator::{CanyonGeometryPlus, CanyonPrelude};
 use crate::cracked_row::{Crack, CrackDirection, CrackedRow, CrackedRowBuilder};
 use crate::flood_fill::FloodStitchRegion;
+use crate::optimize::left_to_right_for_row;
 use crate::svg_diag::CanyonDiagnostic;
 use crate::{Narrator, StitchFillPlan};
 use std::cmp::{max, min, Ordering};
@@ -277,7 +278,7 @@ impl FloodStitchPlan {
     }
 
     pub fn row_left_to_right(&self, row: usize) -> bool {
-        self.row0_left_to_right == (row % 2 == 0)
+        left_to_right_for_row(row, self.row_increasing, self.row0_left_to_right)
     }
 
     pub fn crack_top<F>(&self, x_mapping: F) -> (f32, CrackDirection)
@@ -294,7 +295,7 @@ impl FloodStitchPlan {
         let l2r = self.row_left_to_right(row);
         let span = self.region.x_spans[row];
 
-        let (col, dir) = if self.row_increasing == l2r {
+        let (col, dir) = if l2r {
             (span.1 + 1, CrackDirection::OrLesser)
         } else {
             (span.0, CrackDirection::OrGreater)
@@ -583,7 +584,7 @@ impl FloodStitchPlan {
         let mut first_row_points = Vec::new();
         self.stitch_a_row(subrow, plan, x_scale, &mut first_row_points);
 
-        let l2r = self.row_left_to_right(subrow) == self.row_increasing;
+        let l2r = self.row_left_to_right(subrow);
 
         cracks.finish(&first_row_points, l2r)
     }
@@ -792,7 +793,7 @@ impl FloodStitchPlan {
 
         let mut x1 = xspan.0 as f32 * x_scale;
         let mut x2 = (xspan.1 + 1) as f32 * x_scale;
-        let left_to_right = self.row_left_to_right(subrow) == self.row_increasing;
+        let left_to_right = self.row_left_to_right(subrow);
         if !left_to_right {
             std::mem::swap(&mut x1, &mut x2);
         }
