@@ -35,7 +35,7 @@ fn test1() {
     );
     let point_list = node.into_point_list();
 
-    //panic!("debug {:?}", point_list);
+    println!("debug {:?}", point_list);
 
     assert_eq!(point_list.len(), 2);
     assert!(point_list[0].0 > 40. * pitch);

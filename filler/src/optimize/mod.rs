@@ -404,6 +404,7 @@ impl FloodStitchPlan2 {
                 self.row0_left_to_right,
             )
         } else {
+            narrator.maybe_log_str("self.row_increasing = false");
             canyon_pre.combine_canyon_prelude_backward(
                 &mut narrator,
                 &self.region,
@@ -618,13 +619,19 @@ impl FloodStitchPlan2 {
 
             sink.push(StitchTreeNode::Plain(first_row_points))
         } else {
-            let start_idx = if first_uncrack && !cracks.is_empty() {
+            let start_idx = if first_uncrack
+                && !cracks.is_empty()
+                // a sliver can cause a direction change, which makes canyon chaining too complicated
+                && children[0].row_increasing == self.row_increasing
+            {
                 // rustify this a little better
                 if !first_crack {
                     panic!(
                         "invalid state: cracks are FirstUncracked, but this is not the first crack"
                     );
                 }
+                narrator
+                    .maybe_log(|| format!("stitch() first uncracked region {}", children[0].tag));
                 let (_x, _dir) = &cracks[0];
                 sink.push(children[0].stitch(canyon_pre, stitch_plan, params));
                 1
@@ -728,11 +735,14 @@ impl FloodStitchPlan2 {
                     prev_cursor, cursor, crack.0, first_row_points[cursor]
                 )
             });
+            // XXX should I make multiple stitches from last region to the crack?
             sink.push(StitchTreeNode::Plain(FloodStitchPlan2::stitch_subset(
                 first_row_points,
                 prev_cursor,
                 cursor,
             )));
+
+            narrator.maybe_log(|| format!("stitch child region {}", plan2.tag));
 
             sink.push(plan2.stitch(
                 CanyonGeometryPlus::Start(first_row_points[cursor]),
@@ -762,11 +772,9 @@ impl FloodStitchPlan2 {
                 .collect::<Vec<_>>();
             let entry = first_row_points[idx];
             sink.push(StitchTreeNode::Plain(retro));
-            sink.push(children.last().unwrap().stitch(
-                CanyonGeometryPlus::Start(entry),
-                stitch_plan,
-                params,
-            ));
+            let last_child = children.last().unwrap();
+            narrator.maybe_log(|| format!("stitch tail escape region {}", last_child.tag));
+            sink.push(last_child.stitch(CanyonGeometryPlus::Start(entry), stitch_plan, params));
             //println!("tail escape results {:#?}", &sink);
         } else {
             let ignore_tail = !first_crack

@@ -1729,15 +1729,6 @@ fn test_cracks_9() {
     let cracks = ctx.cracks_for(&[1], &plans, 9);
     println!("{:?}", cracks);
 
-    let rpc2 = plans[2].as_ref().unwrap();
-    /*let fsp2 = FloodStitchPlan2 {
-        tag: 2,
-        row0_left_to_right: rpc2.left_to_right0,
-        row_increasing: rpc2.row_increasing,
-        region: ctx.regions[2].clone(),
-        children: AdjacentRegion::None,
-    };*/
-
     let rpc1 = plans[1].as_ref().unwrap();
     let fsp1 = FloodStitchPlan2 {
         tag: 1,
@@ -1971,6 +1962,183 @@ fn test_canyon_chain_1() {
         println!("first for 1 = {:?}", xy);
         assert_xy_eq!(xy, 1.2, -1.8);
     }
+}
+
+/// based on the eyes-rust project for the cthulhu plush
+#[test]
+fn test_canyon_chain_2() {
+    let r0 = FloodStitchRegion {
+        min_row: 152,
+        row_count: 31,
+        x_spans: vec![
+            (11, 11),
+            (11, 14),
+            (11, 17),
+            (11, 20),
+            (11, 23),
+            (11, 26),
+            (11, 28),
+            (11, 31),
+            (10, 34),
+            (10, 37),
+            (10, 40),
+            (10, 43),
+            (10, 46),
+            (10, 49),
+            (10, 52),
+            (10, 55),
+            (10, 58),
+            (10, 60),
+            (10, 63),
+            (10, 66),
+            (10, 69),
+            (10, 72),
+            (10, 75),
+            (10, 78),
+            (10, 81),
+            (10, 84),
+            (10, 87),
+            (10, 90),
+            (10, 93),
+            (10, 95),
+            (10, 98),
+        ],
+    };
+    let r3 = FloodStitchRegion {
+        min_row: 183,
+        row_count: 43,
+        x_spans: vec![
+            (61, 101),
+            (62, 104),
+            (63, 107),
+            (64, 109),
+            (65, 109),
+            (66, 109),
+            (67, 109),
+            (69, 109),
+            (72, 109),
+            (74, 109),
+            (77, 109),
+            (79, 109),
+            (79, 109),
+            (80, 109),
+            (81, 109),
+            (81, 109),
+            (82, 109),
+            (81, 109),
+            (81, 109),
+            (80, 109),
+            (80, 108),
+            (79, 108),
+            (79, 108),
+            (78, 108),
+            (78, 108),
+            (77, 108),
+            (77, 107),
+            (77, 107),
+            (77, 107),
+            (77, 106),
+            (77, 106),
+            (77, 106),
+            (77, 105),
+            (77, 105),
+            (77, 105),
+            (77, 104),
+            (77, 104),
+            (77, 103),
+            (76, 103),
+            (76, 102),
+            (75, 101),
+            (74, 101),
+            (72, 100),
+        ],
+    };
+    let r4 = FloodStitchRegion {
+        min_row: 226,
+        row_count: 1,
+        x_spans: vec![(52, 99)],
+    };
+    let fsp5 = FloodStitchPlan2 {
+        tag: 5,
+        row0_left_to_right: true,
+        row_increasing: true,
+        region: FloodStitchRegion {
+            min_row: 224,
+            row_count: 2,
+            x_spans: vec![(58, 65), (55, 69)],
+        },
+        children: AdjacentRegion::None,
+    };
+    let fsp2 = FloodStitchPlan2 {
+        tag: 2,
+        row0_left_to_right: false,
+        row_increasing: false,
+        region: FloodStitchRegion {
+            min_row: 227,
+            row_count: 15,
+            x_spans: vec![
+                (27, 99),
+                (28, 98),
+                (29, 97),
+                (29, 96),
+                (30, 95),
+                (31, 94),
+                (33, 93),
+                (35, 92),
+                (36, 90),
+                (38, 88),
+                (41, 86),
+                (44, 84),
+                (48, 81),
+                (54, 78),
+                (63, 70),
+            ],
+        },
+        children: AdjacentRegion::None,
+    };
+    let fsp4 = FloodStitchPlan2 {
+        tag: 4,
+        row0_left_to_right: true,
+        row_increasing: false,
+        region: r4,
+        children: AdjacentRegion::FirstUncracked(StitchNeighbors {
+            above: vec![fsp5],
+            below: vec![fsp2],
+        }),
+    };
+    let fsp3 = FloodStitchPlan2 {
+        tag: 3,
+        row0_left_to_right: false,
+        row_increasing: false,
+        region: r3,
+        children: AdjacentRegion::FirstUncracked(StitchNeighbors {
+            above: vec![],
+            below: vec![fsp4],
+        }),
+    };
+    let fsp0 = FloodStitchPlan2 {
+        tag: 0,
+        row0_left_to_right: false,
+        row_increasing: false,
+        region: r0,
+        children: AdjacentRegion::Regular(StitchNeighbors {
+            above: vec![],
+            below: vec![fsp3],
+        }),
+    };
+
+    let scale_y = 0.1;
+    let scale_x = 0.1;
+
+    let fill_plan = StitchFillPlan::tatami(scale_y, 4.0);
+    let canyon_params = CanyonParams {
+        scale_x,
+        scale_y,
+        run_quantum: 4.0,
+    };
+    let stitches = fsp0.stitch(CanyonGeometryPlus::None, &fill_plan, &canyon_params);
+
+    dump_stitches(stitches, "/tmp/test_canyon_chain_2.csv").unwrap();
 }
 
 #[test]
