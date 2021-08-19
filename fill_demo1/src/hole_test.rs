@@ -26,49 +26,53 @@ fn main() -> Result<(), std::io::Error> {
         scale_y: 0.2,
         run_quantum: 0.4,
     };
-    for cols in 0..3 {
-        for rows in 0..3 {
-            let regions = regions_for_holes(cols, rows);
-            println!(
-                "design for level {}x{} has {} regions",
-                cols,
-                rows,
-                regions.len()
-            );
-            //println!("{:#?}", &regions);
-            let _ = SVGRegionDebug::dump_regions(
-                &regions,
-                "/tmp/regions.svg",
-                &Some(ScaleInfo {
-                    x: params.scale_x,
-                    y: params.scale_y,
-                }),
-            );
-            let ctx: SearchContext = SearchContext::new(regions, params.clone(), None);
-
-            let _result = ctx.astar();
-            println!(
-                "A* for {}x{} cached {} paths; ({} cache hits)",
-                cols,
-                rows,
-                ctx.hash_count(),
-                ctx.cache_hits()
-            );
-
-            let x = _result.unwrap();
-            let mut x = x.0;
-            let win = x.pop().unwrap();
-            //println!("win {:#?}", win);
-
-            stitch_to_file(
-                ctx,
-                win,
-                &params,
-                &format!("/tmp/hole_{}x{}.csv", cols, rows),
-            )?;
+    for cols in 2..4 {
+        for rows in 2..3 {
+            sequence_regular(&params, cols, rows)?;
         }
     }
     Ok(())
+}
+
+fn sequence_regular(params: &CanyonParams, cols: usize, rows: usize) -> Result<(), std::io::Error> {
+    let regions = regions_for_holes(cols, rows);
+    println!(
+        "design for level {}x{} has {} regions",
+        cols,
+        rows,
+        regions.len()
+    );
+    //println!("{:#?}", &regions);
+    let _ = SVGRegionDebug::dump_regions(
+        &regions,
+        "/tmp/regions.svg",
+        &Some(ScaleInfo {
+            x: params.scale_x,
+            y: params.scale_y,
+        }),
+    );
+    let ctx: SearchContext = SearchContext::new(regions, params.clone(), None);
+
+    let _result = ctx.astar();
+    println!(
+        "A* for {}x{} cached {} paths; ({} cache hits)",
+        cols,
+        rows,
+        ctx.hash_count(),
+        ctx.cache_hits()
+    );
+
+    let x = _result.unwrap();
+    let mut x = x.0;
+    let win = x.pop().unwrap();
+    //println!("win {:#?}", win);
+
+    stitch_to_file(
+        ctx,
+        win,
+        params,
+        &format!("/tmp/hole_{}x{}.csv", cols, rows),
+    )
 }
 
 fn node_to_plan(ctx: &SearchContext, x: Node) -> Vec<FloodStitchPlan2> {
