@@ -4,7 +4,7 @@ use crate::canyon_navigator::{
 };
 use crate::flood_fill::FloodStitchRegion;
 use crate::flood_stitch_plan::{FloodStitchIdea, StitchTreeNode};
-use crate::optimize::FloodStitchPlan2;
+use crate::optimize::{AdjacentRegion, FloodStitchPlan2};
 use crate::svg_diag::{NoCanyonDiagram, SVGCanyonDiagram};
 use crate::tests::rectangular_pixel_run;
 use crate::{paint_regions, save_as_PBM, Narrator, StitchFillPlan};
@@ -150,7 +150,15 @@ fn test_preconcatenated() {
 
     let cg2 = CanyonGeometry::from_single_region(&r2, true, true);
 
-    let cg = cg2.preconcatenated(&r1, true, true);
+    let fsp = FloodStitchPlan2 {
+        tag: 1,
+        row0_left_to_right: true,
+        row_increasing: true,
+        region: r1,
+        children: AdjacentRegion::None,
+    };
+
+    let cg = cg2.preconcatenated(&fsp.region, fsp.row_increasing, fsp.row0_left_to_right);
 
     assert_eq!(cg.min_row, 0);
     assert_eq!(cg.row_count, 20);
@@ -159,6 +167,161 @@ fn test_preconcatenated() {
         assert_eq!(cg.x_spans[r0].0, if r0 < 10 { 1 } else { 0 });
         assert_eq!(cg.x_spans[r0].1, if r0 < 10 { 9 } else { 10 });
     }
+
+    let (x1, _y1) = cg.first_stitch_point(|row| row as f32, 1.0);
+
+    assert_eq!(x1, fsp.first_stitch_col() as f32);
+}
+
+#[test]
+fn test_canyon_first_stitch_point_1() {
+    let r1 = FloodStitchRegion::new(&rectangular_pixel_run(1, 9, 0, 10));
+    let r2 = FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 10, 20));
+
+    let fsp2 = FloodStitchPlan2 {
+        tag: 2,
+        row0_left_to_right: true,
+        row_increasing: true,
+        region: r2,
+        children: AdjacentRegion::None,
+    };
+
+    let cg2 = CanyonGeometry::from_single_region(
+        &fsp2.region,
+        fsp2.row_increasing,
+        fsp2.row0_left_to_right,
+    );
+
+    let fsp1 = FloodStitchPlan2 {
+        tag: 1,
+        row0_left_to_right: true,
+        row_increasing: true,
+        region: r1,
+        children: AdjacentRegion::None,
+    };
+
+    let cg = cg2.preconcatenated(&fsp1.region, fsp1.row_increasing, fsp1.row0_left_to_right);
+
+    let x_scale = 0.1;
+    let y_scale = 0.1;
+    let (x1, y1) = cg.first_stitch_point(|row| -row as f32 * y_scale, x_scale);
+
+    assert_eq!(y1, fsp1.region.min_row as f32 * y_scale);
+    assert_eq!(x1, fsp1.first_stitch_col() as f32 * x_scale);
+
+    let mut first_row = Vec::new();
+    fsp1.stitch_a_row(
+        0,
+        &StitchFillPlan::tatami(y_scale, 4.0),
+        x_scale,
+        &mut first_row,
+    );
+    assert_approx_eq!(x1, first_row[0].0);
+    assert_approx_eq!(y1, first_row[0].1);
+}
+
+#[test]
+fn test_canyon_first_stitch_point_2() {
+    let r1 = FloodStitchRegion::new(&rectangular_pixel_run(1, 9, 0, 10));
+    let r2 = FloodStitchRegion::new(&rectangular_pixel_run(0, 10, 10, 19));
+
+    let cg1 = CanyonGeometry::from_single_region(&r1, false, true);
+
+    let fsp = FloodStitchPlan2 {
+        tag: 2,
+        row0_left_to_right: false,
+        row_increasing: false,
+        region: r2,
+        children: AdjacentRegion::None,
+    };
+
+    let cg = cg1.concatenated(&fsp.region, fsp.row_increasing, fsp.row0_left_to_right);
+
+    let x_scale = 0.1;
+    let y_scale = 0.1;
+    let (x1, _y1) = cg.first_stitch_point(|row| -row as f32 * y_scale, x_scale);
+
+    assert_eq!(x1, fsp.first_stitch_col() as f32 * x_scale);
+
+    let mut first_row = Vec::new();
+    fsp.stitch_a_row(
+        fsp.region.row_count - 1,
+        &StitchFillPlan::tatami(y_scale, 4.0),
+        x_scale,
+        &mut first_row,
+    );
+    assert_approx_eq!(x1, first_row[0].0);
+}
+
+#[test]
+fn test_canyon_first_stitch_point_3() {
+    let cg1 = CanyonGeometry {
+        min_row: 201,
+        row_count: 3,
+        x_spans: vec![(652, 725), (653, 726), (653, 727)],
+        row_increasing: false,
+        row0_left_to_right: false,
+    };
+
+    let r2 = FloodStitchRegion {
+        min_row: 204,
+        row_count: 23,
+        x_spans: vec![
+            (694, 728),
+            (695, 729),
+            (696, 731),
+            (698, 732),
+            (699, 733),
+            (701, 735),
+            (702, 736),
+            (704, 738),
+            (705, 740),
+            (706, 741),
+            (708, 743),
+            (710, 745),
+            (712, 746),
+            (714, 748),
+            (716, 750),
+            (718, 752),
+            (720, 755),
+            (722, 757),
+            (724, 760),
+            (726, 763),
+            (728, 767),
+            (731, 774),
+            (734, 790),
+        ],
+    };
+
+    let fsp = FloodStitchPlan2 {
+        tag: 2,
+        row0_left_to_right: true,
+        row_increasing: false,
+        region: r2,
+        children: AdjacentRegion::None,
+    };
+
+    let cg = cg1.concatenated(&fsp.region, fsp.row_increasing, fsp.row0_left_to_right);
+
+    let x_scale = 0.1;
+    let y_scale = 0.1;
+    let (x1, y1) = cg.first_stitch_point(|row| -row as f32 * y_scale, x_scale);
+
+    println!("ri {}; l2r {}", cg.row_increasing, cg.row0_left_to_right);
+
+    let x2 = fsp.first_stitch_col() as f32 * x_scale;
+
+    let mut first_row = Vec::new();
+    fsp.stitch_a_row(
+        fsp.region.row_count - 1,
+        &StitchFillPlan::tatami(y_scale, 4.0),
+        x_scale,
+        &mut first_row,
+    );
+    assert_eq!(x2, first_row[0].0, "fsp mismatch X");
+    assert_eq!(y1, first_row[0].1, "fsp mismatch Y");
+
+    assert_eq!(x1, x2, "canyon/fsp mismatch");
 }
 
 pub fn cramped_region_1() -> FloodStitchRegion {
@@ -602,7 +765,8 @@ fn test_canyon_geometry_stitch() {
         children: AdjacentRegion::None,
     };
 
-    let canyon_pre = canyon_pre.concatenated(&fsp.region, fsp.row0_left_to_right);
+    let canyon_pre =
+        canyon_pre.concatenated(&fsp.region, fsp.row_increasing, fsp.row0_left_to_right);
 
     let y_scale = 0.1;
     let x_scale = 0.1;

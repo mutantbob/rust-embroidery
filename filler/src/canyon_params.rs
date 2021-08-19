@@ -346,7 +346,7 @@ impl CanyonParams {
         // narrator.maybe_log(||format!("handle_tail({:?},,{},{}", start_xy, min_dxdy, max_dxdy));
 
         let (x9, y9) = plan.first_stitch_point(|row| self.y_for_row(row), self.scale_x);
-        // narrator.maybe_log(||format!("region first_stitch_point = {},{} / canyon end", x9,y9));
+        narrator.maybe_log(|| format!("region first_stitch_point = {},{} / canyon end", x9, y9));
 
         let dxdy = (x9 - start_xy.0) / (y9 - start_xy.1);
         narrator.maybe_log(|| format!("dxdy   {} <=? {} <=? {}", min_dxdy, dxdy, max_dxdy));

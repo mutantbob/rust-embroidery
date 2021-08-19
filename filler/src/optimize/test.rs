@@ -3,6 +3,7 @@ use crate::canyon_params::CanyonParams;
 use crate::flood_fill::test::{rectangular_pixel_run, tatami4};
 use crate::flood_fill::{FloodStitchRegion, ScaleInfo};
 use crate::flood_stitch_plan::StitchTreeNode;
+use crate::flood_stitch_plan::StitchTreeNode::SubRegion;
 use crate::optimize::search_context::SearchContext;
 use crate::optimize::{
     convert, left_to_right_for_row, optimize_stitches, zip_weirdly, AdjacentRegion, Cost,
@@ -1729,13 +1730,13 @@ fn test_cracks_9() {
     println!("{:?}", cracks);
 
     let rpc2 = plans[2].as_ref().unwrap();
-    let fsp2 = FloodStitchPlan2 {
+    /*let fsp2 = FloodStitchPlan2 {
         tag: 2,
         row0_left_to_right: rpc2.left_to_right0,
         row_increasing: rpc2.row_increasing,
         region: ctx.regions[2].clone(),
         children: AdjacentRegion::None,
-    };
+    };*/
 
     let rpc1 = plans[1].as_ref().unwrap();
     let fsp1 = FloodStitchPlan2 {
@@ -3834,6 +3835,337 @@ fn test_problem_potter_4() {
 }
 
 #[test]
+fn test_problem_potter_k() {
+    let region4 = FloodStitchRegion {
+        min_row: 204,
+        row_count: 23,
+        x_spans: vec![
+            (694, 728),
+            (695, 729),
+            (696, 731),
+            (698, 732),
+            (699, 733),
+            (701, 735),
+            (702, 736),
+            (704, 738),
+            (705, 740),
+            (706, 741),
+            (708, 743),
+            (710, 745),
+            (712, 746),
+            (714, 748),
+            (716, 750),
+            (718, 752),
+            (720, 755),
+            (722, 757),
+            (724, 760),
+            (726, 763),
+            (728, 767),
+            (731, 774),
+            (734, 790),
+        ],
+    };
+    let fsp4 = FloodStitchPlan2 {
+        tag: 4,
+        row0_left_to_right: true,
+        row_increasing: false,
+        region: region4.clone(),
+        children: AdjacentRegion::Regular(StitchNeighbors {
+            above: vec![],
+            below: vec![FloodStitchPlan2 {
+                tag: 5,
+                row0_left_to_right: false,
+                row_increasing: false,
+                region: FloodStitchRegion {
+                    min_row: 227,
+                    row_count: 9,
+                    x_spans: vec![
+                        (738, 825),
+                        (741, 823),
+                        (744, 822),
+                        (748, 821),
+                        (751, 820),
+                        (754, 816),
+                        (759, 812),
+                        (765, 809),
+                        (771, 798),
+                    ],
+                },
+                children: AdjacentRegion::Regular(StitchNeighbors {
+                    above: vec![FloodStitchPlan2 {
+                        tag: 6,
+                        row0_left_to_right: true,
+                        row_increasing: true,
+                        region: FloodStitchRegion {
+                            min_row: 210,
+                            row_count: 17,
+                            x_spans: vec![
+                                (802, 813),
+                                (803, 816),
+                                (805, 820),
+                                (807, 821),
+                                (809, 823),
+                                (810, 824),
+                                (811, 825),
+                                (812, 826),
+                                (813, 826),
+                                (814, 827),
+                                (815, 827),
+                                (815, 827),
+                                (814, 827),
+                                (812, 826),
+                                (809, 825),
+                                (806, 826),
+                                (796, 825),
+                            ],
+                        },
+                        children: AdjacentRegion::None,
+                    }],
+                    below: vec![],
+                }),
+            }],
+        }),
+    };
+    let fsp1 = FloodStitchPlan2 {
+        tag: 1,
+        row0_left_to_right: false,
+        row_increasing: false,
+        region: FloodStitchRegion {
+            min_row: 201,
+            row_count: 3,
+            x_spans: vec![(652, 725), (653, 726), (653, 727)],
+        },
+        children: AdjacentRegion::FirstUncracked(StitchNeighbors {
+            above: vec![
+                FloodStitchPlan2 {
+                    tag: 0,
+                    row0_left_to_right: true,
+                    row_increasing: true,
+                    region: FloodStitchRegion {
+                        min_row: 171,
+                        row_count: 30,
+                        x_spans: vec![
+                            (697, 700),
+                            (678, 698),
+                            (667, 690),
+                            (625, 685),
+                            (625, 684),
+                            (627, 682),
+                            (636, 682),
+                            (641, 682),
+                            (645, 682),
+                            (647, 682),
+                            (648, 682),
+                            (649, 682),
+                            (649, 682),
+                            (649, 682),
+                            (649, 682),
+                            (649, 682),
+                            (650, 682),
+                            (650, 682),
+                            (650, 682),
+                            (650, 682),
+                            (650, 682),
+                            (651, 682),
+                            (651, 682),
+                            (651, 682),
+                            (651, 682),
+                            (651, 682),
+                            (652, 682),
+                            (652, 682),
+                            (652, 682),
+                            (652, 682),
+                        ],
+                    },
+                    children: AdjacentRegion::None,
+                },
+                FloodStitchPlan2 {
+                    tag: 2,
+                    row0_left_to_right: true,
+                    row_increasing: false,
+                    region: FloodStitchRegion {
+                        min_row: 172,
+                        row_count: 29,
+                        x_spans: vec![
+                            (721, 726),
+                            (722, 741),
+                            (724, 752),
+                            (730, 773),
+                            (732, 789),
+                            (733, 790),
+                            (734, 761),
+                            (734, 757),
+                            (734, 754),
+                            (733, 750),
+                            (732, 746),
+                            (729, 744),
+                            (726, 741),
+                            (724, 738),
+                            (721, 736),
+                            (719, 733),
+                            (716, 731),
+                            (714, 729),
+                            (711, 727),
+                            (708, 725),
+                            (706, 723),
+                            (703, 721),
+                            (701, 719),
+                            (698, 718),
+                            (696, 719),
+                            (693, 720),
+                            (690, 721),
+                            (688, 722),
+                            (685, 723),
+                        ],
+                    },
+                    children: AdjacentRegion::None,
+                },
+            ],
+            below: vec![fsp4.clone()],
+        }),
+    };
+    let fsp3 = FloodStitchPlan2 {
+        tag: 3,
+        row0_left_to_right: false,
+        row_increasing: false,
+        region: FloodStitchRegion {
+            min_row: 204,
+            row_count: 41,
+            x_spans: vec![
+                (653, 692),
+                (653, 689),
+                (653, 687),
+                (654, 684),
+                (654, 682),
+                (654, 682),
+                (654, 682),
+                (654, 682),
+                (655, 682),
+                (655, 682),
+                (655, 682),
+                (655, 682),
+                (655, 682),
+                (656, 682),
+                (656, 682),
+                (656, 682),
+                (656, 682),
+                (656, 682),
+                (657, 682),
+                (657, 682),
+                (657, 682),
+                (657, 682),
+                (657, 682),
+                (658, 682),
+                (658, 682),
+                (658, 682),
+                (658, 682),
+                (658, 683),
+                (659, 684),
+                (659, 685),
+                (659, 686),
+                (659, 688),
+                (659, 690),
+                (657, 692),
+                (651, 695),
+                (643, 698),
+                (644, 701),
+                (677, 705),
+                (686, 707),
+                (694, 707),
+                (702, 707),
+            ],
+        },
+        children: AdjacentRegion::Regular(StitchNeighbors {
+            above: vec![fsp1.clone()],
+            below: vec![],
+        }),
+    };
+
+    let scale_y = 0.28;
+    let scale_x = 0.1;
+    let stitch_fill_plan = StitchFillPlan::tatami(scale_y, 4.0);
+    let canyon_params = CanyonParams {
+        scale_x,
+        scale_y,
+        run_quantum: 4.0,
+    };
+    let tree = fsp3.stitch(CanyonGeometryPlus::None, &stitch_fill_plan, &canyon_params);
+
+    println!("{:#?}", tree);
+
+    let tree3 = if let SubRegion(region, tree3) = &tree {
+        assert_eq!(*region, 3);
+        tree3
+    } else {
+        panic!("should have been SubRegion, not {:?}", tree);
+    };
+
+    let tree1 = if let SubRegion(region, tree1) = tree3.nodes.last().unwrap() {
+        assert_eq!(*region, 1);
+        tree1
+    } else {
+        panic!(
+            "should have been SubRegion, not {:?}",
+            tree3.nodes.last().unwrap()
+        );
+    };
+
+    let tree4 = if let SubRegion(region, tree4) = tree1.nodes.first().unwrap() {
+        assert_eq!(*region, 4);
+        tree4
+    } else {
+        panic!(
+            "should have been SubRegion, not {:?}",
+            tree1.nodes.first().unwrap()
+        );
+    };
+
+    let canyon_a = if let StitchTreeNode::Canyon(stitches) = &tree4.nodes[0] {
+        stitches
+    } else {
+        panic!("should have been Canyon, not {:?}", tree4.nodes[0])
+    };
+
+    let plain_b = if let StitchTreeNode::Plain(stitches) = &tree4.nodes[1] {
+        stitches
+    } else {
+        panic!("should have been Canyon, not {:?}", tree4.nodes[1])
+    };
+
+    println!(
+        "{:?} versus {:?}",
+        &plain_b[0],
+        canyon_params.x_for_col(fsp4.first_stitch_col())
+    );
+
+    let mut canyon = canyon_a.to_vec();
+    canyon.extend(plain_b);
+
+    for i in 1..canyon.len() {
+        let p1 = &canyon[i - 1];
+        let p2 = &canyon[i];
+
+        let row1 = (-p1.1 / scale_y).round() as i32 - region4.min_row;
+        let row9 = (-p2.1 / scale_y).round() as i32 - region4.min_row;
+
+        println!("{}..{}   / {}", row1, row9, region4.row_count);
+
+        for row in row1..row9 {
+            let t = (row - row1) as f32 / (row9 - row1) as f32;
+            let x = (p2.0 - p1.0) * t + p1.0;
+
+            let x_span = region4.x_spans[row as usize];
+            let x1 = canyon_params.x_for_col(x_span.0);
+            let x9 = canyon_params.x_for_col(x_span.1 + 1);
+            assert!(x1 <= x, "row {} fail {} not<= {}", row, x1, x);
+            assert!(x <= x9, "row {} fail {} not<= {}", row, x, x9);
+        }
+    }
+
+    dump_stitches(tree, "/tmp/potter-k.csv").unwrap();
+}
+
+#[test]
 fn test_region_compare() {
     let r0 = FloodStitchRegion::new(&rectangular_pixel_run(10, 40, 5, 15));
     let mut fsp = FloodStitchPlan2 {
@@ -3844,13 +4176,13 @@ fn test_region_compare() {
         children: AdjacentRegion::None,
     };
 
-    assert_eq!(fsp.first_stitch_col(), 40);
-    assert_eq!(fsp.last_stitch_col(), 40);
+    assert_eq!(fsp.first_stitch_col(), 41);
+    assert_eq!(fsp.last_stitch_col(), 41);
 
     fsp.row_increasing = !fsp.row_increasing;
 
-    assert_eq!(fsp.first_stitch_col(), 40);
-    assert_eq!(fsp.last_stitch_col(), 40);
+    assert_eq!(fsp.first_stitch_col(), 41);
+    assert_eq!(fsp.last_stitch_col(), 41);
 
     fsp.region.row_count = 9;
 
@@ -3859,7 +4191,7 @@ fn test_region_compare() {
     assert_eq!(points[0].0, 10.0 * 0.2);
 
     assert_eq!(fsp.first_stitch_col(), 10);
-    assert_eq!(fsp.last_stitch_col(), 40);
+    assert_eq!(fsp.last_stitch_col(), 41);
 }
 
 mod candidate_impossible {
@@ -4074,11 +4406,11 @@ mod candidate_impossible {
             this_region: 1,
             row_increasing: parent_row_increasing,
             left_to_right0: false,
-            children: children,
+            children,
             tail_escape_forbidden: false,
         };
 
-        let plans = vec![rpc0, Some(rpc1.clone()), rpc2];
+        let plans = vec![rpc0, Some(rpc1), rpc2];
 
         let parent = plans[1].as_ref().unwrap();
 

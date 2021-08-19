@@ -2,8 +2,8 @@ use crate::canyon_navigator::CanyonGeometryPlus;
 use crate::cracked_row::CrackDirection::*;
 use crate::cracked_row::{crack_stitch_points, index_to_crack};
 use crate::flood_fill::FloodStitchRegion;
+use crate::flood_stitch_plan::FloodStitchIdea;
 use crate::flood_stitch_plan::StitchTreeNode::*;
-use crate::flood_stitch_plan::{FloodStitchIdea, StitchTreeNode};
 use crate::pixel_run::{find_horiz_runs, PixelRun};
 use crate::svg_diag::SVGCanyonDiagram;
 use crate::{RGBImage, StitchFillPattern, StitchFillPlan};
@@ -174,6 +174,12 @@ fn test_canyon_1() {
     );
 
     println!("{:#?}", node);
+
+    let (x1, y1) = flood_plan.first_stitch_point(|row| stitch_plan.y_for_row(row as i32), 1.0);
+
+    println!("first stitch in region {},{}", x1, y1);
+
+    dump_stitches_(node.iter().copied(), "/tmp/test_canyon_1").unwrap();
 
     if let SubRegion(_, tree) = node {
         if let (Canyon(stitches1), Plain(stitches2)) = (&tree.nodes[0], &tree.nodes[1]) {

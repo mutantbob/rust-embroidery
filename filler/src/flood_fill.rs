@@ -62,11 +62,30 @@ impl FloodStitchRegion {
 
 impl Debug for FloodStitchRegion {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
+        let x_spans_str = format!("vec!{:?}", self.x_spans);
         f.debug_struct("FloodStitchRegion")
             .field("min_row", &self.min_row)
             .field("row_count", &self.row_count)
-            .field("x_spans", &format!("{:?}", self.x_spans))
+            .field("x_spans", &RawDebugString::new(x_spans_str))
             .finish()
+    }
+}
+
+//
+
+pub struct RawDebugString {
+    pub value: String,
+}
+
+impl RawDebugString {
+    pub fn new(value: String) -> Self {
+        Self { value }
+    }
+}
+
+impl Debug for RawDebugString {
+    fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
+        f.write_str(&self.value)
     }
 }
 

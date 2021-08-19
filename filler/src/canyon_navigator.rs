@@ -1,5 +1,5 @@
 use crate::canyon_params::CanyonParams;
-use crate::flood_fill::FloodStitchRegion;
+use crate::flood_fill::{FloodStitchRegion, RawDebugString};
 use crate::flood_stitch_plan::{FloodStitchIdea, FloodStitchPlan, StitchTreeNode};
 use crate::optimize::left_to_right_for_row;
 use crate::svg_diag::CanyonDiagnostic;
@@ -79,6 +79,7 @@ impl CanyonGeometry {
     pub fn concatenated(
         &self,
         next_region: &FloodStitchRegion,
+        row_increasing: bool,
         row0_left_to_right: bool,
     ) -> CanyonGeometry {
         if next_region.min_row != self.min_row + self.row_count as i32 {
@@ -89,21 +90,25 @@ impl CanyonGeometry {
                 next_region.min_row, self.min_row, self.row_count
             )
         }
-        if self.row_increasing {
+        if row_increasing {
             println!("self = {:#?}; row_increasing {}", self, self.row_increasing);
             println!("next = {:#?}", &next_region);
             panic!("is the world backwards?");
         }
+        /*if self.row_increasing != row_increasing {
+            panic!("am I crazy?");
+        }*/
         let row_count = self.row_count + next_region.row_count;
         let mut x_spans = self.x_spans.clone();
         x_spans.extend_from_slice(&next_region.x_spans);
 
+        let flip = (self.row_count % 2) != 0;
         CanyonGeometry {
             min_row: self.min_row,
             row_count,
             x_spans,
-            row_increasing: self.row_increasing,
-            row0_left_to_right,
+            row_increasing,
+            row0_left_to_right: flip != row0_left_to_right,
         }
     }
 
@@ -122,8 +127,11 @@ impl CanyonGeometry {
                 region.min_row, region.row_count, self.min_row
             )
         }
-        if !self.row_increasing {
+        if !region_row_increasing {
             panic!("is the world backwards? self.increasing={}; prev.row_increasing={}; self.min_row={}, self.row_count={}, prev.min_row={}", self.row_increasing, region_row_increasing, self.min_row, self.row_count, region.min_row);
+        }
+        if self.row_increasing != region_row_increasing {
+            panic!("am I crazy?");
         }
         let row_count = self.row_count + region.row_count;
         let mut x_spans = region.x_spans.clone();
@@ -133,7 +141,7 @@ impl CanyonGeometry {
             min_row: region.min_row,
             row_count,
             x_spans,
-            row_increasing: self.row_increasing,
+            row_increasing: region_row_increasing,
             row0_left_to_right,
         }
     }
@@ -172,7 +180,10 @@ impl Debug for CanyonGeometry {
         f.debug_struct("CanyonGeometry")
             .field("min_row", &self.min_row)
             .field("row_count", &self.row_count)
-            .field("x_spans", &format!("{:?}", self.x_spans))
+            .field(
+                "x_spans",
+                &RawDebugString::new(format!("vec!{:?}", self.x_spans)),
+            )
             .field("row_increasing", &self.row_increasing)
             .field("row0_left_to_right", &self.row0_left_to_right)
             .finish()
@@ -430,14 +441,14 @@ impl CanyonGeometryPlus {
                 narrator.maybe_log(|| format!("canyon_pre is {:#?}", canyon_pre));
                 narrator.maybe_log(|| {
                     format!(
-                        "canyon_pre := ({:?}, canyon_pre.concatenated({:#?}) )",
-                        start_xy, region
+                        "canyon_pre := ({:?}, canyon_pre.concatenated({:#?}, {}, {}) )",
+                        start_xy, region, row_increasing, row0_left_to_right,
                     )
                 });
 
                 CanyonGeometryPlus::Complex(
                     start_xy,
-                    canyon_pre.concatenated(region, row0_left_to_right),
+                    canyon_pre.concatenated(region, row_increasing, row0_left_to_right),
                 )
             }
         }

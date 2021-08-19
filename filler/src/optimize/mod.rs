@@ -532,12 +532,15 @@ impl FloodStitchPlan2 {
 
         let span = self.region.x_spans[first_subrow];
 
-        //println!("first_stitch_col; subrow {}; left_to_right {}; span {:?}", subrow, left_to_right, span);
+        /*println!(
+            "first_stitch_col; subrow {}; left_to_right {}; span {:?}",
+            first_subrow, left_to_right, span
+        );*/
 
         if left_to_right {
             span.0
         } else {
-            span.1
+            span.1 + 1
         }
     }
 
@@ -554,7 +557,7 @@ impl FloodStitchPlan2 {
         //println!("last_stitch_col; subrow {}; left_to_right {}; span {:?}", subrow, left_to_right, span);
 
         if left_to_right {
-            span.1
+            span.1 + 1
         } else {
             span.0
         }
@@ -627,6 +630,14 @@ impl FloodStitchPlan2 {
                 1
             } else {
                 if let CanyonGeometryPlus::Complex(start_xy, geom) = canyon_pre {
+                    narrator.maybe_log(|| {
+                        format!(
+                            "canyon_pre first {:?}; first col {}; first x {}",
+                            geom.first_stitch_point(|row| params.y_for_row(row), params.scale_x),
+                            self.first_stitch_col(),
+                            params.x_for_col(self.first_stitch_col())
+                        )
+                    });
                     sink.push(calculate_run(
                         start_xy,
                         params.scale_x,
@@ -640,6 +651,13 @@ impl FloodStitchPlan2 {
                 0
             };
 
+            narrator.maybe_log(|| {
+                format!(
+                    "stitching cracks from {} : {:?}",
+                    start_idx,
+                    &cracks[start_idx..]
+                )
+            });
             self.stitch_remaining_cracks(
                 sink,
                 &children[start_idx..],
@@ -649,6 +667,7 @@ impl FloodStitchPlan2 {
                 stitch_plan,
                 &mut first_row_points,
                 &cracks[start_idx..],
+                narrator,
             )
         }
     }
@@ -663,6 +682,7 @@ impl FloodStitchPlan2 {
         stitch_plan: &StitchFillPlan,
         first_row_points: &mut Vec<(f32, f32)>,
         cracks: &[(f32, CrackDirection)],
+        narrator: &mut Narrator,
     ) {
         let mut prev_cursor = 0;
 
@@ -673,12 +693,14 @@ impl FloodStitchPlan2 {
                 false
             };
 
-        /*println!(
-            "tail escape for r{} -> r {:?} = {}",
-            self.tag,
-            children.last().map(|r| r.tag),
-            tail_escape
-        );*/
+        narrator.maybe_log(|| {
+            format!(
+                "tail escape for r{} -> r {:?} = {}",
+                self.tag,
+                children.last().map(|r| r.tag),
+                tail_escape
+            )
+        });
 
         let normal_cracks = if tail_escape {
             cracks.split_last().unwrap().1
@@ -700,6 +722,12 @@ impl FloodStitchPlan2 {
             } else {
                 cursor as usize
             };
+            narrator.maybe_log(|| {
+                format!(
+                    "inter-crack stitch {}..{} ; crack x {}; stitch {:?}",
+                    prev_cursor, cursor, crack.0, first_row_points[cursor]
+                )
+            });
             sink.push(StitchTreeNode::Plain(FloodStitchPlan2::stitch_subset(
                 first_row_points,
                 prev_cursor,
