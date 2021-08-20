@@ -5,6 +5,7 @@ use crate::canyon_params::CanyonParams;
 use crate::cracked_row::{Crack, CrackDirection};
 use crate::flood_fill::{FloodStitchRegion, L2};
 use crate::flood_stitch_plan::touching;
+use crate::optimize::astar_abortable::{astar_abortable, SearchAborter};
 use crate::optimize::dual_key_hash_map::{AlternateKey, DualKeyHashMap};
 use crate::optimize::{
     convert, first_neighbor, left_to_right_for_row, region_plan_candidates, zip_weirdly,
@@ -15,12 +16,15 @@ use crate::svg_diag::CanyonDiagnostic;
 #[cfg(not(feature = "canyon-debug"))]
 use crate::svg_diag::SVGCanyonDiagram;
 use crate::{FloodStitchPlan2, Narrator};
+use atomic_float::AtomicF32;
+use core::sync::atomic::Ordering;
 use pathfinding::directed::astar::astar;
 use std::cell::RefCell;
 use std::hash::{Hash, Hasher};
+use std::sync::Arc;
 
 #[derive(Eq, PartialEq, Hash, Clone)]
-pub(crate) struct CostKey {
+pub struct CostKey {
     pub(crate) roots: Vec<usize>,
     pub(crate) plans: Vec<Option<RegionPlanCandidate>>,
 }
@@ -71,6 +75,39 @@ impl<'a> Hash for RefCostKey<'a> {
 
 //
 
+/// wrap this in an `Arc` to share it between threads
+pub struct FloatAborter {
+    accum: AtomicF32,
+}
+
+impl FloatAborter {
+    pub fn new() -> FloatAborter {
+        FloatAborter {
+            accum: AtomicF32::new(f32::INFINITY),
+        }
+    }
+}
+
+impl Default for FloatAborter {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl SearchAborter<Cost> for FloatAborter {
+    fn should_abort(&self, curr_cost: &Cost) -> bool {
+        let tmp = self.accum.load(Ordering::SeqCst);
+        tmp < curr_cost.val()
+    }
+
+    fn register_answer_cost(&self, cost: Cost) {
+        self.accum.fetch_min(cost.val(), Ordering::SeqCst);
+    }
+}
+
+//
+
+#[derive(Copy, Clone)]
 pub struct AlgorithmParameters {
     pub bulk_add: bool,
 }
@@ -84,15 +121,18 @@ impl Default for AlgorithmParameters {
 /// this object provides context for the A* optimization search,
 /// allowing the individual nodes to occupy less RAM because they only have indices
 /// instead of entire copies of FloodStitchRegion.
+#[derive(Clone)]
 pub struct SearchContext {
     pub regions: Vec<FloodStitchRegion>,
-    pub(super) params: CanyonParams,
+    pub params: CanyonParams,
     pub start_xy: Option<(f32, f32)>,
     cost_cache: RefCell<DualKeyHashMap<CostKey, PlanCostLog>>,
     cache_hit_count: RefCell<usize>,
     pub left_to_right_options: Vec<bool>,
     pub algo: AlgorithmParameters,
 }
+
+unsafe impl Send for SearchContext {}
 
 impl SearchContext {
     pub fn new(
@@ -147,6 +187,53 @@ impl SearchContext {
             |_| 0.0.into(),
             |n| self.finished(n),
         )
+    }
+
+    pub fn astar_parallel(&self) -> Option<(Vec<Node>, Cost)> {
+        let aborter = Arc::new(FloatAborter::new());
+
+        let handles = self
+            .neighbors_of(&Node::Void)
+            .into_iter()
+            .map(move |(start, _cost)| {
+                let a2 = aborter.clone();
+
+                let ctx2 = self.clone();
+
+                std::thread::spawn(move || {
+                    astar_abortable(
+                        &start,
+                        |n: &Node| ctx2.neighbors_of(n),
+                        |_| Cost::new(0.0),
+                        |n| ctx2.finished(n),
+                        a2,
+                    )
+                })
+            })
+            .collect::<Vec<_>>();
+
+        println!("spawned {} threads", handles.len());
+
+        let mut rval: Option<(Vec<Node>, Cost)> = None;
+        for handle in handles {
+            let result = handle.join();
+            println!("checking {:?}", result);
+            if let Ok(Some((path_new, cost_new))) = result {
+                match &rval {
+                    None => rval = Some((path_new, cost_new)),
+                    Some((_path_old, cost_old)) => {
+                        if std::cmp::Ordering::Less == cost_new.cmp(cost_old) {
+                            println!("dethrone {} < {}", cost_new, cost_old);
+                            rval = Some((path_new, cost_new))
+                        } else {
+                            println!("rejected {} !< {}", cost_new, cost_old)
+                        }
+                    }
+                }
+            }
+        }
+
+        rval
     }
 
     pub fn node_to_plan(&self, win: Node) -> Vec<FloodStitchPlan2> {

@@ -13,6 +13,11 @@ assert_approx_eq = "1.1.0"
 
 sha2 = { version="*", optional=true}
 hashbrown = "*"
+num-traits="*"
+indexmap = "*"
+rustc-hash = "*"
+itertools = "*"
+atomic_float = "*"
 
 [features]
 canyon-debug=["sha2"]

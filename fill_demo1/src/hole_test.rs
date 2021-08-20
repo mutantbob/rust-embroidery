@@ -1,5 +1,3 @@
-extern crate filler;
-
 use embroidery_stitcher::{EmbroideryStitcher, StitchSink, ThreadColor};
 use filler::canyon_navigator::CanyonGeometryPlus;
 use filler::canyon_params::CanyonParams;
@@ -9,6 +7,7 @@ use filler::optimize::{convert, zip_weirdly, FloodStitchPlan2, Node};
 use filler::pixel_run::PixelRun;
 use filler::svg_diag::SVGRegionDebug;
 use filler::StitchFillPlan;
+use std::time::Instant;
 
 pub fn rectangular_pixel_run(x1: i32, x2: i32, y1: i32, y2: i32) -> Vec<PixelRun> {
     (y1..y2)
@@ -53,13 +52,20 @@ fn sequence_regular(params: &CanyonParams, cols: usize, rows: usize) -> Result<(
     );
     let ctx: SearchContext = SearchContext::new(regions, params.clone(), None);
 
-    let _result = ctx.astar();
+    let start = Instant::now();
+    let _result = if true {
+        ctx.astar_parallel()
+    } else {
+        ctx.astar()
+    };
+    let elapsed = start.elapsed();
     println!(
-        "A* for {}x{} cached {} paths; ({} cache hits)",
+        "A* for {}x{} cached {} paths; ({} cache hits; {} elapsed)",
         cols,
         rows,
         ctx.hash_count(),
-        ctx.cache_hits()
+        ctx.cache_hits(),
+        elapsed.as_secs_f32(),
     );
 
     let x = _result.unwrap();

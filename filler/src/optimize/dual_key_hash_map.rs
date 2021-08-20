@@ -49,10 +49,13 @@ pub trait AlternateKey<O>: Hash {
 
 //
 
+#[derive(Clone)]
 pub struct DualKeyHashMap<K, V, S = DefaultHashBuilder> {
     hash_builder: S,
     base: RawTable<(K, V)>,
 }
+
+unsafe impl<K, V, S> Send for DualKeyHashMap<K, V, S> {}
 
 impl<K: Hash + Eq, V, S: BuildHasher + Default> DualKeyHashMap<K, V, S> {
     pub fn new() -> DualKeyHashMap<K, V, S> {

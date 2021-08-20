@@ -26,6 +26,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3c07dab4369547dbe5114677b33fbbf724971019f3818172d59a97a61c774ffd"
 
 [[package]]
+name = "atomic_float"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "62af46d040ba9df09edc6528dae9d8e49f5f3e82f55b7d2ec31a733c38dbc49d"
+
+[[package]]
 name = "autocfg"
 version = "1.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -133,11 +139,16 @@ name = "filler"
 version = "0.1.0"
 dependencies = [
  "assert_approx_eq",
+ "atomic_float",
  "embroidery-stitcher",
  "hashbrown",
  "image",
+ "indexmap",
+ "itertools",
+ "num-traits",
  "pathfinding",
  "rand",
+ "rustc-hash",
 ]
 
 [[package]]

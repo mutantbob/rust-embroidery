@@ -12,6 +12,7 @@ use std::cmp::Ordering;
 use std::fmt::{Debug, Display, Formatter};
 use std::hash::{Hash, Hasher};
 
+pub mod astar_abortable;
 pub mod dual_key_hash_map;
 pub mod search_context;
 
@@ -25,7 +26,7 @@ pub struct Cost {
 }
 
 impl Cost {
-    fn new(val: f32) -> Cost {
+    pub fn new(val: f32) -> Cost {
         if val.is_nan() {
             panic!("NaNs can't be Ord");
         }
