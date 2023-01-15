@@ -403,6 +403,95 @@ impl Drop for EmbroideryStitcher {
     }
 }
 
+//
+
+#[allow(non_snake_case)]
+pub fn L2(a: (f32, f32), b: (f32, f32)) -> f32 {
+    let dx = a.0 - b.0;
+    let dy = a.1 - b.1;
+    (dx * dx + dy * dy).sqrt()
+}
+
+type Transform2D = dyn Fn((f32, f32)) -> (f32, f32);
+
+pub struct RotatedStitcher {
+    pub base: EmbroideryStitcher,
+    pub xform: Box<Transform2D>,
+
+    pub alpha: Option<(f32, f32)>,
+    pub beta: Option<(f32, f32)>,
+}
+
+impl RotatedStitcher {
+    pub fn new(base: EmbroideryStitcher, xform: Box<Transform2D>) -> RotatedStitcher {
+        RotatedStitcher {
+            base,
+            xform,
+            alpha: None,
+            beta: None,
+        }
+    }
+
+    pub fn debug_report(&self) {
+        println!(
+            "span = {} ; from {:?} to {:?}",
+            L2(self.alpha.unwrap(), self.beta.unwrap()),
+            self.alpha,
+            self.beta,
+        );
+    }
+
+    #[allow(clippy::collapsible_else_if)]
+    fn update_span(&mut self, xy: (f32, f32)) {
+        match self.alpha {
+            None => self.alpha = Some(xy),
+            Some(alpha) => match self.beta {
+                None => self.beta = Some(xy),
+                Some(beta) => {
+                    let a = L2(xy, alpha);
+                    let b = L2(xy, beta);
+                    let c = L2(alpha, beta);
+
+                    if a > c {
+                        if b > a {
+                            self.alpha = Some(xy);
+                        } else {
+                            self.beta = Some(xy);
+                        }
+                    } else {
+                        if b > c {
+                            self.alpha = Some(xy);
+                        }
+                    }
+                }
+            },
+        };
+    }
+}
+
+impl StitchSink for RotatedStitcher {
+    fn stitch(&mut self, xy: (f32, f32)) -> Result<(), std::io::Error> {
+        self.update_span(xy);
+
+        self.base.stitch((*self.xform)(xy))
+    }
+
+    fn jump(&mut self, xy: (f32, f32)) -> Result<(), std::io::Error> {
+        self.base.jump((*self.xform)(xy))
+    }
+
+    fn trim(&mut self, xy: (f32, f32)) -> Result<(), std::io::Error> {
+        self.base.trim((*self.xform)(xy))
+    }
+
+    fn next_color(&mut self) -> Result<(), std::io::Error> {
+        self.base.next_color()
+    }
+
+    fn finish(&mut self) -> Result<(), std::io::Error> {
+        self.base.finish()
+    }
+}
 
 //
 
