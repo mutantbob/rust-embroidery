@@ -134,13 +134,14 @@ impl<'a, 'b> SpineAndSatin<'a, 'b> {
     pub fn apply_transform_v<I>(
         v: I,
         spine_jump: f64,
+        reverse: bool,
     ) -> Result<Vec<Vec<(f32, f32)>>, jni::errors::Error>
     where
         I: IntoIterator<Item = SpineAndSatin<'a, 'b>>,
     {
         v.into_iter()
             .map(|sas| {
-                sas.combine(spine_jump)
+                if reverse { sas.reversedCombine(spine_jump) } else { sas.combine(spine_jump)}
                     .and_then(|tat| tat.apply_transform())
             })
             .collect()
@@ -232,8 +233,9 @@ impl<'a: 'b, 'b> JavaList<'a, 'b, SpineAndSatin<'a, 'b>> {
     pub fn apply_transform(
         &self,
         spine_jump: f64,
+        reverse: bool,
     ) -> Result<Vec<Vec<(f32, f32)>>, jni::errors::Error> {
-        SpineAndSatin::apply_transform_v(self.to_vec()?, spine_jump)
+        SpineAndSatin::apply_transform_v(self.to_vec()?, spine_jump, reverse)
     }
 }
 

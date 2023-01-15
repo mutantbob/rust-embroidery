@@ -107,14 +107,18 @@ impl SearchAborter<Cost> for FloatAborter {
 
 //
 
-#[derive(Copy, Clone)]
+#[derive(Clone)]
 pub struct AlgorithmParameters {
     pub bulk_add: bool,
+    pub left_to_right_options: Vec<bool>,
 }
 
 impl Default for AlgorithmParameters {
     fn default() -> Self {
-        AlgorithmParameters { bulk_add: true }
+        AlgorithmParameters {
+            bulk_add: true,
+            left_to_right_options: vec![true, false],
+        }
     }
 }
 
@@ -128,7 +132,6 @@ pub struct SearchContext {
     pub start_xy: Option<(f32, f32)>,
     cost_cache: RefCell<DualKeyHashMap<CostKey, PlanCostLog>>,
     cache_hit_count: RefCell<usize>,
-    pub left_to_right_options: Vec<bool>,
     pub algo: AlgorithmParameters,
 }
 
@@ -146,13 +149,12 @@ impl SearchContext {
             start_xy,
             cost_cache: RefCell::new(Default::default()),
             cache_hit_count: RefCell::new(0),
-            left_to_right_options: vec![true, false],
             algo: AlgorithmParameters::default(),
         }
     }
 
     pub fn with_l2ro(mut self, options: Vec<bool>) -> Self {
-        self.left_to_right_options = options;
+        self.algo.left_to_right_options = options;
         self
     }
 
@@ -198,7 +200,7 @@ impl SearchContext {
             .map(move |(start, _cost)| {
                 let a2 = aborter.clone();
 
-                let ctx2 = self.clone();
+                let ctx2:SearchContext = self.clone();
 
                 std::thread::spawn(move || {
                     astar_abortable(
@@ -1546,6 +1548,6 @@ impl SearchContext {
     }
 
     pub fn left_to_right_options(&'_ self) -> impl Iterator<Item = bool> + '_ {
-        self.left_to_right_options.iter().copied()
+        self.algo.left_to_right_options.iter().copied()
     }
 }

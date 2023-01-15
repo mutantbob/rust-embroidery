@@ -948,7 +948,7 @@ pub fn optimize_stitches(
     );
 
     if let Some(l2r) = restrict_l2r {
-        ctx.left_to_right_options = vec![l2r];
+        ctx.algo.left_to_right_options = vec![l2r];
     }
 
     let (mut nodes, cost) = ctx.astar().unwrap();
