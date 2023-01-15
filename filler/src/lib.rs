@@ -372,7 +372,7 @@ pub fn image_to_stitches4(
             },
         );
 
-        //println!("stitches {:#?}", node);
+        //println!("stitches {:#?}", node.count_points());
 
         if do_baste_maze {
             let (x0, y0) = node.first().unwrap();

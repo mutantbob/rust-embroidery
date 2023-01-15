@@ -219,16 +219,16 @@ impl SearchContext {
         let mut rval: Option<(Vec<Node>, Cost)> = None;
         for handle in handles {
             let result = handle.join();
-            println!("checking {:?}", result);
+            //println!("checking {:?}", result);
             if let Ok(Some((path_new, cost_new))) = result {
                 match &rval {
                     None => rval = Some((path_new, cost_new)),
                     Some((_path_old, cost_old)) => {
                         if std::cmp::Ordering::Less == cost_new.cmp(cost_old) {
-                            println!("dethrone {} < {}", cost_new, cost_old);
+                            //println!("dethrone {} < {}", cost_new, cost_old);
                             rval = Some((path_new, cost_new))
                         } else {
-                            println!("rejected {} !< {}", cost_new, cost_old)
+                            //println!("rejected {} !< {}", cost_new, cost_old)
                         }
                     }
                 }
@@ -1530,7 +1530,13 @@ impl SearchContext {
         };
         let l2r = left_to_right_for_row(subrow, row_increasing, left_to_right_0);
         let x_spans = other_region.x_spans[subrow];
+
+        /*println!(
+            "col_crack_for; exit {}; subrow {}; l2r {}; x_spans {:?}",
+            exit, subrow, l2r, x_spans
+        );*/
         let col = if l2r { x_spans.1 + 1 } else { x_spans.0 };
+
         let dir = if l2r {
             CrackDirection::OrLesser
         } else {
