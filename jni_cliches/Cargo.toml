@@ -9,4 +9,4 @@ edition = "2018"
 [dependencies]
 "filler" = { path = "../filler" }
 "image" = "0.21.2"
-"jni" = { version="*" , features= ["invocation"]}
+"jni" = { version="0.19" , features= ["invocation"]}
