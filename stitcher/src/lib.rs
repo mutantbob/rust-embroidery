@@ -1,7 +1,8 @@
 use std::fs::File;
-use std::io::{Error, ErrorKind};
 use std::io::ErrorKind::*;
 use std::io::Write;
+use std::io::{Error, ErrorKind};
+use std::os::unix::ffi::OsStrExt;
 use svg_parser::SVGParser;
 
 pub mod svg_parser;
@@ -156,6 +157,7 @@ impl EmbroideryStitcher {
         colors: Vec<ThreadColor>,
         csv_fname: &str,
     ) -> Result<EmbroideryStitcher, std::io::Error> {
+        maybe_make_parent(csv_fname);
         let mut f = File::create(csv_fname)?;
 
         f.write_all(EmbroideryStitcher::csv_header().as_bytes())?;
@@ -397,6 +399,22 @@ impl Drop for EmbroideryStitcher {
             if let Err(_e) = self.finish() {
                 // XXX too lazy to figure out how to print a warning message
             }
+        }
+    }
+}
+
+
+//
+
+pub fn maybe_make_parent(csv_fname: &str) {
+    if let Some(dir) = std::path::Path::new(csv_fname).parent() {
+        if !dir.exists() {
+            print!("creating ");
+            std::io::stdout()
+                .write_all(dir.as_os_str().as_bytes())
+                .unwrap();
+            println!();
+            std::fs::create_dir_all(dir).unwrap()
         }
     }
 }
