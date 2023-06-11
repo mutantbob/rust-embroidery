@@ -1,4 +1,4 @@
-use super::{BoolImage, RGBImage};
+use super::BoolImage;
 use crate::optimize::left_to_right_for_row;
 use crate::pixel_run::{find_horiz_runs_bw, PixelRun, SearchDirection};
 use crate::svg_diag::SVGRegionDebug;
@@ -38,7 +38,7 @@ impl FloodStitchRegion {
     }
 
     pub fn debug_diagram_middle(&self) -> (f32, f32) {
-        let q = self.x_spans[self.row_count as usize / 2];
+        let q = self.x_spans[self.row_count / 2];
 
         (
             (q.0 + q.1) as f32 / 2.0,

@@ -121,18 +121,18 @@ pub fn find_horiz_runs_old(img: &RGBImage, color: (u8, u8, u8)) -> Vec<Vec<Pixel
 fn find_contiguous_horiz_runs(
     img: &RGBImage,
     color: &(u8, u8, u8),
-    mut visited: &mut VisitedMap,
+    visited: &mut VisitedMap,
 ) -> Option<Vec<PixelRun>> {
-    let addr = find_first_pixel(img, color, &mut visited)?;
+    let addr = find_first_pixel(img, color, visited)?;
 
-    let (found, mut searches) = find_first_run(addr.0, addr.1, img, *color, &mut visited);
+    let (found, mut searches) = find_first_run(addr.0, addr.1, img, *color, visited);
     //println!(" first pixel run {:?}", &found);
     //println!(" searches = {:?}", &searches);
     visited.mark_visited(&found);
     let mut all_found = vec![found];
     while !searches.is_empty() {
         let next = searches.pop().unwrap();
-        let (found, mut more) = search_for_more_runs(&next, img, *color, &mut visited);
+        let (found, mut more) = search_for_more_runs(&next, img, *color, visited);
         for run in found.iter() {
             //println!("found more {:?}", run);
             visited.mark_visited(run);

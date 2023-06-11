@@ -448,8 +448,7 @@ impl<'a> BasteCanyonOptimizer<'a> {
         let stitch_penalty = 0.1 * self.scale.0.min(self.scale.1);
 
         ((-y_quant)..(y_quant + 1))
-            .map(|dy| ((-x_quant)..(x_quant + 1)).map(move |dx| (dx, dy)))
-            .flatten()
+            .flat_map(|dy| ((-x_quant)..(x_quant + 1)).map(move |dx| (dx, dy)))
             .filter_map(|(dx, dy)| {
                 let x = node.0 + dx;
                 let y = node.1 + dy;
@@ -508,57 +507,41 @@ impl<'a> BasteCanyonOptimizer<'a> {
         #[allow(clippy::collapsible_else_if)]
         let points: Box<dyn Iterator<Item = (i32, i32)>> = if dx.abs() > dy.abs() {
             if dx < 0 {
-                Box::new(
-                    (1..(-dx))
-                        .map(|i| {
-                            let x2 = x - i;
-                            let y2 = y as f32 - i as f32 * dy as f32 / dx as f32;
+                Box::new((1..(-dx)).flat_map(|i| {
+                    let x2 = x - i;
+                    let y2 = y as f32 - i as f32 * dy as f32 / dx as f32;
 
-                            let y2a = y2.floor() as i32;
-                            let y2b = y2.ceil() as i32;
+                    let y2a = y2.floor() as i32;
+                    let y2b = y2.ceil() as i32;
 
-                            vec![(x2, y2a), (x2, y2b)]
-                        })
-                        .flatten(),
-                )
+                    vec![(x2, y2a), (x2, y2b)]
+                }))
             } else {
-                Box::new(
-                    (1..(dx))
-                        .map(|i| {
-                            let x2 = x + i;
-                            let y2 = y as f32 + i as f32 * dy as f32 / dx as f32;
+                Box::new((1..(dx)).flat_map(|i| {
+                    let x2 = x + i;
+                    let y2 = y as f32 + i as f32 * dy as f32 / dx as f32;
 
-                            let y2a = y2.floor() as i32;
-                            let y2b = y2.ceil() as i32;
+                    let y2a = y2.floor() as i32;
+                    let y2b = y2.ceil() as i32;
 
-                            vec![(x2, y2a), (x2, y2b)]
-                        })
-                        .flatten(),
-                )
+                    vec![(x2, y2a), (x2, y2b)]
+                }))
             }
         } else {
             if dy < 0 {
-                Box::new(
-                    (1..(-dy))
-                        .map(|i| {
-                            let y2 = y - i;
-                            let x2 = x as f32 - i as f32 * dx as f32 / dy as f32;
+                Box::new((1..(-dy)).flat_map(|i| {
+                    let y2 = y - i;
+                    let x2 = x as f32 - i as f32 * dx as f32 / dy as f32;
 
-                            vec![(x2.floor() as i32, y2), (x2.ceil() as i32, y2)]
-                        })
-                        .flatten(),
-                )
+                    vec![(x2.floor() as i32, y2), (x2.ceil() as i32, y2)]
+                }))
             } else {
-                Box::new(
-                    (1..dy)
-                        .map(|i| {
-                            let y2 = y + i;
-                            let x2 = x as f32 + i as f32 * dx as f32 / dy as f32;
+                Box::new((1..dy).flat_map(|i| {
+                    let y2 = y + i;
+                    let x2 = x as f32 + i as f32 * dx as f32 / dy as f32;
 
-                            vec![(x2.floor() as i32, y2), (x2.ceil() as i32, y2)]
-                        })
-                        .flatten(),
-                )
+                    vec![(x2.floor() as i32, y2), (x2.ceil() as i32, y2)]
+                }))
             }
         };
 

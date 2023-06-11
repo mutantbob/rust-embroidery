@@ -680,6 +680,7 @@ impl FloodStitchPlan2 {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn stitch_remaining_cracks(
         &self,
         sink: &mut Vec<StitchTreeNode>,
@@ -832,7 +833,7 @@ impl FloodStitchPlan2 {
         subrow: usize,
         plan: &StitchFillPlan,
         x_scale: f32,
-        mut point_list: &mut Vec<(f32, f32)>,
+        point_list: &mut Vec<(f32, f32)>,
     ) {
         use super::stitch_horiz_run2;
 
@@ -845,7 +846,7 @@ impl FloodStitchPlan2 {
             std::mem::swap(&mut x1, &mut x2);
         }
         let row = subrow as i32 + self.region.min_row;
-        stitch_horiz_run2(&mut point_list, x1, x2, -row, plan, true, true);
+        stitch_horiz_run2(point_list, x1, x2, -row, plan, true, true);
     }
 
     pub fn row_left_to_right(&self, row: usize) -> bool {
@@ -920,13 +921,12 @@ where
 {
     left_to_right_options
         .into_iter()
-        .map(move |left_to_right0| {
+        .flat_map(move |left_to_right0| {
             vec![
                 RegionPlanCandidate::blank(idx, false, left_to_right0, tail_escape_forbidden),
                 RegionPlanCandidate::blank(idx, true, left_to_right0, tail_escape_forbidden),
             ]
         })
-        .flatten()
 }
 
 //

@@ -200,7 +200,7 @@ impl SearchContext {
             .map(move |(start, _cost)| {
                 let a2 = aborter.clone();
 
-                let ctx2:SearchContext = self.clone();
+                let ctx2: SearchContext = self.clone();
 
                 std::thread::spawn(move || {
                     astar_abortable(
@@ -443,7 +443,7 @@ impl SearchContext {
             region,
             roots,
             things,
-            |other, curr| touching(other, curr),
+            touching,
             |roots, things, region, other_idx| {
                 self.maybe_add_above(roots, things, region, other_idx)
             },
@@ -503,7 +503,7 @@ impl SearchContext {
                             let filtered = sorted_candidates
                                 .into_iter()
                                 .filter(|candidate| Self::legal_children(candidate, region))
-                                .filter(|candidate| Self::legal_last_root(candidate));
+                                .filter(Self::legal_last_root);
                             rval.extend(filtered);
                         }
                         Node::Void => panic!("how?"),
@@ -1367,6 +1367,7 @@ impl SearchContext {
         SVGCanyonDiagram::none()
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn cost_for_cracks_tail(
         &self,
         plans: &[Option<RegionPlanCandidate>],
@@ -1425,7 +1426,7 @@ impl SearchContext {
         );
         for ((x, _dir), plan2) in cracks {
             //println!("crack x {}", x);
-            let stitch_x = x.max(x_span_world.0).min(x_span_world.1);
+            let stitch_x = x.clamp(x_span_world.0, x_span_world.1);
             let end_xy = push_subregion_cost(stitch_x, plan2, sum);
 
             let dist = L2(stitch_x - end_xy.0, crack_y - end_xy.1);

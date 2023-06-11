@@ -114,7 +114,7 @@ impl SVGRegionDebug {
         plan: &FloodStitchIdea,
         scale_info: &Option<ScaleInfo>,
     ) -> Result<(), std::io::Error> {
-        let d = format!("M{}", self.flood_plan_recurse(plan, scale_info).0);
+        let d = format!("M{}", Self::flood_plan_recurse(plan, scale_info).0);
 
         let path = format!(
             r#"<path style="fill:none; stroke:#00f; stroke-width:2px" d="{}"/>\n"#,
@@ -125,7 +125,6 @@ impl SVGRegionDebug {
     }
 
     pub fn flood_plan_recurse(
-        &self,
         plan: &FloodStitchIdea,
         scale_info: &Option<ScaleInfo>,
     ) -> (String, String) {
@@ -135,14 +134,14 @@ impl SVGRegionDebug {
         let mut retro = String::new();
         for (i, subplan) in plan.predecessors.iter().enumerate() {
             d.push_str(&retro);
-            let (outgoing, retro2) = self.flood_plan_recurse(subplan, scale_info);
+            let (outgoing, retro2) = Self::flood_plan_recurse(subplan, scale_info);
             retro = format!("{} {},{}", retro2, x_func(x), y + 5. * i as f32);
             d.push_str(&outgoing);
         }
         for i in 0..plan.successors.len() {
             let subplan = &plan.successors[i];
             d.push_str(&retro);
-            let (outgoing, retro_) = self.flood_plan_recurse(subplan, scale_info);
+            let (outgoing, retro_) = Self::flood_plan_recurse(subplan, scale_info);
             retro = format!("{} {},{}", retro_, x_func(x), y + 5. * i as f32);
             d.push_str(&outgoing)
         }

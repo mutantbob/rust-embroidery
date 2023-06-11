@@ -11,7 +11,7 @@ use crate::CanyonParams;
 use crate::FloodStitchPlan;
 use crate::Narrator;
 use crate::StitchTreeNode;
-use crate::{flood_fill, RGBImage, SVGCanyonDiagram, StitchFillPlan};
+use crate::{SVGCanyonDiagram, StitchFillPlan};
 use embroidery_stitcher::{EmbroideryStitcher, StitchSink};
 use std::cmp::Ordering;
 
@@ -297,7 +297,7 @@ pub fn image_to_stitches(
     };
 
     let ideas = assemble_contiguous_regions(
-        &mut regions,
+        regions,
         &mut region_debug,
         &Some(ScaleInfo {
             x: x_scale,

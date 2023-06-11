@@ -55,7 +55,7 @@ where
 
 pub fn bean_stitch_point_list(
     es: &mut EmbroideryStitcher,
-    point_list: &mut Vec<(f32, f32)>,
+    point_list: &mut [(f32, f32)],
 ) -> Result<(), std::io::Error> {
     let prelude = vec![2, 1];
     let pattern = vec![0, 1, 0];
@@ -96,7 +96,7 @@ pub fn stitch_point_list_pattern(
     }
 
     for offset in epilogue {
-        let idx = point_list.len() as i32 - 1 + *offset as i32;
+        let idx = point_list.len() as i32 - 1 + *offset;
         if idx >= 0 {
             es.stitch(point_list[idx as usize])?;
         }

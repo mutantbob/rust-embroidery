@@ -220,7 +220,7 @@ where
     params.calculate_run(start_xy, plan, narrator, diag)
 }
 
-#[allow(clippy::needless_return)]
+#[allow(clippy::needless_return, clippy::too_many_arguments)]
 pub(crate) fn calc_dxdys<D>(
     x0: f32,
     y0: f32,

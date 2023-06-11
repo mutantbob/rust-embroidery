@@ -141,7 +141,7 @@ impl StitchTree {
     }
 
     pub fn iter<'a>(&'a self) -> Box<dyn Iterator<Item = &'a (f32, f32)> + 'a> {
-        Box::new(self.nodes.iter().map(|n| n.iter()).flatten())
+        Box::new(self.nodes.iter().flat_map(|n| n.iter()))
     }
 }
 
@@ -150,7 +150,7 @@ impl IntoIterator for StitchTree {
     type IntoIter = Box<dyn Iterator<Item = (f32, f32)>>;
 
     fn into_iter(self) -> Self::IntoIter {
-        Box::new(self.nodes.into_iter().map(|n| n.into_iter()).flatten())
+        Box::new(self.nodes.into_iter().flat_map(|n| n.into_iter()))
     }
 }
 
@@ -785,7 +785,7 @@ impl FloodStitchPlan {
         subrow: usize,
         plan: &StitchFillPlan,
         x_scale: f32,
-        mut point_list: &mut Vec<(f32, f32)>,
+        point_list: &mut Vec<(f32, f32)>,
     ) {
         use super::stitch_horiz_run2;
 
@@ -798,7 +798,7 @@ impl FloodStitchPlan {
             std::mem::swap(&mut x1, &mut x2);
         }
         let row = subrow as i32 + self.region.min_row;
-        stitch_horiz_run2(&mut point_list, x1, x2, -row, plan, true, true);
+        stitch_horiz_run2(point_list, x1, x2, -row, plan, true, true);
     }
 }
 
@@ -815,6 +815,7 @@ pub fn touching(before: &FloodStitchRegion, after: &FloodStitchRegion) -> bool {
     before.min_row + before.row_count as i32 == after.min_row && spans_touching(before, after)
 }
 
+#[allow(clippy::type_complexity)]
 pub fn region_comparator_startx_rev0(
     left_to_right: bool,
 ) -> Box<dyn Fn(&FloodStitchIdea, &FloodStitchIdea) -> Ordering> {
@@ -833,6 +834,7 @@ pub fn region_comparator_startx_rev0(
     }
 }
 
+#[allow(clippy::type_complexity)]
 pub fn region_comparator_startx_rev<'a>(
     regions: &'a [FloodStitchRegion],
     left_to_right: bool,
