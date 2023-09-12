@@ -212,7 +212,7 @@ impl<'a: 'b, 'b, T: ConvertJValueToRust<'a, 'b>> ConvertRustToJValue<'a, 'b>
     }
 
     fn temporary_into_jvalue(tmp: &Self::T) -> JValue<'a> {
-        jni::objects::JValue::from(*tmp)
+        jni::objects::JValue::from(wrap_jobject(*tmp))
     }
 }
 
@@ -225,7 +225,7 @@ impl<'a: 'b, 'b, T: ConvertJValueToRust<'a, 'b>> ConvertRustToJValue<'a, 'b>
     }
 
     fn temporary_into_jvalue(tmp: &Self::T) -> JValue<'a> {
-        jni::objects::JValue::from(*tmp)
+        jni::objects::JValue::from(wrap_jobject(*tmp))
     }
 }
 

@@ -9,9 +9,9 @@ edition = "2018"
 [dependencies]
 #lazy_static="*"
 
-jni_boilerplate = {path = "../../jni_boilerplate/jni_boilerplate"}
-jni_boilerplate_helper = {path = "../../jni_boilerplate/jni_boilerplate_helper"}
+jni_boilerplate = {path = "../../jni_boilerplate/jni_boilerplate", features = [ "jni_0_20"]}
+jni_boilerplate_helper = {path = "../../jni_boilerplate/jni_boilerplate_helper", features = [ "jni_0_20"]}
 
 [dependencies.jni]
-version="0.19"
+version="0.20"
 features=["invocation"]
