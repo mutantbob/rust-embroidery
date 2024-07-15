@@ -744,7 +744,7 @@ impl SearchContext {
                 for new_above in Self::possible_appends_above(other_idx, parent) {
                     let mut tmp = Vec::from(things); //things.clone();
                     tmp[other_idx] = Some(other_candidate.clone());
-                    let mut new_parent = tmp[region].as_mut().unwrap();
+                    let new_parent = tmp[region].as_mut().unwrap();
 
                     new_parent.children = new_above;
 

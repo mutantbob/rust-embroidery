@@ -1,26 +1,17 @@
-extern crate jni;
-#[macro_use]
-extern crate jni_boilerplate;
-#[macro_use]
-extern crate jni_boilerplate_helper;
-// #[macro_use]
-// extern crate lazy_static;
+use jni::errors::Error;
+use jni::objects::{AutoLocal, JClass, JObject, JValue};
+use jni::JNIEnv;
+use jni_boilerplate::{jni_constructor, jni_field, jni_instance_method, jni_static_method};
 use jni_boilerplate_helper::{
-    convert_iterable_to_rust_vec, ConvertJValueToRust, ConvertRustToJValue, JavaConstructible,
-    JavaSignatureFor,
+    convert_iterable_to_rust_vec, jni_wrapper_cliche_impl, jni_wrapper_cliche_impl_T, wrap_jobject,
+    ConvertJValueToRust, ConvertRustToJValue, JavaConstructible, JavaSignatureFor,
 };
+pub use point2d::*;
+pub use render_target_rect::RenderTargetRect;
+use std::marker::PhantomData;
 
 mod point2d;
 mod render_target_rect;
-
-// use jni::sys::jclass;
-use jni::JNIEnv;
-pub use point2d::*;
-pub use render_target_rect::RenderTargetRect;
-// use std::sync::{Arc, Mutex};
-use jni::errors::Error;
-use jni::objects::{AutoLocal, JClass, JObject, JValue};
-use std::marker::PhantomData;
 
 //
 //
@@ -34,9 +25,8 @@ pub fn transmute_i8_to_u8(src: &[i8]) -> Vec<u8> {
 
 jni_wrapper_cliche_impl! { DocumentWrapper, "org/w3c/dom/Document"}
 
-impl<'a:'b, 'b> DocumentWrapper<'a, 'b> {
-    pub fn make_layer_visible(&self, element_id:&str)->Result<(), jni::errors::Error>
-    {
+impl<'a: 'b, 'b> DocumentWrapper<'a, 'b> {
+    pub fn make_layer_visible(&self, element_id: &str) -> Result<(), jni::errors::Error> {
         ParsedSVGThingy::makeLayerVisible(self.jni_env, &self, element_id)
     }
 }
@@ -141,8 +131,12 @@ impl<'a, 'b> SpineAndSatin<'a, 'b> {
     {
         v.into_iter()
             .map(|sas| {
-                if reverse { sas.reversedCombine(spine_jump) } else { sas.combine(spine_jump)}
-                    .and_then(|tat| tat.apply_transform())
+                if reverse {
+                    sas.reversedCombine(spine_jump)
+                } else {
+                    sas.combine(spine_jump)
+                }
+                .and_then(|tat| tat.apply_transform())
             })
             .collect()
     }
