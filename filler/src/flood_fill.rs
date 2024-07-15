@@ -230,10 +230,6 @@ pub fn lerp(x1: f32, t: f32, x2: f32) -> f32 {
 ///  If a row is broken, then each piece must belong to a different FloodStitchRegion.
 /// `color` designates what color pixel represents stitchable area.
 /// Only the first connected pixel set will be returned.  Other pixel sets will be ignored.
-pub fn regionize(img: &RGBImage, color: (u8, u8, u8)) -> Vec<FloodStitchRegion> {
-    regionize_bw(&BoolImage::equals(img, color))
-}
-
 pub fn regionize_bw(img: &BoolImage) -> Vec<FloodStitchRegion> {
     let runs = find_horiz_runs_bw(img);
     if false {

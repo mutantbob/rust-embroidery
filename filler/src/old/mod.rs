@@ -267,21 +267,38 @@ pub fn assemble_contiguous_regions(
 
 pub fn image_to_stitches(
     stitch_points: &mut Vec<(f32, f32)>,
-    img: RGBImage,
-    color: (u8, u8, u8),
+    bool_image: &BoolImage,
     plan: &StitchFillPlan,
     x_scale: f32,
     do_baste_maze: bool,
 ) {
     println!("regionize");
-    let mut regions = flood_fill::regionize(&img, color);
+    let mut regions = crate::flood_fill::regionize_bw(bool_image);
     println!("{:?}", regions);
 
+    image_to_stitches2(
+        stitch_points,
+        bool_image,
+        plan,
+        x_scale,
+        do_baste_maze,
+        &mut regions,
+    )
+}
+
+pub fn image_to_stitches2(
+    stitch_points: &mut Vec<(f32, f32)>,
+    bool_image: &BoolImage,
+    plan: &StitchFillPlan,
+    x_scale: f32,
+    do_baste_maze: bool,
+    regions: &mut Vec<FloodStitchRegion>,
+) {
     let mut region_debug = SVGRegionDebug::new("/tmp/sequence.svg").ok();
 
     let mut tack = if do_baste_maze {
         let tack: Vec<(f32, f32)> = baste_maze(
-            &BoolImage::equals(&img, color),
+            bool_image,
             (plan.pitch / x_scale * 8.) as usize,
             8,
             (x_scale, plan.pitch),

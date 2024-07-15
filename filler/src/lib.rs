@@ -301,6 +301,21 @@ impl std::ops::Index<(i32, i32)> for BoolImage {
     }
 }
 
+impl std::ops::IndexMut<(i32, i32)> for BoolImage {
+    // type Output = bool;
+    fn index_mut(&mut self, xy: (i32, i32)) -> &mut bool {
+        let idx = (xy.1 * self.width + xy.0) as usize;
+        if idx > self.pixels.len() {
+            println!(
+                "pixel index out of bounds {} = {}*{}+{}",
+                idx, xy.1, self.width, xy.0
+            );
+        }
+
+        &mut self.pixels[idx]
+    }
+}
+
 //
 
 pub fn image_to_stitches2(
