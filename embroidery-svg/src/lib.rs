@@ -27,7 +27,7 @@ jni_wrapper_cliche_impl! { DocumentWrapper, "org/w3c/dom/Document"}
 
 impl<'a: 'b, 'b> DocumentWrapper<'a, 'b> {
     pub fn make_layer_visible(&self, element_id: &str) -> Result<(), jni::errors::Error> {
-        ParsedSVGThingy::makeLayerVisible(self.jni_env, &self, element_id)
+        ParsedSVGThingy::makeLayerVisible(self.jni_env, self, element_id)
     }
 }
 
@@ -419,7 +419,7 @@ where
         I: IntoIterator<Item = JavaList<'a, 'b, Point2D>>,
     {
         vec.into_iter()
-            .map(|run| run.to_vec().map(|run| Self::apply_transform_v(run, &xform)))
+            .map(|run| run.to_vec().map(|run| Self::apply_transform_v(run, xform)))
             .collect()
     }
 }

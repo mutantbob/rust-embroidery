@@ -3,9 +3,7 @@ use filler::baste_maze::BasteCanyonOptimizer;
 use filler::{save_as_PBM, BoolImage};
 
 fn coordinates_for(width: usize, height: usize) -> impl Iterator<Item = (usize, usize)> {
-    (0..height)
-        .map(move |row| (0..width).map(move |col| (col, row)))
-        .flatten()
+    (0..height).flat_map(move |row| (0..width).map(move |col| (col, row)))
 }
 
 fn main() -> Result<(), std::io::Error> {

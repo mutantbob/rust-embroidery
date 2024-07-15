@@ -7,27 +7,25 @@ use std::mem;
 
 /// copy of hashbrown::hash_map::make_hash()
 #[cfg_attr(feature = "inline-more", inline)]
-pub(crate) fn make_hash<K, Q, S>(hash_builder: &S, val: &Q) -> u64
+pub(crate) fn make_hash<Q, S>(hash_builder: &S, val: &Q) -> u64
 where
-    K: Borrow<Q>,
+    // K: Borrow<Q>,
     Q: Hash + ?Sized,
     S: BuildHasher,
 {
-    use core::hash::Hasher;
-    let mut state = hash_builder.build_hasher();
-    val.hash(&mut state);
-    state.finish()
+    // use core::hash::Hasher;
+    hash_builder.hash_one(val)
 }
 
 /// copy of hashbrown::hash_map::make_hasher()
 #[cfg_attr(feature = "inline-more", inline)]
-pub(crate) fn make_hasher<K, Q, V, S>(hash_builder: &S) -> impl Fn(&(Q, V)) -> u64 + '_
+pub(crate) fn make_hasher<Q, V, S>(hash_builder: &S) -> impl Fn(&(Q, V)) -> u64 + '_
 where
-    K: Borrow<Q>,
+    // K: Borrow<Q>,
     Q: Hash,
     S: BuildHasher,
 {
-    move |val| make_hash::<K, Q, S>(hash_builder, &val.0)
+    move |val| make_hash::<Q, S>(hash_builder, &val.0)
 }
 
 /// Ensures that a single closure type across uses of this which, in turn prevents multiple
@@ -73,7 +71,7 @@ impl<K: Hash + Eq, V, S: BuildHasher + Default> Default for DualKeyHashMap<K, V,
 }
 impl<K: Hash + Eq, V, S: BuildHasher> DualKeyHashMap<K, V, S> {
     pub fn insert(&mut self, key1: K, val1: V) -> Option<V> {
-        let hash = make_hash::<K, _, S>(&self.hash_builder, &key1);
+        let hash = make_hash::<_, S>(&self.hash_builder, &key1);
         //println!("{}", hash);
 
         if let Some((_, item)) = self.base.get_mut(hash, equivalent_key(&key1)) {
@@ -82,7 +80,7 @@ impl<K: Hash + Eq, V, S: BuildHasher> DualKeyHashMap<K, V, S> {
             self.base.insert(
                 hash,
                 (key1, val1),
-                make_hasher::<K, _, V, S>(&self.hash_builder),
+                make_hasher::<_, V, S>(&self.hash_builder),
             );
             None
         }
@@ -96,7 +94,7 @@ impl<K: Hash + Eq, V, S: BuildHasher> DualKeyHashMap<K, V, S> {
     {
         // Avoid `Option::map` because it bloats LLVM IR.
         match self.get_inner(k) {
-            Some(&(_, ref v)) => Some(v),
+            Some((_, v)) => Some(v),
             None => None,
         }
     }
@@ -106,7 +104,7 @@ impl<K: Hash + Eq, V, S: BuildHasher> DualKeyHashMap<K, V, S> {
         K: Borrow<Q>,
         Q: Hash + Eq,
     {
-        let hash = make_hash::<K, Q, S>(&self.hash_builder, k);
+        let hash = make_hash::<Q, S>(&self.hash_builder, k);
         self.base.get(hash, equivalent_key(k))
     }
 
@@ -114,12 +112,12 @@ impl<K: Hash + Eq, V, S: BuildHasher> DualKeyHashMap<K, V, S> {
     where
         M: AlternateKey<K>,
     {
-        let hash = make_hash::<M, M, S>(&self.hash_builder, k);
+        let hash = make_hash::<M, S>(&self.hash_builder, k);
         match self
             .base
             .get(hash, |(k2, _)| <M as AlternateKey<K>>::eq(k, k2))
         {
-            Some(&(_, ref v)) => Some(v),
+            Some((_, v)) => Some(v),
             None => None,
         }
     }
@@ -173,8 +171,8 @@ mod test {
             plans: &[],
         };
 
-        let hash1 = make_hash::<K, K, S>(&map.hash_builder, &key1);
-        let hash2 = make_hash::<RefCostKey, RefCostKey, S>(&map.hash_builder, &key2);
+        let hash1 = make_hash::<K, S>(&map.hash_builder, &key1);
+        let hash2 = make_hash::<RefCostKey, S>(&map.hash_builder, &key2);
 
         println!(
             " hash {} {} {}",

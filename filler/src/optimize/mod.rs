@@ -58,6 +58,7 @@ impl PartialEq for Cost {
 }
 
 impl PartialOrd for Cost {
+    #[allow(clippy::non_canonical_partial_ord_impl)] // because floats don't implement Ord
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         self.val().partial_cmp(&other.val())
     }
@@ -689,7 +690,7 @@ impl FloodStitchPlan2 {
         tail_escape_permitted: bool,
         params: &CanyonParams,
         stitch_plan: &StitchFillPlan,
-        first_row_points: &mut Vec<(f32, f32)>,
+        first_row_points: &mut [(f32, f32)],
         cracks: &[(f32, CrackDirection)],
         narrator: &mut Narrator,
     ) {

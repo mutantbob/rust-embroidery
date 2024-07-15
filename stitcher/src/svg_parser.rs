@@ -36,7 +36,7 @@ impl SVGParser {
                 self.cursor += 1;
                 self.mode = CoordinateMode::Relative;
                 return Some(self.parse_move());
-            } else if ch.is_digit(10) || '.' == ch || '-' == ch {
+            } else if ch.is_ascii_digit() || '.' == ch || '-' == ch {
                 return Some(self.parse_lineto());
             } else if 'L' == ch {
                 self.cursor += 1;
@@ -159,7 +159,7 @@ impl SVGParser {
         // parse the stuff before the decimal point
         while self.cursor < self.src.len() {
             let ch: char = self.src[self.cursor];
-            if ch.is_digit(10) {
+            if ch.is_ascii_digit() {
                 self.cursor += 1;
             } else {
                 break;
@@ -188,7 +188,7 @@ impl SVGParser {
         // parse stuff after the decimal point
         while self.cursor < self.src.len() {
             let ch: char = self.src[self.cursor];
-            if ch.is_digit(10) {
+            if ch.is_ascii_digit() {
                 self.cursor += 1;
             } else {
                 break;

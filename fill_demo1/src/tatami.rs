@@ -191,13 +191,12 @@ fn stitch_horiz_run(
     stitch_first: bool,
     stitch_last: bool,
 ) {
-    let cmp: fn(f32, f32) -> bool;
     let mut x1 = quantize_up(start_x, anchor_x, stride, 0.0, 0.1);
-    if stride < 0. {
-        cmp = |x, before| x < before;
+    let cmp: fn(f32, f32) -> bool = if stride < 0. {
+        |x, before| x < before
     } else {
-        cmp = |x, before| x > before;
-    }
+        |x, before| x > before
+    };
     if cmp(x1, start_x) && stitch_first {
         stitch_points.push((start_x, y));
     }

@@ -28,7 +28,7 @@ error_from! { IMAGE, image::ImageError }
 //
 
 pub fn build_simple_jvm8(classpath: &str) -> Result<JavaVM, jni::errors::Error> {
-    let jvm_args = jvm8_args_with_classpath(&classpath);
+    let jvm_args = jvm8_args_with_classpath(classpath);
     let jvm: JavaVM = JavaVM::new(jvm_args)?;
 
     Ok(jvm)

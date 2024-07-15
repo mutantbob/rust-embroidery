@@ -233,7 +233,7 @@ pub fn degenerate(idea: &FloodStitchIdea) -> bool {
 }
 
 pub fn assemble_contiguous_regions(
-    regions: &mut Vec<FloodStitchRegion>,
+    regions: &[FloodStitchRegion],
     region_debug: &mut Option<SVGRegionDebug>,
     scale_info: &Option<ScaleInfo>,
 ) -> Vec<FloodStitchIdea> {
@@ -273,7 +273,7 @@ pub fn image_to_stitches(
     do_baste_maze: bool,
 ) {
     println!("regionize");
-    let mut regions = crate::flood_fill::regionize_bw(bool_image);
+    let regions = crate::flood_fill::regionize_bw(bool_image);
     println!("{:?}", regions);
 
     image_to_stitches2(
@@ -282,7 +282,7 @@ pub fn image_to_stitches(
         plan,
         x_scale,
         do_baste_maze,
-        &mut regions,
+        &regions,
     )
 }
 
@@ -292,7 +292,7 @@ pub fn image_to_stitches2(
     plan: &StitchFillPlan,
     x_scale: f32,
     do_baste_maze: bool,
-    regions: &mut Vec<FloodStitchRegion>,
+    regions: &[FloodStitchRegion],
 ) {
     let mut region_debug = SVGRegionDebug::new("/tmp/sequence.svg").ok();
 

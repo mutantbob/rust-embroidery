@@ -871,7 +871,7 @@ impl SearchContext {
         };
 
         if increasing {
-            replacement_above.sort_by(|a, b| compare_crack_index(a, b))
+            replacement_above.sort_by(compare_crack_index)
         } else {
             replacement_above.sort_by(|a, b| compare_crack_index(a, b).reverse())
         }

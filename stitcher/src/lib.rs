@@ -84,7 +84,7 @@ impl ThreadColor {
     }
 
     pub fn csv_vec(&self, i: i32) -> Vec<String> {
-        return vec![
+        vec![
             String::from("$"),
             (1 + i).to_string(),
             self.r.to_string(),
@@ -92,11 +92,11 @@ impl ThreadColor {
             self.b.to_string(),
             self.label.clone(),
             String::from(""),
-        ];
+        ]
     }
 
     pub fn as_hex(&self) -> String {
-        return format!("#{:02x}{:02x}{:02x}", self.r, self.g, self.b);
+        format!("#{:02x}{:02x}{:02x}", self.r, self.g, self.b)
     }
 }
 

@@ -216,9 +216,7 @@ fn mission_rect_holes(csv_fname: &str, svg_fname: &str) -> Result<(), Error> {
     let x1 = -49.;
     let y1 = -20.;
 
-    let plan;
-    //plan = StitchFillPlan::new(y1, pitch, StitchFillPattern::new (vec![ vec![0.,1.], vec![2.,3.]], 4.), x1);
-    plan = StitchFillPlan::new(y1, pitch, pattern_1(), x1);
+    let plan = StitchFillPlan::new(y1, pitch, pattern_1(), x1);
 
     three_hole_rect(&mut stitch_points, &plan);
 
@@ -235,36 +233,36 @@ fn pattern_1() -> StitchFillPattern {
     StitchFillPattern::new(vec![vec![0.], vec![1.4], vec![2.8]], 4.2)
 }
 
-fn three_hole_rect(mut stitch_points: &mut Vec<(f32, f32)>, plan: &StitchFillPlan) {
+fn three_hole_rect(stitch_points: &mut Vec<(f32, f32)>, plan: &StitchFillPlan) {
     let x1 = -49.;
     let x2 = -20.;
     if true {
-        tatami_rect_fancy(&mut stitch_points, x1, x2, 0, 18, plan, true);
+        tatami_rect_fancy(stitch_points, x1, x2, 0, 18, plan, true);
         stitch_points.push((x2 - 2., plan.y_for_row(25)));
-        tatami_rect_fancy(&mut stitch_points, x2, -27., 39, 20, plan, true);
+        tatami_rect_fancy(stitch_points, x2, -27., 39, 20, plan, true);
     }
-    stitch_horiz_run2(&mut stitch_points, x2, x1, 19, plan, true, true);
-    tatami_rect_fancy(&mut stitch_points, x1, -35., 20, 28, plan, true);
+    stitch_horiz_run2(stitch_points, x2, x1, 19, plan, true, true);
+    tatami_rect_fancy(stitch_points, x1, -35., 20, 28, plan, true);
     let mut row29 = Vec::new();
     stitch_horiz_run2(&mut row29, -35., x1, 29, plan, true, true);
     let mut split29 = crack_stitch_points(&row29, &[(-40., CrackDirection::OrGreater)]);
     stitch_points.append(&mut split29.remove(0));
 
-    detour1(&mut stitch_points, x2, plan);
+    detour1(stitch_points, x2, plan);
     //return;
-    tatami_rect_fancy(&mut stitch_points, -40., -35., 40, 30, plan, true);
+    tatami_rect_fancy(stitch_points, -40., -35., 40, 30, plan, true);
     stitch_points.append(&mut split29.remove(0));
-    //stitch_horiz_run(&mut stitch_points, x3, x1, x1b, y1 + 29. * pitch, -run, true, true);
-    tatami_rect_fancy(&mut stitch_points, x1, -46., 30, 59, plan, true);
-    tatami_rect_fancy(&mut stitch_points, x1, -33., 60, 79, plan, true);
-    tatami_rect_fancy(&mut stitch_points, x1, x2, 80, 99, plan, true);
+    //stitch_horiz_run(stitch_points, x3, x1, x1b, y1 + 29. * pitch, -run, true, true);
+    tatami_rect_fancy(stitch_points, x1, -46., 30, 59, plan, true);
+    tatami_rect_fancy(stitch_points, x1, -33., 60, 79, plan, true);
+    tatami_rect_fancy(stitch_points, x1, x2, 80, 99, plan, true);
 }
 
-fn detour1(mut stitch_points: &mut Vec<(f32, f32)>, x2: f32, plan: &StitchFillPlan) {
+fn detour1(stitch_points: &mut Vec<(f32, f32)>, x2: f32, plan: &StitchFillPlan) {
     stitch_points.push((-37., plan.y_for_row(44)));
     stitch_points.push((-36., plan.y_for_row(48)));
 
-    tatami_rect_fancy(&mut stitch_points, -40., -33., 59, 50, plan, true);
+    tatami_rect_fancy(stitch_points, -40., -33., 59, 50, plan, true);
 
     let mut row49 = Vec::new();
     stitch_horiz_run2(&mut row49, -40., x2, 49, plan, true, true);
@@ -272,11 +270,11 @@ fn detour1(mut stitch_points: &mut Vec<(f32, f32)>, x2: f32, plan: &StitchFillPl
     let mut split49 = crack_stitch_points(&row49, &[(-25., CrackDirection::OrGreater)]);
     stitch_points.append(&mut split49.remove(0));
 
-    tatami_rect_fancy(&mut stitch_points, -25., -20., 79, 50, plan, true);
+    tatami_rect_fancy(stitch_points, -25., -20., 79, 50, plan, true);
 
     stitch_points.append(&mut split49.remove(0));
 
-    tatami_rect_fancy(&mut stitch_points, -40., x2, 48, 40, plan, true);
+    tatami_rect_fancy(stitch_points, -40., x2, 48, 40, plan, true);
 }
 
 fn mission_backfill_test_1(csv_fname: &str, svg_fname: &str) -> Result<(), Error> {
@@ -303,7 +301,7 @@ fn mission_backfill_test_1(csv_fname: &str, svg_fname: &str) -> Result<(), Error
 }
 
 fn optimize_and_stitch_regions(
-    mut es: &mut EmbroideryStitcher,
+    es: &mut EmbroideryStitcher,
     pitch: f32,
     x_scale: f32,
     regions: Vec<FloodStitchRegion>,
@@ -322,7 +320,7 @@ fn optimize_and_stitch_regions(
                 run_quantum: 4.0,
             },
         );
-        stitch_point_iter(&mut es, node)?;
+        stitch_point_iter(es, node)?;
     }
 
     Ok(())

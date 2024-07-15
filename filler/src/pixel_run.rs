@@ -130,8 +130,7 @@ fn find_contiguous_horiz_runs(
     //println!(" searches = {:?}", &searches);
     visited.mark_visited(&found);
     let mut all_found = vec![found];
-    while !searches.is_empty() {
-        let next = searches.pop().unwrap();
+    while let Some(next) = searches.pop() {
         let (found, mut more) = search_for_more_runs(&next, img, *color, visited);
         for run in found.iter() {
             //println!("found more {:?}", run);
