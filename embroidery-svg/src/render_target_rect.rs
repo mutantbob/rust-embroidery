@@ -1,5 +1,6 @@
 use crate::rotated;
 use jni::objects::JObject;
+use jni_boilerplate::{jni_constructor, jni_field, jni_instance_method};
 use jni_boilerplate_helper::jni_wrapper_cliche_impl;
 use std::fmt::{Debug, Formatter};
 
