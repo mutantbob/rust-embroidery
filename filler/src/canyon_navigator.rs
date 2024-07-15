@@ -248,7 +248,7 @@ where
     });
     if dy == 0. {
         narrator.maybe_log(|| "doom".into());
-        if true {
+        if false {
             panic!(
                 "doomed canyon run {:?} vs {:?}*{:?} \n{:?}",
                 (x0, y0),
