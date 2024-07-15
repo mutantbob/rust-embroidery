@@ -15,51 +15,59 @@ import java.util.*;
  *
  */
 public class StitchVisualizer
-    extends Application
 {
     public static void main( String[] args )
     {
-        launch(args);
+        Inner.main(args);
     }
 
-    public void start(Stage stage)
-        throws Exception
+    public static class Inner
+	extends Application
     {
-        List<String> argv = this.getParameters().getRaw();
-        if (argv.size() <= 0) {
-            argv = Collections.singletonList("/tmp/dai2.csv");
-        }
+	public static void main( String[] args )
+	{
+	    launch(args);
+	}
 
-        for (String fname : argv) {
+	public void start(Stage stage)
+	    throws Exception
+	{
+	    List<String> argv = this.getParameters().getRaw();
+	    if (argv.size() <= 0) {
+		argv = Collections.singletonList("/tmp/dai2.csv");
+	    }
 
-            stage.setTitle("thread visualizer");
+	    for (String fname : argv) {
 
-            StackPane root = new StackPane();
+		stage.setTitle("thread visualizer");
 
-            StitchCanvas canvas = new StitchCanvas(EmbroideryPattern.parseCSV(new FileReader(fname)));
-            root.getChildren().add(canvas);
+		StackPane root = new StackPane();
 
-            StitchControls controls = new StitchControls(canvas);
-            root.getChildren().add(controls);
+		StitchCanvas canvas = new StitchCanvas(EmbroideryPattern.parseCSV(new FileReader(fname)));
+		root.getChildren().add(canvas);
 
-            int width = 1200;
-            int height = 900;
+		StitchControls controls = new StitchControls(canvas);
+		root.getChildren().add(controls);
 
-            {
-                BoundingBox bbox = canvas.dataBoundingBox();
-                Point2D cxy = StitchCanvas.getCenter(bbox);
-                double mag = Math.min(width / bbox.getWidth(), height / bbox.getHeight());
-                mag = mag * 0.875;
-                Scale scale = new Scale(mag, -mag, cxy.getX(), cxy.getY());
-                canvas.getTransforms().add(scale);
-            }
+		int width = 1200;
+		int height = 900;
 
-            Scene scene = new Scene(root, width, height);
-            stage.setScene(scene);
-            stage.show();
+		{
+		    BoundingBox bbox = canvas.dataBoundingBox();
+		    Point2D cxy = StitchCanvas.getCenter(bbox);
+		    double mag = Math.min(width / bbox.getWidth(), height / bbox.getHeight());
+		    mag = mag * 0.875;
+		    Scale scale = new Scale(mag, -mag, cxy.getX(), cxy.getY());
+		    canvas.getTransforms().add(scale);
+		}
 
-            stage = new Stage();
-        }
+		Scene scene = new Scene(root, width, height);
+		stage.setScene(scene);
+		stage.show();
+
+		stage = new Stage();
+	    }
+	}
     }
 
     public static class Other
