@@ -226,9 +226,6 @@ pub fn search_for_more_runs(
 ) -> (Vec<PixelRun>, Vec<SearchFront>) {
     let verbose = false;
 
-    let mut runs = Vec::new();
-    let mut search_fronts = Vec::new();
-
     if verbose {
         println!(
             "search_for_more_runs(); prev.direction={:?} ; prev.row={}; Xs= {} .. {}",
@@ -237,34 +234,100 @@ pub fn search_for_more_runs(
     }
     match prev.direction {
         SearchDirection::RowIncreasing => {
-            let y = prev.src.row + 1;
-            if y < img.height {
-                let mut x1 = prev.src.min_x;
-                if verbose {
-                    println!("check left side of {x1},{y}");
+            search_for_more_runs_row_increasing(prev, img, color, visited, verbose)
+        }
+        SearchDirection::RowDecreasing => {
+            search_for_more_runs_row_decreasing(prev, img, color, visited, verbose)
+        }
+    }
+}
+
+fn search_for_more_runs_row_increasing(
+    prev: &SearchFront,
+    img: &RGBImage,
+    color: (u8, u8, u8),
+    visited: &mut VisitedMap,
+    verbose: bool,
+) -> (Vec<PixelRun>, Vec<SearchFront>) {
+    let mut runs = Vec::new();
+    let mut search_fronts = Vec::new();
+
+    let y = prev.src.row + 1;
+    if y < img.height {
+        let mut x1 = prev.src.min_x;
+        if verbose {
+            println!("check left side of {x1},{y}");
+        }
+        // check the left side
+        if img.match_at(x1, y, color) && !visited.at(prev.src.min_x, y) {
+            let min_x = scan_left(img, x1, y, color, visited);
+            if verbose {
+                println!("scan_left(,{x1},{y},,) = {min_x}");
+            }
+            let max_x = scan_right(img, x1, y, color, visited);
+            if verbose {
+                println!("scan_right(,{x1},{y},,) = {max_x}");
+            }
+            let new_run = PixelRun {
+                row: y,
+                min_x,
+                max_x,
+            };
+            runs.push(new_run);
+            search_fronts.push(SearchFront::new(
+                SearchDirection::RowDecreasing,
+                new_run,
+                0,
+                x1 - 1,
+            ));
+            search_fronts.push(SearchFront::new(
+                SearchDirection::RowIncreasing,
+                new_run,
+                0,
+                img.width - 1,
+            )); // XXX really?
+            x1 = max_x + 1;
+        }
+        if verbose {
+            println!("sweep right from {x1},{y}",);
+        }
+        // sweep right
+        while x1 < prev.src.max_x {
+            match skip_gap_right(img, x1, y, color, visited, prev.max_x) {
+                None => {
+                    if verbose {
+                        println!("skip_gap_right(,{},{},,,{}) = None", x1, y, prev.max_x);
+                    }
+                    break;
                 }
-                // check the left side
-                if img.match_at(x1, y, color) && !visited.at(prev.src.min_x, y) {
-                    let min_x = scan_left(img, x1, y, color, visited);
+                Some(x2) => {
                     if verbose {
-                        println!("scan_left(,{x1},{y},,) = {min_x}");
+                        println!("skip_gap_right(,{x1},{y},,,{}) = {x2}", prev.max_x,);
                     }
-                    let max_x = scan_right(img, x1, y, color, visited);
+                    let max_x = scan_right(img, x2, y, color, visited);
                     if verbose {
-                        println!("scan_right(,{x1},{y},,) = {max_x}");
+                        println!("scan_right(,{x2},{y},,) = {max_x}");
                     }
+
                     let new_run = PixelRun {
                         row: y,
-                        min_x,
+                        min_x: x2,
                         max_x,
                     };
                     runs.push(new_run);
-                    search_fronts.push(SearchFront::new(
-                        SearchDirection::RowDecreasing,
-                        new_run,
-                        0,
-                        x1 - 1,
-                    ));
+                    println!(
+                        "build new search fronts prev.src.max_x={}; img.width={} ",
+                        prev.src.max_x, img.width
+                    );
+                    if max_x > prev.src.max_x {
+                        println!("search from y={}, decreasing", new_run.row);
+                        search_fronts.push(SearchFront::new(
+                            SearchDirection::RowDecreasing,
+                            new_run,
+                            prev.src.max_x + 1,
+                            img.width,
+                        )); // XXX really?
+                    }
                     search_fronts.push(SearchFront::new(
                         SearchDirection::RowIncreasing,
                         new_run,
@@ -272,85 +335,92 @@ pub fn search_for_more_runs(
                         img.width - 1,
                     )); // XXX really?
                     x1 = max_x + 1;
-                }
-                if verbose {
-                    println!("sweep right from {x1},{y}",);
-                }
-                // sweep right
-                while x1 < prev.src.max_x {
-                    match skip_gap_right(img, x1, y, color, visited, prev.max_x) {
-                        None => {
-                            if verbose {
-                                println!("skip_gap_right(,{},{},,,{}) = None", x1, y, prev.max_x);
-                            }
-                            break;
-                        }
-                        Some(x2) => {
-                            if verbose {
-                                println!("skip_gap_right(,{x1},{y},,,{}) = {x2}", prev.max_x,);
-                            }
-                            let max_x = scan_right(img, x2, y, color, visited);
-                            if verbose {
-                                println!("scan_right(,{x2},{y},,) = {max_x}");
-                            }
-
-                            let new_run = PixelRun {
-                                row: y,
-                                min_x: x2,
-                                max_x,
-                            };
-                            runs.push(new_run);
-                            println!(
-                                "build new search fronts prev.src.max_x={}; img.width={} ",
-                                prev.src.max_x, img.width
-                            );
-                            if max_x > prev.src.max_x {
-                                println!("search from y={}, decreasing", new_run.row);
-                                search_fronts.push(SearchFront::new(
-                                    SearchDirection::RowDecreasing,
-                                    new_run,
-                                    prev.src.max_x + 1,
-                                    img.width,
-                                )); // XXX really?
-                            }
-                            search_fronts.push(SearchFront::new(
-                                SearchDirection::RowIncreasing,
-                                new_run,
-                                0,
-                                img.width - 1,
-                            )); // XXX really?
-                            x1 = max_x + 1;
-                        }
-                    }
                 }
             }
         }
-        SearchDirection::RowDecreasing => {
-            let y = prev.src.row - 1;
-            if y >= 0 {
-                let mut x1 = prev.min_x;
-                if verbose {
-                    println!("check left side of {x1},{y}");
-                }
-                // check the left side
-                if img.match_at(x1, y, color) && !visited.at(x1, y) {
-                    let min_x = scan_left(img, x1, y, color, visited);
+    }
+
+    (runs, search_fronts)
+}
+
+fn search_for_more_runs_row_decreasing(
+    prev: &SearchFront,
+    img: &RGBImage,
+    color: (u8, u8, u8),
+    visited: &mut VisitedMap,
+    verbose: bool,
+) -> (Vec<PixelRun>, Vec<SearchFront>) {
+    let mut runs = Vec::new();
+    let mut search_fronts = Vec::new();
+
+    let y = prev.src.row - 1;
+    if y >= 0 {
+        let mut x1 = prev.min_x;
+        if verbose {
+            println!("check left side of {x1},{y}");
+        }
+        // check the left side
+        if img.match_at(x1, y, color) && !visited.at(x1, y) {
+            let min_x = scan_left(img, x1, y, color, visited);
+            if verbose {
+                println!("scan_left(,{x1},{y},,) = {min_x}",);
+            }
+            let max_x = scan_right(img, x1, y, color, visited);
+            let new_run = PixelRun {
+                row: y,
+                min_x,
+                max_x,
+            };
+            runs.push(new_run);
+            search_fronts.push(SearchFront::new(
+                SearchDirection::RowIncreasing,
+                new_run,
+                0,
+                x1 - 1,
+            ));
+            search_fronts.push(SearchFront::new(
+                SearchDirection::RowDecreasing,
+                new_run,
+                0,
+                img.width - 1,
+            )); // XXX really?
+            x1 = max_x + 1;
+        }
+        if verbose {
+            println!("sweep right from {x1},{y}");
+        }
+        // sweep right
+        while x1 < prev.src.max_x {
+            match skip_gap_right(img, x1, y, color, visited, prev.max_x) {
+                None => {
                     if verbose {
-                        println!("scan_left(,{x1},{y},,) = {min_x}",);
+                        println!("skip_gap_right(,{x1},{y},,,{}) = None", prev.max_x);
                     }
-                    let max_x = scan_right(img, x1, y, color, visited);
+                    break;
+                }
+                Some(x2) => {
+                    if verbose {
+                        println!("skip_gap_right(,{x1},{y},,,{}) = {x2}", prev.max_x,);
+                    }
+                    let max_x = scan_right(img, x2, y, color, visited);
+                    if verbose {
+                        println!("scan_right(,{x2},{y},,) = {max_x}");
+                    }
+
                     let new_run = PixelRun {
                         row: y,
-                        min_x,
+                        min_x: x2,
                         max_x,
                     };
                     runs.push(new_run);
-                    search_fronts.push(SearchFront::new(
-                        SearchDirection::RowIncreasing,
-                        new_run,
-                        0,
-                        x1 - 1,
-                    ));
+                    if max_x > prev.max_x {
+                        search_fronts.push(SearchFront::new(
+                            SearchDirection::RowIncreasing,
+                            new_run,
+                            prev.max_x + 1,
+                            img.width,
+                        )); // XXX really?
+                    }
                     search_fronts.push(SearchFront::new(
                         SearchDirection::RowDecreasing,
                         new_run,
@@ -358,51 +428,6 @@ pub fn search_for_more_runs(
                         img.width - 1,
                     )); // XXX really?
                     x1 = max_x + 1;
-                }
-                if verbose {
-                    println!("sweep right from {x1},{y}");
-                }
-                // sweep right
-                while x1 < prev.src.max_x {
-                    match skip_gap_right(img, x1, y, color, visited, prev.max_x) {
-                        None => {
-                            if verbose {
-                                println!("skip_gap_right(,{x1},{y},,,{}) = None", prev.max_x);
-                            }
-                            break;
-                        }
-                        Some(x2) => {
-                            if verbose {
-                                println!("skip_gap_right(,{x1},{y},,,{}) = {x2}", prev.max_x,);
-                            }
-                            let max_x = scan_right(img, x2, y, color, visited);
-                            if verbose {
-                                println!("scan_right(,{x2},{y},,) = {max_x}");
-                            }
-
-                            let new_run = PixelRun {
-                                row: y,
-                                min_x: x2,
-                                max_x,
-                            };
-                            runs.push(new_run);
-                            if max_x > prev.max_x {
-                                search_fronts.push(SearchFront::new(
-                                    SearchDirection::RowIncreasing,
-                                    new_run,
-                                    prev.max_x + 1,
-                                    img.width,
-                                )); // XXX really?
-                            }
-                            search_fronts.push(SearchFront::new(
-                                SearchDirection::RowDecreasing,
-                                new_run,
-                                0,
-                                img.width - 1,
-                            )); // XXX really?
-                            x1 = max_x + 1;
-                        }
-                    }
                 }
             }
         }

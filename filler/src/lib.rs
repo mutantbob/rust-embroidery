@@ -1,5 +1,4 @@
 #![allow(clippy::redundant_closure_for_method_calls)] // sometimes this makes the code longer
-#![allow(clippy::too_many_lines)] // XXX need to fix these eventually
 use crate::canyon_params::CanyonParams;
 use crate::flood_fill::FloodStitchRegion;
 use crate::optimize::{AdjacentRegion, FloodStitchPlan2};
