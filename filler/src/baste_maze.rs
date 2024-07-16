@@ -1,4 +1,4 @@
-use super::*;
+use super::{flood_fill, save_as_PBM, BoolImage, TryFrom, L2};
 use crate::optimize::Cost;
 use flood_fill::lerp;
 use pathfinding::prelude::astar;
@@ -6,6 +6,8 @@ use rand::Rng;
 use std::cmp::min;
 use std::time::Instant;
 
+#[allow(clippy::struct_excessive_bools)]
+#[must_use]
 pub struct Cell {
     //x0: usize,
     //y0: usize,
@@ -119,7 +121,10 @@ impl MazeFiller {
 
         self.for_adjacent_cells_mut(u, v, |u2, v2, mf| {
             if let Some(ref _cell) = mf.map[u2 + v2 * mf.ncols] {
-                rval.push((u2 as i32 - u as i32, v2 as i32 - v as i32));
+                rval.push((
+                    i32::try_from(u2).expect("wrap") - i32::try_from(u).expect("wrap"),
+                    i32::try_from(v2).expect("wrap") - i32::try_from(v).expect("wrap"),
+                ));
             }
         });
 
@@ -136,6 +141,7 @@ impl MazeFiller {
 
     /// The `point_list` will be filled with points whose coordinates are in image space.
     /// They must still be converted to stitch space by the caller.
+    #[allow(clippy::cast_precision_loss)]
     pub fn stitch_from(&self, point_list: &mut Vec<(f32, f32)>, u: usize, v: usize, phase: usize) {
         if let Some(cell) = self.map_at(u, v) {
             let x1 = (u * self.x_res) as f32;
@@ -179,10 +185,12 @@ impl MazeFiller {
     }
 }
 
+#[must_use]
 pub fn solid_cell(img: &BoolImage, x0: usize, y0: usize, width: usize, height: usize) -> bool {
-    for y in y0..min(y0 + height, img.height as usize) {
-        for x in x0..min(x0 + width, img.width as usize) {
-            if !img[(x as i32, y as i32)] {
+    let img_width = usize::try_from(img.width).expect("wrap");
+    for y in y0..min(y0 + height, usize::try_from(img.height).expect("wrap")) {
+        for x in x0..min(x0 + width, img_width) {
+            if !img[(x, y)] {
                 return false;
             }
         }
@@ -191,15 +199,16 @@ pub fn solid_cell(img: &BoolImage, x0: usize, y0: usize, width: usize, height: u
     true
 }
 
+#[must_use]
 pub fn find_first_solid_cell(
     img: &BoolImage,
     x_res: usize,
     y_res: usize,
 ) -> Option<(usize, usize)> {
     let mut y: usize = 0;
-    while y < img.height as usize {
+    while y < usize::try_from(img.height).expect("wrap") {
         let mut x: usize = 0;
-        while x < img.width as usize {
+        while x < usize::try_from(img.width).expect("wrap") {
             if solid_cell(img, x, y, x_res, y_res) {
                 return Some((x, y));
             }
@@ -212,6 +221,10 @@ pub fn find_first_solid_cell(
     None
 }
 
+#[allow(clippy::cast_precision_loss)]
+#[allow(clippy::cast_sign_loss)]
+#[allow(clippy::cast_possible_truncation)]
+#[must_use]
 pub fn baste_maze(
     img: &BoolImage,
     x_res: usize,
@@ -246,15 +259,20 @@ pub fn baste_maze(
             *maze.map_at_mut(u, v) = Some(Cell::new(u * x_res, v * y_res));
 
             let options: Vec<(i32, i32)> = maze.connectivity_options(u, v);
-            if !options.is_empty() {
+            if options.is_empty() {
+                panic!("how did {},{} get on the boundary?", u, v);
+            } else {
                 let choice = rng.gen_range(0, options.len());
                 let (du, dv) = options[choice];
-                let src_ref = maze.map_at_mut((u as i32 + du) as usize, (v as i32 + dv) as usize);
+                let u2 = i32::try_from(u).expect("wrap") + du;
+                let v2 = i32::try_from(v).expect("wrap") + dv;
+                let src_ref = maze.map_at_mut(
+                    usize::try_from(u2).expect("wrap"),
+                    usize::try_from(v2).expect("wrap"),
+                );
                 if let Some(ref mut src_ref_2) = src_ref {
                     src_ref_2.register_neighbor(-du, -dv);
                 }
-            } else {
-                panic!("how did {},{} get on the boundary?", u, v);
             }
 
             maze.scout_adjacent_cells(u, v, img);
@@ -276,11 +294,13 @@ pub fn baste_maze(
 }
 
 #[derive(Clone, Debug)]
+#[must_use]
 pub enum NearestMazeStitch {
     Nope,
     Some(usize, f32),
 }
 
+#[must_use]
 pub struct BasteCanyonOptimizer<'a> {
     maze: &'a [(f32, f32)],
     img: &'a BoolImage,
@@ -290,6 +310,8 @@ pub struct BasteCanyonOptimizer<'a> {
 }
 
 impl<'a> BasteCanyonOptimizer<'a> {
+    #[allow(clippy::cast_precision_loss)]
+    #[allow(clippy::cast_sign_loss)]
     pub fn new(
         maze: &'a [(f32, f32)],
         img: &'a BoolImage,
@@ -308,15 +330,15 @@ impl<'a> BasteCanyonOptimizer<'a> {
                         let dx = (coord.0 - col as f32) * scale.0;
                         let distance = L2(dx, dy);
 
-                        let index = (row * img.width + col) as usize;
+                        let index = usize::try_from(row * img.width + col).expect("wrap");
                         let cell = &mut nearest_maze_stitch[index];
                         match cell {
                             NearestMazeStitch::Nope => {
-                                *cell = NearestMazeStitch::Some(idx, distance)
+                                *cell = NearestMazeStitch::Some(idx, distance);
                             }
                             NearestMazeStitch::Some(_, old_distance) => {
                                 if distance < *old_distance {
-                                    *cell = NearestMazeStitch::Some(idx, distance)
+                                    *cell = NearestMazeStitch::Some(idx, distance);
                                 }
                             }
                         }
@@ -351,6 +373,7 @@ impl<'a> BasteCanyonOptimizer<'a> {
         }
     }
 
+    #[must_use]
     pub fn edgeness_of(img: &BoolImage, col: i32, row: i32) -> bool {
         [
             (-1, -1),
@@ -373,15 +396,17 @@ impl<'a> BasteCanyonOptimizer<'a> {
 
     pub fn at(&self, col: i32, row: i32) -> NearestMazeStitch {
         if col >= 0 && col < self.img.width && row >= 0 && row < self.img.height {
-            self.nearest_maze_stitch[(row * self.img.width + col) as usize].clone()
+            self.nearest_maze_stitch[usize::try_from(row * self.img.width + col).expect("wrap")]
+                .clone()
         } else {
             NearestMazeStitch::Nope
         }
     }
 
+    #[must_use]
     pub fn edgeness_at(&self, col: i32, row: i32) -> bool {
         if col >= 0 && col < self.img.width && row >= 0 && row < self.img.height {
-            self.edgeness[(row * self.img.width + col) as usize]
+            self.edgeness[usize::try_from(row * self.img.width + col).expect("wrap")]
         } else {
             false
         }
@@ -389,6 +414,9 @@ impl<'a> BasteCanyonOptimizer<'a> {
 
     /// `maze` coordinates are in image space and must be converted to stitch space using `scale`.
     /// `exit` is in stitch space, not image space
+    #[allow(clippy::cast_precision_loss)]
+    #[allow(clippy::cast_possible_truncation)]
+    #[must_use]
     pub fn bridge_baste_to_flood(
         maze: &[(f32, f32)],
         img: &BoolImage,
@@ -408,7 +436,7 @@ impl<'a> BasteCanyonOptimizer<'a> {
         );
 
         let duration = start.elapsed();
-        println!("baste optimization {:?}", duration);
+        println!("baste optimization {duration:?}",);
 
         // XXX finish me
 
@@ -437,7 +465,10 @@ impl<'a> BasteCanyonOptimizer<'a> {
             .collect()
     }
 
-    #[allow(clippy::collapsible_else_if)]
+    //#[allow(clippy::collapsible_else_if)]
+    #[allow(clippy::cast_precision_loss)]
+    #[allow(clippy::cast_possible_truncation)]
+    #[must_use]
     pub fn neighbors(&self, node: (i32, i32)) -> Vec<((i32, i32), Cost)> {
         //println!("neighbors of {:?}", node);
         let jump = 4.;
@@ -447,8 +478,8 @@ impl<'a> BasteCanyonOptimizer<'a> {
         let edge_penalty = self.scale.0.max(self.scale.1);
         let stitch_penalty = 0.1 * self.scale.0.min(self.scale.1);
 
-        ((-y_quant)..(y_quant + 1))
-            .flat_map(|dy| ((-x_quant)..(x_quant + 1)).map(move |dx| (dx, dy)))
+        ((-y_quant)..=y_quant)
+            .flat_map(|dy| ((-x_quant)..=x_quant).map(move |dx| (dx, dy)))
             .filter_map(|(dx, dy)| {
                 let x = node.0 + dx;
                 let y = node.1 + dy;
@@ -473,6 +504,8 @@ impl<'a> BasteCanyonOptimizer<'a> {
         }
     }
 
+    #[allow(clippy::cast_precision_loss)]
+    #[must_use]
     pub fn success(&self, node: (i32, i32)) -> bool {
         if let NearestMazeStitch::Some(idx, _) = self.at(node.0, node.1) {
             let stitch = self.maze[idx];
@@ -494,6 +527,7 @@ impl<'a> BasteCanyonOptimizer<'a> {
     /// Returns None if the line segment from `anchor` to `anchor+delta` touches a hole.
     /// Returns Some(penalty) if the line segment does not go through a hole.
     /// The penalty in the `Option` is zero unless the line segment touches an edge pixel.
+    #[allow(clippy::similar_names)]
     fn valid_line(&self, anchor: (i32, i32), delta: (i32, i32), edge_penalty: f32) -> Option<f32> {
         let (dx, dy) = delta;
         let (x, y) = anchor;
@@ -505,6 +539,8 @@ impl<'a> BasteCanyonOptimizer<'a> {
         let mut edgeness = self.edgeness_at(x + dx, y + dy);
 
         #[allow(clippy::collapsible_else_if)]
+        #[allow(clippy::cast_possible_truncation)]
+        #[allow(clippy::cast_precision_loss)]
         let points: Box<dyn Iterator<Item = (i32, i32)>> = if dx.abs() > dy.abs() {
             if dx < 0 {
                 Box::new((1..(-dx)).flat_map(|i| {

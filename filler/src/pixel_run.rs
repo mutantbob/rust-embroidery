@@ -1,4 +1,5 @@
 use crate::{BoolImage, RGBImage};
+use std::convert::TryFrom;
 
 #[derive(Debug, Clone, Copy)]
 pub struct PixelRun {
@@ -7,13 +8,14 @@ pub struct PixelRun {
     pub max_x: i32,
 }
 
-#[derive(PartialEq, Debug)]
+#[derive(PartialEq, Debug, Copy, Clone)]
 pub enum SearchDirection {
     RowIncreasing,
     RowDecreasing,
 }
 
 #[derive(Debug)]
+#[must_use]
 pub struct SearchFront {
     direction: SearchDirection,
     src: PixelRun,
@@ -32,6 +34,7 @@ impl SearchFront {
     }
 }
 
+#[must_use]
 pub struct VisitedMap {
     width: i32,
     //height:i32,
@@ -39,9 +42,12 @@ pub struct VisitedMap {
 }
 
 impl VisitedMap {
+    /// # Panics
+    ///
+    /// if scalar value conversions malfunction
     pub fn new(width: i32, height: i32) -> VisitedMap {
         let count = width * height;
-        let visited = vec![false; count as usize];
+        let visited = vec![false; usize::try_from(count).expect("wrap")];
         VisitedMap {
             width,
             //height,
@@ -49,25 +55,34 @@ impl VisitedMap {
         }
     }
 
+    /// # Panics
+    ///
+    /// if scalar value conversions malfunction
     pub fn mark_visited(self: &mut VisitedMap, run: &PixelRun) {
         let first = run.row * self.width + run.min_x;
         let after_last = run.row * self.width + run.max_x;
-        for i in first..after_last + 1 {
-            self.visited[i as usize] = true;
+        for i in first..=after_last {
+            self.visited[usize::try_from(i).expect("wrap")] = true;
         }
     }
 
+    /// # Panics
+    ///
+    /// if scalar value conversions malfunction
+    #[must_use]
     pub fn at(&self, x: i32, y: i32) -> bool {
         let idx = y * self.width + x;
-        self.visited[idx as usize]
+        self.visited[usize::try_from(idx).expect("wrap")]
     }
 }
 
+#[must_use]
 pub fn find_horiz_runs(img: &RGBImage, color: (u8, u8, u8)) -> Vec<PixelRun> {
     find_horiz_runs_bw(&BoolImage::equals(img, color))
 }
 
 #[allow(clippy::collapsible_else_if)]
+#[must_use]
 pub fn find_horiz_runs_bw(img: &BoolImage) -> Vec<PixelRun> {
     let mut rval = Vec::new();
     for row in 0..img.height {
@@ -103,12 +118,13 @@ pub fn find_horiz_runs_bw(img: &BoolImage) -> Vec<PixelRun> {
     rval
 }
 
+#[must_use]
 pub fn find_horiz_runs_old(img: &RGBImage, color: (u8, u8, u8)) -> Vec<Vec<PixelRun>> {
     //println!("regionize");
     let mut visited = VisitedMap::new(img.width, img.height);
     let mut rval = Vec::new();
     loop {
-        match find_contiguous_horiz_runs(img, &color, &mut visited) {
+        match find_contiguous_horiz_runs(img, color, &mut visited) {
             None => {
                 println!("found {} discontiguous pixel regions", rval.len());
                 return rval;
@@ -120,22 +136,22 @@ pub fn find_horiz_runs_old(img: &RGBImage, color: (u8, u8, u8)) -> Vec<Vec<Pixel
 
 fn find_contiguous_horiz_runs(
     img: &RGBImage,
-    color: &(u8, u8, u8),
+    color: (u8, u8, u8),
     visited: &mut VisitedMap,
 ) -> Option<Vec<PixelRun>> {
     let addr = find_first_pixel(img, color, visited)?;
 
-    let (found, mut searches) = find_first_run(addr.0, addr.1, img, *color, visited);
+    let (found, mut searches) = find_first_run(addr.0, addr.1, img, color, visited);
     //println!(" first pixel run {:?}", &found);
     //println!(" searches = {:?}", &searches);
     visited.mark_visited(&found);
     let mut all_found = vec![found];
     while let Some(next) = searches.pop() {
-        let (found, mut more) = search_for_more_runs(&next, img, *color, visited);
-        for run in found.iter() {
+        let (found, mut more) = search_for_more_runs(&next, img, color, visited);
+        for run in found {
             //println!("found more {:?}", run);
-            visited.mark_visited(run);
-            all_found.push(*run);
+            visited.mark_visited(&run);
+            all_found.push(run);
         }
 
         searches.append(&mut more);
@@ -146,12 +162,12 @@ fn find_contiguous_horiz_runs(
 
 pub fn find_first_pixel(
     img: &RGBImage,
-    color: &(u8, u8, u8),
+    color: (u8, u8, u8),
     visited: &mut VisitedMap,
 ) -> Option<(i32, i32)> {
     for r in 0..img.height {
         for c in 0..img.width {
-            if img.match_at(c, r, *color) && !visited.at(c, r) {
+            if img.match_at(c, r, color) && !visited.at(c, r) {
                 //println!("found color at r{},c{}", r, c);
                 return Some((r, c));
             }
@@ -225,17 +241,17 @@ pub fn search_for_more_runs(
             if y < img.height {
                 let mut x1 = prev.src.min_x;
                 if verbose {
-                    println!("check left side of {},{}", x1, y);
+                    println!("check left side of {x1},{y}");
                 }
                 // check the left side
                 if img.match_at(x1, y, color) && !visited.at(prev.src.min_x, y) {
                     let min_x = scan_left(img, x1, y, color, visited);
                     if verbose {
-                        println!("scan_left(,{},{},,) = {}", x1, y, min_x);
+                        println!("scan_left(,{x1},{y},,) = {min_x}");
                     }
                     let max_x = scan_right(img, x1, y, color, visited);
                     if verbose {
-                        println!("scan_right(,{},{},,) = {}", x1, y, max_x);
+                        println!("scan_right(,{x1},{y},,) = {max_x}");
                     }
                     let new_run = PixelRun {
                         row: y,
@@ -258,24 +274,24 @@ pub fn search_for_more_runs(
                     x1 = max_x + 1;
                 }
                 if verbose {
-                    println!("sweep right from {},{}", x1, y);
+                    println!("sweep right from {x1},{y}",);
                 }
                 // sweep right
                 while x1 < prev.src.max_x {
                     match skip_gap_right(img, x1, y, color, visited, prev.max_x) {
                         None => {
                             if verbose {
-                                println!("skip_gap_right(,{},{},,,{}) = None", x1, y, prev.max_x)
+                                println!("skip_gap_right(,{},{},,,{}) = None", x1, y, prev.max_x);
                             }
                             break;
                         }
                         Some(x2) => {
                             if verbose {
-                                println!("skip_gap_right(,{},{},,,{}) = {}", x1, y, prev.max_x, x2)
+                                println!("skip_gap_right(,{x1},{y},,,{}) = {x2}", prev.max_x,);
                             }
                             let max_x = scan_right(img, x2, y, color, visited);
                             if verbose {
-                                println!("scan_right(,{},{},,) = {}", x2, y, max_x)
+                                println!("scan_right(,{x2},{y},,) = {max_x}");
                             }
 
                             let new_run = PixelRun {
@@ -314,13 +330,13 @@ pub fn search_for_more_runs(
             if y >= 0 {
                 let mut x1 = prev.min_x;
                 if verbose {
-                    println!("check left side of {},{}", x1, y);
+                    println!("check left side of {x1},{y}");
                 }
                 // check the left side
                 if img.match_at(x1, y, color) && !visited.at(x1, y) {
                     let min_x = scan_left(img, x1, y, color, visited);
                     if verbose {
-                        println!("scan_left(,{},{},,) = {}", x1, y, min_x);
+                        println!("scan_left(,{x1},{y},,) = {min_x}",);
                     }
                     let max_x = scan_right(img, x1, y, color, visited);
                     let new_run = PixelRun {
@@ -344,24 +360,24 @@ pub fn search_for_more_runs(
                     x1 = max_x + 1;
                 }
                 if verbose {
-                    println!("sweep right from {},{}", x1, y);
+                    println!("sweep right from {x1},{y}");
                 }
                 // sweep right
                 while x1 < prev.src.max_x {
                     match skip_gap_right(img, x1, y, color, visited, prev.max_x) {
                         None => {
                             if verbose {
-                                println!("skip_gap_right(,{},{},,,{}) = None", x1, y, prev.max_x)
+                                println!("skip_gap_right(,{x1},{y},,,{}) = None", prev.max_x);
                             }
                             break;
                         }
                         Some(x2) => {
                             if verbose {
-                                println!("skip_gap_right(,{},{},,,{}) = {}", x1, y, prev.max_x, x2)
+                                println!("skip_gap_right(,{x1},{y},,,{}) = {x2}", prev.max_x,);
                             }
                             let max_x = scan_right(img, x2, y, color, visited);
                             if verbose {
-                                println!("scan_right(,{},{},,) = {}", x2, y, max_x)
+                                println!("scan_right(,{x2},{y},,) = {max_x}");
                             }
 
                             let new_run = PixelRun {
@@ -421,7 +437,7 @@ pub fn scan_right(
     x - 1
 }
 
-#[allow(clippy::needless_return)]
+// #[allow(clippy::needless_return)]
 pub fn skip_gap_left(
     img: &RGBImage,
     mut x: i32,
@@ -443,13 +459,13 @@ pub fn skip_gap_left(
         }
     }
     if x >= 0 {
-        return Some(x);
+        Some(x)
     } else {
-        return None;
+        None
     }
 }
 
-#[allow(clippy::needless_return)]
+// #[allow(clippy::needless_return)]
 pub fn skip_gap_right(
     img: &RGBImage,
     mut x: i32,
@@ -472,8 +488,8 @@ pub fn skip_gap_right(
     }
     if x < img.width {
         //println!("skip_gap_right returns {} ; pix={:?}, v={}", x, &img[ (x,row) ], visited.at(x,row));
-        return Some(x);
+        Some(x)
     } else {
-        return None;
+        None
     }
 }

@@ -1,6 +1,6 @@
-use std::fs::File;
-use std::io::{ErrorKind, Write};
-
+#![allow(clippy::redundant_closure_for_method_calls)] // sometimes this makes the code longer
+#![allow(clippy::too_many_lines)] // XXX need to fix these eventually
+#![allow(clippy::missing_panics_doc)] // XXX  fix these eventually
 use crate::canyon_params::CanyonParams;
 use crate::flood_fill::FloodStitchRegion;
 use crate::optimize::{AdjacentRegion, FloodStitchPlan2};
@@ -12,6 +12,9 @@ use embroidery_stitcher::{EmbroideryStitcher, StitchSink};
 use flood_fill::L2;
 use flood_stitch_plan::{FloodStitchPlan, StitchTreeNode};
 use optimize::optimize_stitches;
+use std::convert::TryFrom;
+use std::fs::File;
+use std::io::{ErrorKind, Write};
 #[cfg(not(feature = "canyon-debug"))]
 use svg_diag::SVGCanyonDiagram;
 
@@ -30,9 +33,16 @@ pub mod svg_diag;
 
 ///
 /// If you are having problems with
+///
 /// ``error[E0271]: type mismatch resolving `<&Vec<(f32, f32)> as IntoIterator>::Item == (f32, f32)` ``
+///
 /// try
+///
 /// `expr.iter().copied()`
+///
+/// # Errors
+///
+/// if the file I/O calls malfunction, they get propagated.
 pub fn stitch_point_iter<I>(
     es: &mut EmbroideryStitcher,
     point_list: I,
@@ -53,6 +63,10 @@ where
     Ok(())
 }
 
+/// # Errors
+///
+/// if the file I/O calls malfunction, they get propagated.
+///
 pub fn bean_stitch_point_list(
     es: &mut EmbroideryStitcher,
     point_list: &mut [(f32, f32)],
@@ -64,6 +78,12 @@ pub fn bean_stitch_point_list(
     stitch_point_list_pattern(es, point_list, &prelude, &pattern, &epilogue)
 }
 
+/// # Errors
+///
+/// if the file I/O calls malfunction, they get propagated.
+///
+/// # Panics
+/// if some scalar conversions fail
 pub fn stitch_point_list_pattern(
     es: &mut EmbroideryStitcher,
     point_list: &mut [(f32, f32)],
@@ -96,9 +116,9 @@ pub fn stitch_point_list_pattern(
     }
 
     for offset in epilogue {
-        let idx = point_list.len() as i32 - 1 + *offset;
+        let idx = i32::try_from(point_list.len()).expect("wrap") - 1 + *offset;
         if idx >= 0 {
-            es.stitch(point_list[idx as usize])?;
+            es.stitch(point_list[usize::try_from(idx).expect("wrap")])?;
         }
     }
     Ok(())
@@ -107,6 +127,7 @@ pub fn stitch_point_list_pattern(
 /**
 @param fence the fraction of quant to subtract out
 */
+#[must_use]
 pub fn quantize_up(x: f32, x0: f32, quant: f32, phase: f32, fence: f32) -> f32 {
     let n = ((x - x0) / quant - phase - fence).ceil();
     (n + phase) * quant + x0
@@ -115,6 +136,7 @@ pub fn quantize_up(x: f32, x0: f32, quant: f32, phase: f32, fence: f32) -> f32 {
 /**
 @param fence the fraction of quant to subtract out
 */
+#[must_use]
 pub fn quantize_down(x: f32, x0: f32, quant: f32, phase: f32, fence: f32) -> f32 {
     let n = ((x - x0) / quant - phase - fence).floor();
     (n + phase) * quant + x0
@@ -135,7 +157,7 @@ pub fn stitch_horiz_run2(
         let mut col = plan.next_col_after_x(row, start_x);
         let mut x = plan.x_for_pos(row, col);
         if stitch_first && start_x < x {
-            stitch_points.push((start_x, y))
+            stitch_points.push((start_x, y));
         }
         while x < end_x {
             stitch_points.push((x, y));
@@ -150,7 +172,7 @@ pub fn stitch_horiz_run2(
         let mut col = plan.prev_col_before_x(row, start_x);
         let mut x = plan.x_for_pos(row, col);
         if stitch_first && start_x > x {
-            stitch_points.push((start_x, y))
+            stitch_points.push((start_x, y));
         }
         while x > end_x {
             stitch_points.push((x, y));
@@ -176,6 +198,7 @@ fn i_div_mod(num: i32, denom: i32) -> (i32, i32) {
     (whole, remainder)
 }
 
+#[allow(clippy::cast_precision_loss)]
 pub fn rotator(
     ncols: i32,
     nrows: i32,
@@ -193,6 +216,7 @@ pub fn rotator(
     }
 }
 
+#[allow(clippy::cast_precision_loss)]
 pub fn rotator1(ncols: i32, nrows: i32, theta_cw: f32) -> impl Fn(&(f32, f32)) -> (f32, f32) {
     move |xy: &(f32, f32)| rotated(*xy, ncols as f32 / 2., -nrows as f32 / 2., theta_cw)
 }
@@ -200,6 +224,7 @@ pub fn rotator1(ncols: i32, nrows: i32, theta_cw: f32) -> impl Fn(&(f32, f32)) -
 ///
 /// cy should probably negative,
 /// because SVG's coordinate system does not match embroidery's coordinate system
+#[must_use]
 pub fn rotated(xy: (f32, f32), cx: f32, cy: f32, theta_cw: f32) -> (f32, f32) {
     let x1 = xy.0 - cx;
     let y1 = xy.1 - cy;
@@ -214,6 +239,7 @@ pub fn rotated(xy: (f32, f32), cx: f32, cy: f32, theta_cw: f32) -> (f32, f32) {
 
 //
 
+#[must_use]
 pub struct RGBImage {
     pub width: i32,
     pub height: i32,
@@ -229,6 +255,7 @@ impl RGBImage {
         }
     }
 
+    #[must_use]
     pub fn match_at(&self, x: i32, y: i32, color: (u8, u8, u8)) -> bool {
         let rgb = &self[(x, y)];
         rgb[0] == color.0 && rgb[1] == color.1 && rgb[2] == color.2
@@ -238,7 +265,7 @@ impl RGBImage {
 impl std::ops::Index<(i32, i32)> for RGBImage {
     type Output = [u8];
     fn index(&self, xy: (i32, i32)) -> &[u8] {
-        let idx = ((xy.1 * self.width + xy.0) * 3) as usize;
+        let idx = usize::try_from((xy.1 * self.width + xy.0) * 3).expect("wrap");
         if idx > self.rgbs.len() {
             println!(
                 "rgb index out of bounds {} = {}*{}+{}",
@@ -259,8 +286,11 @@ pub struct BoolImage {
 }
 
 impl BoolImage {
+    /// # Panics
+    /// if `width*height` can't be converted to usize
+    #[must_use]
     pub fn new(width: i32, height: i32) -> BoolImage {
-        let pixels = vec![false; (width * height) as usize];
+        let pixels = vec![false; usize::try_from(width * height).expect("wrap")];
         BoolImage {
             width,
             height,
@@ -268,14 +298,17 @@ impl BoolImage {
         }
     }
 
+    /// # Panics
+    /// if `src.width*src.height` can't be converted to usize
+    #[must_use]
     pub fn equals(src: &RGBImage, color: (u8, u8, u8)) -> BoolImage {
-        let mut pixels = vec![false; (src.width * src.height) as usize];
+        let mut pixels = vec![false; usize::try_from(src.width * src.height).expect("wrap")];
 
         for (i, pixel) in pixels.iter_mut().enumerate() {
             let base = i * 3;
             *pixel = src.rgbs[base] == color.0
                 && src.rgbs[base + 1] == color.1
-                && src.rgbs[base + 2] == color.2
+                && src.rgbs[base + 2] == color.2;
         }
 
         BoolImage {
@@ -288,8 +321,35 @@ impl BoolImage {
 
 impl std::ops::Index<(i32, i32)> for BoolImage {
     type Output = bool;
-    fn index(&self, xy: (i32, i32)) -> &bool {
-        let idx = (xy.1 * self.width + xy.0) as usize;
+    fn index(&self, (x, y): (i32, i32)) -> &bool {
+        assert!(
+            !(x < 0 || y < 0 || x >= self.width || y >= self.height),
+            "pixel index out of bounds {},{} -vs- {}x{}",
+            x,
+            y,
+            self.width,
+            self.height
+        );
+
+        let idx = usize::try_from(y * self.width + x).expect("wrap");
+        assert!(
+            !idx > self.pixels.len(),
+            "pixel index out of bounds {} = {}*{}+{}",
+            idx,
+            y,
+            self.width,
+            x
+        );
+
+        &self.pixels[idx]
+    }
+}
+
+impl std::ops::Index<(usize, usize)> for BoolImage {
+    type Output = bool;
+    fn index(&self, xy: (usize, usize)) -> &bool {
+        let width_u = usize::try_from(self.width).expect("wrap");
+        let idx = xy.1 * width_u + xy.0;
         if idx > self.pixels.len() {
             println!(
                 "pixel index out of bounds {} = {}*{}+{}",
@@ -304,7 +364,7 @@ impl std::ops::Index<(i32, i32)> for BoolImage {
 impl std::ops::IndexMut<(i32, i32)> for BoolImage {
     // type Output = bool;
     fn index_mut(&mut self, xy: (i32, i32)) -> &mut bool {
-        let idx = (xy.1 * self.width + xy.0) as usize;
+        let idx = usize::try_from(xy.1 * self.width + xy.0).expect("wrap");
         if idx > self.pixels.len() {
             println!(
                 "pixel index out of bounds {} = {}*{}+{}",
@@ -320,7 +380,7 @@ impl std::ops::IndexMut<(i32, i32)> for BoolImage {
 
 pub fn image_to_stitches2(
     stitch_points: &mut Vec<(f32, f32)>,
-    img: RGBImage,
+    img: &RGBImage,
     color: (u8, u8, u8),
     plan: &StitchFillPlan,
     x_scale: f32,
@@ -334,12 +394,12 @@ pub fn image_to_stitches2(
         x_scale,
         None,
         do_baste_maze,
-    )
+    );
 }
 
 pub fn image_to_stitches3(
     stitch_points: &mut Vec<(f32, f32)>,
-    img: RGBImage,
+    img: &RGBImage,
     color: (u8, u8, u8),
     plan: &StitchFillPlan,
     x_scale: f32,
@@ -348,15 +408,20 @@ pub fn image_to_stitches3(
 ) {
     image_to_stitches4(
         stitch_points,
-        &BoolImage::equals(&img, color),
+        &BoolImage::equals(img, color),
         plan,
         x_scale,
         prev_xy,
         None,
         do_baste_maze,
-    )
+    );
 }
 
+/// # Panics
+/// if the computed flood plan is empty
+#[allow(clippy::cast_possible_truncation)]
+#[allow(clippy::cast_precision_loss)]
+#[allow(clippy::cast_sign_loss)]
 pub fn image_to_stitches4(
     stitch_points: &mut Vec<(f32, f32)>,
     img: &BoolImage,
@@ -391,10 +456,18 @@ pub fn image_to_stitches4(
 
         if do_baste_maze {
             let (x0, y0) = node.first().unwrap();
+            let baste_scale = 8;
+            let x_res = (plan.pitch / x_scale * baste_scale as f32) as usize;
             let tack = baste_maze(
-                &paint_flood_plan(&flood_plan, (img.width as usize, img.height as usize)),
-                (plan.pitch / x_scale * 8.) as usize,
-                8,
+                &paint_flood_plan(
+                    &flood_plan,
+                    (
+                        usize::try_from(img.width).expect("wrap"),
+                        usize::try_from(img.height).expect("wrap"),
+                    ),
+                ),
+                x_res,
+                baste_scale,
                 (x_scale, plan.pitch),
                 Some((*x0, *y0)),
             );
@@ -403,7 +476,7 @@ pub fn image_to_stitches4(
 
             if true {
                 match stitch_points.last() {
-                    Some(end) => println!("end of bridge {:?} -vs- {},{}", end, x0, y0),
+                    Some(end) => println!("end of bridge {end:?} -vs- {x0},{y0}"),
                     None => println!("no baste bridge"),
                 }
             }
@@ -414,7 +487,10 @@ pub fn image_to_stitches4(
 }
 
 fn paint_flood_plan(plan: &FloodStitchPlan2, (width, height): (usize, usize)) -> BoolImage {
-    let mut rval = BoolImage::new(width as i32, height as i32);
+    let mut rval = BoolImage::new(
+        i32::try_from(width).expect("wrap"),
+        i32::try_from(height).expect("wrap"),
+    );
     paint_flood_plan_recurse(plan, &mut rval);
     rval
 }
@@ -426,16 +502,21 @@ fn paint_flood_plan_recurse(plan: &FloodStitchPlan2, target: &mut BoolImage) {
     match &plan.children {
         AdjacentRegion::None => {}
         AdjacentRegion::FirstUncracked(children) | AdjacentRegion::Regular(children) => {
-            children.for_each(move |other| paint_flood_plan_recurse(other, target))
+            children.for_each(move |other| paint_flood_plan_recurse(other, target));
         }
     }
 }
 
+/// # Panics
+/// if the `width` or `height` can't be converted to i32.
 pub fn paint_regions<'a, I>(regions: I, (width, height): (usize, usize)) -> BoolImage
 where
     I: IntoIterator<Item = &'a FloodStitchRegion>,
 {
-    let mut rval = BoolImage::new(width as i32, height as i32);
+    let mut rval = BoolImage::new(
+        i32::try_from(width).expect("wrap"),
+        i32::try_from(height).expect("wrap"),
+    );
     paint_regions_into(regions, &mut rval);
     rval
 }
@@ -446,28 +527,35 @@ where
 {
     for region in regions {
         for (subrow, x_span) in region.x_spans.iter().enumerate() {
-            let row = subrow + region.min_row as usize;
-            let base = row * rval.width as usize;
+            let row = subrow + usize::try_from(region.min_row).expect("wrap");
+            let base = row * usize::try_from(rval.width).expect("wrap");
             assert!(x_span.0 >= 0, "min_x<0");
-            if x_span.1 >= rval.width {
-                panic!(" I guessed wrong {} >= {}", x_span.1, rval.width);
-            }
-            if row >= rval.height as usize {
-                panic!(" I guessed wrong {} >= {}", row, rval.height);
-            }
-            for x in x_span.0..(x_span.1 + 1) {
-                let b2 = base + x as usize;
-                if b2 >= rval.pixels.len() {
-                    panic!(
-                        "wat? {},{} -vs- {}x{} = {}",
-                        x,
-                        row,
-                        rval.width,
-                        rval.height,
-                        rval.pixels.len()
-                    )
-                }
-                rval.pixels[b2] = true
+            assert!(
+                x_span.1 < rval.width,
+                " I guessed wrong {} >= {}",
+                x_span.1,
+                rval.width
+            );
+
+            assert!(
+                !row >= usize::try_from(rval.height).expect("wrap"),
+                " I guessed wrong {} >= {}",
+                row,
+                rval.height
+            );
+
+            for x in x_span.0..=(x_span.1) {
+                let b2 = base + usize::try_from(x).expect("wrap");
+                assert!(
+                    !b2 >= rval.pixels.len(),
+                    "wat? {},{} -vs- {}x{} = {}",
+                    x,
+                    row,
+                    rval.width,
+                    rval.height,
+                    rval.pixels.len()
+                );
+                rval.pixels[b2] = true;
             }
         }
     }
@@ -491,6 +579,7 @@ pub fn stitch_baste_ending_near(
     }
 }
 
+#[must_use]
 pub fn index_of_closest_point(points: &[(f32, f32)], (x0, y0): (f32, f32)) -> Option<usize> {
     if points.is_empty() {
         return None;
@@ -513,6 +602,7 @@ pub fn index_of_closest_point(points: &[(f32, f32)], (x0, y0): (f32, f32)) -> Op
     Some(rval)
 }
 
+#[must_use]
 pub fn match_adjacent_4(img: &RGBImage, color: (u8, u8, u8), x: i32, y: i32) -> bool {
     let l0 = x > 0 && img.match_at(x - 1, y, color);
     let r0 = x + 1 < img.width && img.match_at(x + 1, y, color);
@@ -522,6 +612,7 @@ pub fn match_adjacent_4(img: &RGBImage, color: (u8, u8, u8), x: i32, y: i32) -> 
     l0 || r0 || cu || cd
 }
 
+#[must_use]
 pub fn match_adjacent_8(img: &RGBImage, color: (u8, u8, u8), x: i32, y: i32) -> bool {
     let l0 = x > 0 && img.match_at(x - 1, y, color);
     let lu = x > 0 && y > 0 && img.match_at(x - 1, y - 1, color);
@@ -535,20 +626,23 @@ pub fn match_adjacent_8(img: &RGBImage, color: (u8, u8, u8), x: i32, y: i32) -> 
     l0 || lu || ld || r0 || ru || rd || cu || cd
 }
 
-/**
-fill_color: this is the color marking pixels that are the basis for the expansion
-mask_color: these are pixels that are candidates for being expanded into
-*/
+/// # Params
+/// `fill_color`: this is the color marking pixels that are the basis for the expansion
+///
+/// `mask_color`: these are pixels that are candidates for being expanded into
+///
+/// # Panics
+/// if `img.width` or height can't be converted to usize
 pub fn dilate_image(
     img: &RGBImage,
     fill_color: (u8, u8, u8),
     mask_color: (u8, u8, u8),
 ) -> RGBImage {
-    let mut new_rgbs = vec![0; (img.width * img.height * 3) as usize];
+    let mut new_rgbs = vec![0; usize::try_from(img.width * img.height * 3).expect("wrap")];
 
     for y in 0..img.height {
         for x in 0..img.width {
-            let idx: usize = (3 * (y * img.width + x)) as usize;
+            let idx: usize = usize::try_from(3 * (y * img.width + x)).expect("wrap");
             if img.match_at(x, y, mask_color) && match_adjacent_8(img, fill_color, x, y) {
                 new_rgbs[idx] = fill_color.0;
                 new_rgbs[idx + 1] = fill_color.1;
@@ -564,10 +658,15 @@ pub fn dilate_image(
     RGBImage::new(img.width, img.height, new_rgbs)
 }
 
+/// # Panics
+/// if denom can't be converted to i32
+#[allow(clippy::cast_sign_loss)]
+#[must_use]
 pub fn better_mod(num: i32, denom: usize) -> usize {
-    let mut rval = num % denom as i32;
+    let denom_32 = i32::try_from(denom).expect("wrap");
+    let mut rval = num % denom_32;
     while rval < 0 {
-        rval += denom as i32;
+        rval += denom_32;
     }
     rval as usize
 }
@@ -575,19 +674,21 @@ pub fn better_mod(num: i32, denom: usize) -> usize {
 //
 
 #[derive(Debug)]
+#[must_use]
 pub struct StitchFillPattern {
     rows: Vec<Vec<f32>>,
     length: f32,
 }
 
 impl StitchFillPattern {
+    /// # Panics
+    /// if the `rows` vector is empty
     pub fn new(rows: Vec<Vec<f32>>, length: f32) -> StitchFillPattern {
-        if rows.is_empty() {
-            panic!("bad stitch fill pattern, no rows");
-        }
+        assert!(!rows.is_empty(), "bad stitch fill pattern, no rows");
         StitchFillPattern { rows, length }
     }
 
+    #[must_use]
     pub fn pattern_for_row(&self, row: i32) -> &Vec<f32> {
         let n_rows = self.rows.len();
         let r2: usize = better_mod(row, n_rows);
@@ -595,47 +696,68 @@ impl StitchFillPattern {
         &self.rows[r2]
     }
 
+    /// # Panics
+    /// if array index can't be converted to i32
+    #[allow(clippy::cast_precision_loss)]
+    #[allow(clippy::cast_sign_loss)]
+    #[must_use]
     pub fn x_for_pos(&self, row: i32, col: i32) -> f32 {
         let pattern = self.pattern_for_row(row);
-        let p_len: i32 = pattern.len() as i32;
+        let p_len: i32 = i32::try_from(pattern.len()).expect("wrap");
         let (u, j) = i_div_mod(col, p_len);
 
         (u as f32) * self.length + pattern[j as usize]
     }
 
+    /// # Panics
+    /// if array index can't be converted to i32
+    #[allow(clippy::cast_possible_truncation)]
+    #[must_use]
     pub fn next_col_after_x(&self, row: i32, x: f32) -> i32 {
         let pattern = self.pattern_for_row(row);
 
         let cycles = (x / self.length).floor();
         let remainder = x - cycles * self.length;
 
-        for i in 0..pattern.len() {
+        let cycles = cycles as i32;
+
+        let pattern_len = i32::try_from(pattern.len()).expect("wrap");
+
+        for (i, pattern_i) in pattern.iter().enumerate() {
             //println!("next_col_after({},{})  check {} <= pattern[{}]:{}", row, x, remainder, i, pattern[i]);
-            if remainder <= pattern[i] {
+            if remainder <= *pattern_i {
                 //println!("return {}*{} + {}", cycles, pattern.len(), i);
-                return (cycles as i32) * pattern.len() as i32 + i as i32;
+                return cycles * pattern_len + i32::try_from(i).expect("wrap");
             }
         }
         //println!("return (1+{})*{} ", cycles, pattern.len());
 
-        (1 + cycles as i32) * pattern.len() as i32
+        (1 + cycles) * pattern_len
     }
 
+    /// # Panics
+    /// if array index can't be converted to i32
+    #[allow(clippy::cast_possible_wrap)]
+    #[allow(clippy::cast_possible_truncation)]
+    #[must_use]
     pub fn prev_col_before_x(&self, row: i32, x: f32) -> i32 {
         let pattern = self.pattern_for_row(row);
 
         let cycles = (x / self.length).floor();
         let remainder = x - cycles * self.length;
 
-        for i in 0..pattern.len() {
+        let cycles = cycles as i32;
+
+        let pattern_len = pattern.len() as i32;
+        for (i, pattern_i) in pattern.iter().enumerate() {
             //println!("prev_col_before_x({},{})  check {} < pattern[{}]", row, x, remainder, i);
-            if remainder < pattern[i] {
-                return (cycles as i32) * pattern.len() as i32 + i as i32 - 1;
+            if remainder < *pattern_i {
+                return cycles * pattern_len + i32::try_from(i).expect("wrap") - 1;
             }
         }
         //println!("return {}*{} + {} -1", cycles, pattern.len(), pattern.len());
 
-        cycles as i32 * pattern.len() as i32 + pattern.len() as i32 - 1
+        cycles * pattern_len + pattern_len - 1
     }
 
     pub fn tatami(length: f32) -> StitchFillPattern {
@@ -644,6 +766,7 @@ impl StitchFillPattern {
 }
 
 #[derive(Debug)]
+#[must_use]
 pub struct StitchFillPlan {
     pub y0: f32,
     pub pitch: f32,
@@ -666,24 +789,30 @@ impl StitchFillPlan {
         }
     }
 
+    #[must_use]
+    #[allow(clippy::cast_precision_loss)]
     pub fn y_for_row(&self, row: i32) -> f32 {
         self.y0 + row as f32 * self.pitch
     }
 
+    #[must_use]
     pub fn next_col_after_x(&self, row: i32, x: f32) -> i32 {
         self.pattern
             .next_col_after_x(row, x - self.pattern_anchor_x)
     }
 
+    #[must_use]
     pub fn prev_col_before_x(&self, row: i32, x: f32) -> i32 {
         self.pattern
             .prev_col_before_x(row, x - self.pattern_anchor_x)
     }
 
+    #[must_use]
     pub fn x_for_pos(&self, row: i32, col: i32) -> f32 {
         self.pattern.x_for_pos(row, col) + self.pattern_anchor_x
     }
 
+    #[must_use]
     pub fn pattern_cycle_size(&self) -> f32 {
         self.pattern.length
     }
@@ -693,6 +822,9 @@ impl StitchFillPlan {
     }
 }
 
+/// # Errors
+///
+/// if the file I/O calls malfunction, they get propagated.
 #[allow(non_snake_case)]
 pub fn save_as_PPM(
     width: i32,
@@ -702,13 +834,16 @@ pub fn save_as_PPM(
 ) -> Result<(), std::io::Error> {
     use std::path::Path;
     let mut f = File::create(Path::new(file_name))?;
-    f.write_all(format!("P6\n{} {} 255\n", width, height).as_bytes())?;
+    f.write_all(format!("P6\n{width} {height} 255\n",).as_bytes())?;
     f.write_all(rgbs3)?;
-    println!("wrote {}", file_name);
+    println!("wrote {file_name}",);
 
     Ok(())
 }
 
+/// # Errors
+///
+/// if the file I/O calls malfunction, they get propagated.
 #[allow(non_snake_case)]
 pub fn save_as_PBM(img: &BoolImage, ofname: &str) -> Result<(), std::io::Error> {
     let mut f = File::create(ofname)?;
@@ -717,12 +852,13 @@ pub fn save_as_PBM(img: &BoolImage, ofname: &str) -> Result<(), std::io::Error> 
         write!(f, "{}", if *val { "1 " } else { "0 " })?;
     }
     writeln!(f)?;
-    println!("wrote {}", ofname);
+    println!("wrote {ofname}",);
     Ok(())
 }
 
 //
 
+#[must_use]
 pub struct Narrator<'c> {
     file_handle: Result<Box<dyn Write + 'c>, std::io::Error>,
 }
@@ -821,7 +957,7 @@ impl<'a, 'b, 'z> Write for NarratorWithPrefix<'a, 'b, 'z> {
             let subset = &buf[cursor..];
             let idx: Option<usize> = subset.iter().position(|&b8| b8 == 10);
             if let Some(idx) = idx {
-                self.base.write_all(&subset[..idx + 1])?;
+                self.base.write_all(&subset[..=idx])?;
                 cursor += idx + 1;
                 self.need_prefix = true;
             } else {
@@ -837,6 +973,7 @@ impl<'a, 'b, 'z> Write for NarratorWithPrefix<'a, 'b, 'z> {
     }
 }
 
+#[must_use]
 pub struct ImageToWorld {
     scale: (f32, f32),
 }
@@ -846,18 +983,24 @@ impl ImageToWorld {
         ImageToWorld { scale: (x, y) }
     }
 
+    #[allow(clippy::cast_precision_loss)]
+    #[must_use]
     pub fn x_for(&self, col: i32) -> f32 {
         col as f32 * self.scale.0
     }
 
+    #[allow(clippy::cast_precision_loss)]
+    #[must_use]
     pub fn y_for(&self, row: i32) -> f32 {
         -row as f32 * self.scale.1
     }
 
+    #[must_use]
     pub fn xform(&self, col_row: (i32, i32)) -> (f32, f32) {
         (self.x_for(col_row.0), self.y_for(col_row.1))
     }
 
+    #[must_use]
     pub fn xform_f(&self, col_row: (f32, f32)) -> (f32, f32) {
         (col_row.0 * self.scale.0, -col_row.1 * self.scale.1)
     }

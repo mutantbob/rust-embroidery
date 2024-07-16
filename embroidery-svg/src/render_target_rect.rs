@@ -18,12 +18,16 @@ impl<'a, 'b> RenderTargetRect<'a, 'b> {
     jni_field! { cx: f32}
     jni_field! { cy: f32}
 
-    #[allow(clippy::type_complexity)]
+    /// # Errors
+    ///
+    /// if the JNI calls malfunction, they get propagated.
+    #[allow(clippy::type_complexity, clippy::cast_precision_loss)]
     pub fn unrotator(
         &self,
         x_scale: f32,
         y_scale: f32,
     ) -> Result<Box<dyn Fn(&(f32, f32)) -> (f32, f32)>, jni::errors::Error> {
+        //XXX rewrite as impl?
         let cx = self.get_width()? as f32 * x_scale * 0.5;
         let cy = -self.get_height()? as f32 * y_scale * 0.5; // negative, because shenanigans
         let theta_cw = self.get_theta()?;

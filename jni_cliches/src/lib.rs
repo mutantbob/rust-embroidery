@@ -1,6 +1,9 @@
+#![allow(clippy::missing_panics_doc)] // XXX  fix these eventually
+#![allow(clippy::missing_errors_doc)] // XXX  fix these eventually
 use filler::StitchFillPlan;
 use jni::objects::{JObject, JValue};
 use jni::{InitArgs, InitArgsBuilder, JNIEnv, JNIVersion, JavaVM};
+use std::convert::TryInto;
 
 //
 
@@ -34,11 +37,12 @@ pub fn build_simple_jvm8(classpath: &str) -> Result<JavaVM, jni::errors::Error> 
     Ok(jvm)
 }
 
+#[must_use]
 pub fn jvm8_args_with_classpath(classpath: &str) -> InitArgs {
     InitArgsBuilder::new()
         .version(JNIVersion::V8)
         .option("-Xcheck:jni")
-        .option(&format!("-Djava.class.path={}", classpath))
+        .option(&format!("-Djava.class.path={classpath}", ))
         .option("-Djava.awt.headless=true")
         .build()
         .expect("impossible, failed to construct JVM initialization args")
@@ -47,10 +51,10 @@ pub fn jvm8_args_with_classpath(classpath: &str) -> InitArgs {
 //
 
 pub fn copy_from_bytearray(je: &JNIEnv, rgbs: &mut JObject) -> Result<Vec<i8>, jni::errors::Error> {
-    let blen = je.get_array_length(**rgbs)? as usize;
+    let blen = je.get_array_length(**rgbs)? .try_into().expect("wrap");
     je.exception_check()?;
     let mut rgbs3: Vec<i8> = vec![0; blen];
-    println!("byte array length = {}", blen);
+    println!("byte array length = {blen}", );
 
     je.get_byte_array_region(**rgbs, 0, &mut rgbs3)?;
     je.exception_check()?;
@@ -62,10 +66,10 @@ pub fn copy_from_floatarray(
     je: &JNIEnv,
     src_float_array: &mut JObject,
 ) -> Result<Vec<f32>, jni::errors::Error> {
-    let blen = je.get_array_length(**src_float_array)? as usize;
+    let blen = je.get_array_length(**src_float_array)? .try_into().expect("wrap");
     je.exception_check()?;
     let mut float_array: Vec<f32> = vec![0.; blen];
-    println!("float array length = {}", blen);
+    println!("float array length = {blen}", );
 
     je.get_float_array_region(**src_float_array, 0, &mut float_array)?;
     je.exception_check()?;
@@ -73,6 +77,7 @@ pub fn copy_from_floatarray(
     Ok(float_array)
 }
 
+#[allow(clippy::cast_possible_truncation)]
 pub fn convert_array_point2d_double(
     je: &JNIEnv,
     stitches: &mut JObject,

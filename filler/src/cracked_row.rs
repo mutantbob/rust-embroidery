@@ -1,8 +1,11 @@
+use std::convert::TryFrom;
 use std::fmt::{Debug, Formatter};
 
 pub type Crack = (f32, CrackDirection);
 
 #[derive(Debug)]
+#[allow(clippy::module_name_repetitions)]
+#[must_use]
 pub struct CrackedRowBuilder<T> {
     pub cracks: Vec<(Crack, T)>,
 }
@@ -39,6 +42,7 @@ impl<T> CrackedRowBuilder<T> {
 
 //
 
+#[must_use]
 pub struct CrackedRow<T> {
     pub cracks: Vec<Crack>,
     pub subregions: Vec<T>,
@@ -80,6 +84,7 @@ where
 }
 
 #[derive(Copy, Clone, Debug, PartialEq)]
+#[must_use]
 pub enum CrackDirection {
     OrLesser,
     OrGreater,
@@ -95,54 +100,56 @@ impl CrackDirection {
 }
 
 #[allow(clippy::float_cmp)]
+#[must_use]
 pub fn index_to_crack(stitch_points: &[(f32, f32)], crack: Crack) -> i32 {
     let increasing_x = stitch_points[0].0 < stitch_points[1].0;
     if increasing_x {
-        for (i, &(x, _y)) in stitch_points.iter().enumerate() {
+        for (i, &(x, y)) in stitch_points.iter().enumerate() {
             match crack.1 {
                 CrackDirection::OrGreater => {
                     if crack.0 <= x {
-                        return i as i32;
+                        return i32::try_from(i).expect("wrap");
                     }
                 }
                 CrackDirection::OrLesser => {
                     if crack.0 < x {
                         if i < 1 {
-                            println!("crack {:?} -vs- [{}] ({},{}) ", crack, i, x, _y);
+                            println!("crack {crack:?} -vs- [{i}] ({x},{y}) ",);
                         }
-                        return (i as i32 - 1).max(0);
+                        return (i32::try_from(i).expect("wrap") - 1).max(0);
                     }
                 }
             }
         }
     } else {
         // ex: 100, 90 , 80, 65
-        for (i, &(x, _y)) in stitch_points.iter().enumerate() {
+        for (i, &(x, y)) in stitch_points.iter().enumerate() {
             //println!("checking {} to {} at {}",crack.0, x, i);
             match crack.1 {
                 CrackDirection::OrGreater => {
                     if crack.0 == x {
-                        return i as i32;
+                        return i32::try_from(i).expect("wrap");
                     }
                     if crack.0 > x {
                         if i < 1 {
-                            println!("stitch points {:?}", stitch_points);
-                            println!("crack {:?} -vs- [{}] ({},{}) ", crack, i, x, _y);
+                            println!("stitch points {stitch_points:?}",);
+                            println!("crack {crack:?} -vs- [{i}] ({x},{y}) ",);
                         }
-                        return (i as i32 - 1).max(0);
+                        return (i32::try_from(i).expect("wrap") - 1).max(0);
                     }
                 }
                 CrackDirection::OrLesser => {
                     if crack.0 >= x {
-                        return i as i32;
+                        return i32::try_from(i).expect("wrap");
                     }
                 }
             }
         }
     }
-    stitch_points.len() as i32 - 1
+    i32::try_from(stitch_points.len()).expect("wrap") - 1
 }
 
+#[must_use]
 pub fn crack_stitch_points(stitch_points: &[(f32, f32)], cracks: &[Crack]) -> Vec<Vec<(f32, f32)>> {
     println!(
         "crack_stitch_points([{}], [{}])",
@@ -151,7 +158,7 @@ pub fn crack_stitch_points(stitch_points: &[(f32, f32)], cracks: &[Crack]) -> Ve
     );
     if true {
         // make sure that stitch_points and cracks have x coordinates going in the same direction
-        audit_directions(stitch_points, cracks)
+        audit_directions(stitch_points, cracks);
     }
 
     let mut rval = Vec::new();
@@ -162,17 +169,22 @@ pub fn crack_stitch_points(stitch_points: &[(f32, f32)], cracks: &[Crack]) -> Ve
         let cursor = index_to_crack(stitch_points, cracks[i]);
         //println!(" crack[{}] stitch_points at {} for ({},{:?})", i, cursor, cracks[i].0, cracks[i].1);
 
-        if mark > (cursor + 1) as usize {
+        if mark > usize::try_from(cursor + 1).expect("wrap") {
             println!(
-                "brace for impact {}>{}+1 \ncracks = {:?}\nstitch_points={:?}",
-                mark, cursor, cracks, stitch_points
+                "brace for impact {mark}>{cursor}+1 \ncracks = {cracks:?}\nstitch_points={stitch_points:?}",
+
             );
             println!("cracks[{}] = {:?}", i, cracks[i]);
         }
 
-        let piece: Vec<(f32, f32)> = stitch_points[mark..(cursor + 1) as usize].to_vec();
+        let piece: Vec<(f32, f32)> =
+            stitch_points[mark..usize::try_from(cursor + 1).expect("wrap")].to_vec();
         rval.push(piece);
-        mark = if cursor >= 0 { cursor as usize } else { 0 };
+        mark = if cursor >= 0 {
+            usize::try_from(cursor).expect("wrap")
+        } else {
+            0
+        };
         i += 1;
     }
 
@@ -192,13 +204,11 @@ pub fn audit_directions(stitch_points: &[(f32, f32)], cracks: &[Crack]) {
         if increasing {
             let x = (1..stitch_points.len()).any(|i| stitch_points[i - 1].0 > stitch_points[i].0);
 
-            if x {
-                panic!("stitch points are not all increasing");
-            }
+            assert!(!x, "stitch points are not all increasing");
 
             if (1..cracks.len()).any(|i| cracks[i - 1].0 > cracks[i].0) {
-                println!("cracks = {:?}", cracks);
-                println!("stitches = {:?}", stitch_points);
+                println!("cracks = {cracks:?}",);
+                println!("stitches = {stitch_points:?}",);
                 panic!("cracks are not all increasing");
             } else {
                 //println!("{:?}", cracks);
@@ -206,13 +216,11 @@ pub fn audit_directions(stitch_points: &[(f32, f32)], cracks: &[Crack]) {
         } else {
             let x = (1..stitch_points.len()).any(|i| stitch_points[i - 1].0 < stitch_points[i].0);
 
-            if x {
-                panic!("stitch points are not all decreasing");
-            }
+            assert!(!x, "stitch points are not all decreasing");
 
             if (1..cracks.len()).any(|i| cracks[i - 1].0 < cracks[i].0) {
-                println!("cracks = {:?}", cracks);
-                println!("stitches = {:?}", stitch_points);
+                println!("cracks = {cracks:?}",);
+                println!("stitches = {stitch_points:?}",);
                 panic!("cracks are not all decreasing");
             } else {
                 //println!("{:?}", cracks);

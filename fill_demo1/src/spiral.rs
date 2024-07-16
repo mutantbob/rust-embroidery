@@ -1,10 +1,10 @@
 use embroidery_stitcher::{EmbroideryStitcher, StitchSink, ThreadColor};
 use filler::baste_maze::BasteCanyonOptimizer;
 use filler::{save_as_PBM, BoolImage};
+use std::convert::TryFrom;
 
 fn coordinates_for(width: usize, height: usize) -> impl Iterator<Item = (usize, usize)> {
-    (0..height)
-        .flat_map(move |row| (0..width).map(move |col| (col, row)))
+    (0..height).flat_map(move |row| (0..width).map(move |col| (col, row)))
 }
 
 struct Spiral {
@@ -13,20 +13,21 @@ struct Spiral {
 }
 
 impl Spiral {
+    #[allow(clippy::cast_precision_loss)]
     fn color_for(&self, x: usize, y: usize) -> bool {
+        use std::f32::consts::PI;
+
         let cx = self.width / 2;
         let cy = self.height / 2;
         let radius = cx.min(cy);
 
-        let dx = x as i32 - cx as i32;
-        let dy = y as i32 - cy as i32;
+        let dx = i32::try_from(x).expect("wrap") - i32::try_from(cx).expect("wrap");
+        let dy = i32::try_from(y).expect("wrap") - i32::try_from(cy).expect("wrap");
 
         let theta = (dy as f32).atan2(dx as f32);
         let r = ((dx * dx + dy * dy) as f32).sqrt();
 
         let q = r / 3. - theta + 10.;
-
-        use std::f32::consts::PI;
 
         r >= radius as f32 || q % (PI * 2.) < (PI * 1.)
     }
@@ -46,6 +47,8 @@ fn main() -> Result<(), std::io::Error> {
     Ok(())
 }
 
+#[allow(clippy::cast_possible_truncation)]
+#[allow(clippy::cast_precision_loss)]
 fn baste_canyon(
     width: usize,
     height: usize,
@@ -83,8 +86,8 @@ fn paint_spiral(width: usize, height: usize) -> BoolImage {
         .collect::<Vec<_>>();
 
     BoolImage {
-        width: width as i32,
-        height: height as i32,
+        width: i32::try_from(width).expect("truncated"),
+        height: i32::try_from(height).expect("truncated"),
         pixels,
     }
 }

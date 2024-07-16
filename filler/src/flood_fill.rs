@@ -3,11 +3,13 @@ use crate::optimize::left_to_right_for_row;
 use crate::pixel_run::{find_horiz_runs_bw, PixelRun, SearchDirection};
 use crate::svg_diag::SVGRegionDebug;
 use std::cmp::{max, min};
+use std::convert::TryFrom;
 use std::fmt::{Debug, Formatter};
 
 //
 
 #[derive(Clone)]
+#[must_use]
 pub struct FloodStitchRegion {
     pub min_row: i32,
     pub row_count: usize,
@@ -32,11 +34,13 @@ impl FloodStitchRegion {
 
         FloodStitchRegion {
             min_row,
-            row_count: row_count as usize,
+            row_count: usize::try_from(row_count).expect("wrap"),
             x_spans,
         }
     }
 
+    #[allow(clippy::cast_precision_loss)]
+    #[must_use]
     pub fn debug_diagram_middle(&self) -> (f32, f32) {
         let q = self.x_spans[self.row_count / 2];
 
@@ -46,6 +50,7 @@ impl FloodStitchRegion {
         )
     }
 
+    #[must_use]
     pub fn left_to_right_for_other(
         &self,
         my_row0_l2r: bool,
@@ -53,7 +58,7 @@ impl FloodStitchRegion {
         other: &FloodStitchRegion,
     ) -> bool {
         left_to_right_for_row(
-            (self.min_row - other.min_row) as usize,
+            usize::try_from(self.min_row - other.min_row).expect("wrap"),
             row_increasing,
             my_row0_l2r,
         )
@@ -73,6 +78,7 @@ impl Debug for FloodStitchRegion {
 
 //
 
+#[must_use]
 pub struct RawDebugString {
     pub value: String,
 }
@@ -91,6 +97,7 @@ impl Debug for RawDebugString {
 
 //
 
+#[must_use]
 pub struct RegionAssembler {
     horiz_runs: Vec<PixelRun>,
     //consumed: Vec<bool>,
@@ -105,6 +112,7 @@ impl RegionAssembler {
         }
     }
 
+    #[must_use]
     pub fn assemble_regions(hr: Vec<PixelRun>) -> Vec<FloodStitchRegion> {
         //println!("assemble_regions({:?})", &hr);
         let rval = RegionAssembler::new(hr).assemble_regions_(&None);
@@ -114,6 +122,7 @@ impl RegionAssembler {
         rval
     }
 
+    #[must_use]
     pub fn assemble_regions_(mut self, scale_info: &Option<ScaleInfo>) -> Vec<FloodStitchRegion> {
         let idx0 = match self.index_of_first_run() {
             None => return vec![],
@@ -175,6 +184,7 @@ impl RegionAssembler {
         rval
     }
 
+    #[must_use]
     pub fn index_of_first_run(&self) -> Option<usize> {
         if self.horiz_runs.is_empty() {
             return None;
@@ -191,6 +201,7 @@ impl RegionAssembler {
         Some(rval)
     }
 
+    #[must_use]
     pub fn connected_runs(&self, base: &PixelRun, dir: SearchDirection) -> Vec<usize> {
         let mut rval = Vec::new();
         let y = match dir {
@@ -215,10 +226,12 @@ impl RegionAssembler {
 //
 
 #[allow(non_snake_case)]
+#[must_use]
 pub fn L2(dx: f32, dy: f32) -> f32 {
     (dx * dx + dy * dy).sqrt()
 }
 
+#[must_use]
 pub fn lerp(x1: f32, t: f32, x2: f32) -> f32 {
     (1. - t) * x1 + t * x2
 }
@@ -226,25 +239,26 @@ pub fn lerp(x1: f32, t: f32, x2: f32) -> f32 {
 //
 
 /// convert `img` into a bunch of `FloodStitchRegion`s which are characterized by the fact that
-/// they have horizontal pixel rows that are unbroken and are touching other rows in the same FloodStitchRegion.
-///  If a row is broken, then each piece must belong to a different FloodStitchRegion.
+/// they have horizontal pixel rows that are unbroken and are touching other rows in the same `FloodStitchRegion`.
+///  If a row is broken, then each piece must belong to a different `FloodStitchRegion`.
 /// `color` designates what color pixel represents stitchable area.
 /// Only the first connected pixel set will be returned.  Other pixel sets will be ignored.
+#[must_use]
 pub fn regionize_bw(img: &BoolImage) -> Vec<FloodStitchRegion> {
     let runs = find_horiz_runs_bw(img);
     if false {
         //for runs in &multi {
         println!("horiz_runs {{");
         for run in &runs {
-            println!("    {:?}", run);
+            println!("    {run:?}",);
         }
         println!("}}");
         //}
     }
 
     match SVGRegionDebug::dump_strips(&runs, "/tmp/runs.svg") {
-        Ok(_) => {}
-        Err(e) => println!("disappointment {}", e),
+        Ok(()) => {}
+        Err(e) => println!("disappointment {e}",),
     }
 
     RegionAssembler::assemble_regions(runs)
@@ -260,6 +274,7 @@ pub struct ScaleInfo {
 }
 
 impl ScaleInfo {
+    #[must_use]
     pub fn x_func_for(scale_info: &Option<ScaleInfo>) -> Box<dyn Fn(f32) -> f32> {
         match scale_info {
             None => Box::new(|x| x),

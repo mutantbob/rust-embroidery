@@ -14,7 +14,11 @@ use crate::StitchTreeNode;
 use crate::{SVGCanyonDiagram, StitchFillPlan};
 use embroidery_stitcher::{EmbroideryStitcher, StitchSink};
 use std::cmp::Ordering;
+use std::convert::TryFrom;
 
+/// # Errors
+///
+/// if the file I/O calls malfunction, they get propagated.
 pub fn stitch_point_list(
     es: &mut EmbroideryStitcher,
     point_list: &mut Vec<(f32, f32)>,
@@ -51,7 +55,7 @@ where
         match rval {
             Some(other) => {
                 if Ordering::Less == cmp(&list[i], &list[other]) {
-                    rval = Some(i)
+                    rval = Some(i);
                 }
             }
             None => rval = Some(i),
@@ -75,13 +79,13 @@ pub fn sequence_regions(
 
     let n = handled.iter().filter(|&h| !h).count();
     if n > 0 {
-        println!("ugh, did not sequence all the regions ({} remaining)", n);
-        println!("handled = {:?}", handled);
+        println!("ugh, did not sequence all the regions ({n} remaining)",);
+        println!("handled = {handled:?}",);
     }
 
     if let Some(svg) = region_debug.as_mut() {
         for (i, region) in regions.iter().enumerate() {
-            let _ = svg.dump_region(region, Some(&format!("{}", i)), scale_info);
+            let _ = svg.dump_region(region, Some(&format!("{i}",)), scale_info);
         }
 
         let _ = svg.dump_flood_plan(&rval, scale_info);
@@ -109,7 +113,7 @@ pub fn recurse_region_sequence(
 
     let mut successors: Vec<FloodStitchIdea> = Vec::new();
     {
-        let y1 = curr.min_row + curr.row_count as i32;
+        let y1 = curr.min_row + i32::try_from(curr.row_count).expect("wrap");
         let mut successor_indices: Vec<usize> = (0..regions.len())
             .filter(|i: &usize| {
                 let r2 = &regions[*i];
@@ -152,23 +156,22 @@ pub fn recurse_region_sequence(
         let mut predecessor_indices: Vec<usize> = (0..regions.len())
             .filter(|&i| {
                 let r2 = &regions[i];
-                let y2 = r2.min_row + r2.row_count as i32;
+                let y2 = r2.min_row + i32::try_from(r2.row_count).expect("wrap");
                 !handled[i] && y2 == y1 && spans_touching(r2, curr)
             })
             .collect();
 
         if !predecessor_indices.is_empty() {
             println!(
-                "  predecessor planning for #{} [{}]",
-                target_idx,
+                "  predecessor planning for #{target_idx} [{}]",
                 predecessor_indices.len()
             );
 
             //predecessor_indices.sort_by(&cmp);
 
-            println!("  predecessors:\t{:?}", predecessor_indices);
+            println!("  predecessors:\t{predecessor_indices:?}",);
 
-            for idx2 in predecessor_indices.iter() {
+            for idx2 in &predecessor_indices {
                 println!(
                     "    predecessor #{} xspan[0].x={}",
                     idx2, regions[*idx2].x_spans[0].0
@@ -200,13 +203,11 @@ pub fn recurse_region_sequence(
                         a.crack(|x| x, row9, true)
                     };
                     for x in &successors {
-                        println!("crack is {:?} for {:?}", crack_for(x), x)
+                        println!("crack is {:?} for {x:?}", crack_for(x),);
                     }
                 }
 
-                if !predecessors.is_empty() {
-                    panic!("I don't know how append() works");
-                }
+                assert!(predecessors.is_empty(), "I don't know how append() works");
             }
         }
     }
@@ -219,6 +220,7 @@ pub fn recurse_region_sequence(
     }
 }
 
+#[must_use]
 pub fn degenerate(idea: &FloodStitchIdea) -> bool {
     if idea.region.row_count != 1 {
         return false;
@@ -243,10 +245,10 @@ pub fn assemble_contiguous_regions(
         let first_idx = find_index_of_least(regions, &handled, |a, b| a.min_row.cmp(&b.min_row));
         if let Some(first_idx) = first_idx {
             let idea = recurse_region_sequence(regions, &mut handled, first_idx);
-            if !degenerate(&idea) {
-                ideas.push(idea)
+            if degenerate(&idea) {
+                println!("skipping degenerate region {idea:?}",);
             } else {
-                println!("skipping degenerate region {:?}", idea);
+                ideas.push(idea);
             }
         } else {
             break;
@@ -255,7 +257,7 @@ pub fn assemble_contiguous_regions(
 
     if let Some(svg) = region_debug.as_mut() {
         for (i, region) in regions.iter().enumerate() {
-            let _ = svg.dump_region(region, Some(&format!("{}", i)), scale_info);
+            let _ = svg.dump_region(region, Some(&format!("{i}",)), scale_info);
         }
 
         for idea in &ideas {
@@ -274,7 +276,7 @@ pub fn image_to_stitches(
 ) {
     println!("regionize");
     let regions = crate::flood_fill::regionize_bw(bool_image);
-    println!("{:?}", regions);
+    println!("{regions:?}",);
 
     image_to_stitches2(
         stitch_points,
@@ -283,9 +285,11 @@ pub fn image_to_stitches(
         x_scale,
         do_baste_maze,
         &regions,
-    )
+    );
 }
 
+#[allow(clippy::cast_possible_truncation)]
+#[allow(clippy::cast_sign_loss)]
 pub fn image_to_stitches2(
     stitch_points: &mut Vec<(f32, f32)>,
     bool_image: &BoolImage,
@@ -325,7 +329,10 @@ pub fn image_to_stitches2(
     for idea in ideas {
         let mission = idea.into_plan(true, true);
 
-        let (x0, y0) = mission.first_stitch_point(|row| -plan.y_for_row(row as i32), x_scale);
+        let (x0, y0) = mission.first_stitch_point(
+            |row| -plan.y_for_row(i32::try_from(row).expect("wrap")),
+            x_scale,
+        );
 
         if let Some(tack) = tack.take() {
             let run = bridge_from_baste_maze_to_flood_start(

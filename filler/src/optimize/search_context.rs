@@ -20,6 +20,7 @@ use atomic_float::AtomicF32;
 use core::sync::atomic::Ordering;
 use pathfinding::directed::astar::astar;
 use std::cell::RefCell;
+use std::convert::TryFrom;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
@@ -29,6 +30,7 @@ pub struct CostKey {
     pub(crate) plans: Vec<Option<RegionPlanCandidate>>,
 }
 
+#[must_use]
 pub struct RefCostKey<'a> {
     pub roots: &'a [usize],
     pub plans: &'a [Option<RegionPlanCandidate>],
@@ -76,6 +78,7 @@ impl<'a> Hash for RefCostKey<'a> {
 //
 
 /// wrap this in an `Arc` to share it between threads
+#[must_use]
 pub struct FloatAborter {
     accum: AtomicF32,
 }
@@ -124,8 +127,9 @@ impl Default for AlgorithmParameters {
 
 /// this object provides context for the A* optimization search,
 /// allowing the individual nodes to occupy less RAM because they only have indices
-/// instead of entire copies of FloodStitchRegion.
+/// instead of entire copies of `FloodStitchRegion`.
 #[derive(Clone)]
+#[must_use]
 pub struct SearchContext {
     pub regions: Vec<FloodStitchRegion>,
     pub params: CanyonParams,
@@ -147,7 +151,7 @@ impl SearchContext {
             regions,
             params,
             start_xy,
-            cost_cache: RefCell::new(Default::default()),
+            cost_cache: RefCell::new(DualKeyHashMap::default()),
             cache_hit_count: RefCell::new(0),
             algo: AlgorithmParameters::default(),
         }
@@ -226,7 +230,7 @@ impl SearchContext {
                     Some((_path_old, cost_old)) => {
                         if std::cmp::Ordering::Less == cost_new.cmp(cost_old) {
                             //println!("dethrone {} < {}", cost_new, cost_old);
-                            rval = Some((path_new, cost_new))
+                            rval = Some((path_new, cost_new));
                         } else {
                             //println!("rejected {} !< {}", cost_new, cost_old)
                         }
@@ -282,7 +286,7 @@ impl SearchContext {
 
                 if rval.is_empty() {
                     // there must be discontiguous regions
-                    self.find_discontiguous_region(roots, things, &mut rval)
+                    self.find_discontiguous_region(roots, things, &mut rval);
                 }
 
                 rval
@@ -296,6 +300,7 @@ impl SearchContext {
         rval
     }
 
+    #[must_use]
     pub fn compact_tree_notation(node: &Node) -> String {
         let mut rval = String::new();
 
@@ -319,7 +324,7 @@ impl SearchContext {
         plans: &[Option<RegionPlanCandidate>],
         sink: &mut String,
     ) {
-        sink.push_str(&format!("{}", root));
+        sink.push_str(&format!("{root}",));
         let plan = plans[root].as_ref().unwrap();
         sink.push(if plan.left_to_right0 { 'L' } else { 'R' });
         sink.push(if plan.row_increasing { '+' } else { '-' });
@@ -336,7 +341,7 @@ impl SearchContext {
                 for r2 in &plan.below {
                     Self::compact_tree_notation_root(*r2, plans, sink);
                 }
-                sink.push(']')
+                sink.push(']');
             }
         }
     }
@@ -346,9 +351,9 @@ impl SearchContext {
 
         for region in 0..self.regions.len() {
             for l2r in [false, true] {
-                for row_increasing in [false, true].iter() {
+                for row_increasing in [false, true] {
                     let plans: Vec<Option<RegionPlanCandidate>> =
-                        first_neighbor(region, self.regions.len(), *row_increasing, l2r);
+                        first_neighbor(region, self.regions.len(), row_increasing, l2r);
                     let (cost, _end_xy) = self.cost_for_one(
                         region,
                         CanyonGeometryPlus::None,
@@ -493,11 +498,11 @@ impl SearchContext {
                 };
                 //println!("extending {} onto {:?}", other_idx, &old);
                 rval = Vec::new();
-                for nq in old.iter() {
+                for nq in old {
                     match nq {
                         Node::A(roots2, things2) => {
                             let raw_candidates =
-                                candidates_callback(roots2, things2, region, other_idx);
+                                candidates_callback(&roots2, &things2, region, other_idx);
                             let sorted_candidates =
                                 self.sorted_by_crack_multi(raw_candidates, region);
                             let filtered = sorted_candidates
@@ -571,12 +576,13 @@ impl SearchContext {
                     rval.push(Node::A(Vec::from(roots), tmp));
                 }
             } else if already_tail_escape {
-                rval.push(Node::Illegal)
+                rval.push(Node::Illegal);
             }
         }
         rval
     }
 
+    #[must_use]
     pub fn will_bifurcate_uncracked(
         orig_parent: &RegionPlanCandidate,
         new_parent: &RegionPlanCandidate,
@@ -638,6 +644,9 @@ impl SearchContext {
         possible_appends
     }
 
+    /// # Panics
+    /// if any of the `things` it wants to use are `None`
+    #[must_use]
     pub fn candidate_impossible(
         parent: &RegionPlanCandidate,
         things: &[Option<RegionPlanCandidate>],
@@ -761,7 +770,7 @@ impl SearchContext {
                     rval.push(Node::A(Vec::from(roots), tmp));
                 }
             } else if already_tail_escape {
-                rval.push(Node::Illegal)
+                rval.push(Node::Illegal);
             }
         }
         rval
@@ -826,6 +835,8 @@ impl SearchContext {
             .collect()
     }
 
+    /// # Panics
+    /// if any of the plans it needs are `None`
     pub fn sorted_by_crack(&self, node: Node, region_of_interest: usize) -> Node {
         match node {
             Node::A(roots, mut plans) => {
@@ -871,9 +882,9 @@ impl SearchContext {
         };
 
         if increasing {
-            replacement_above.sort_by(compare_crack_index)
+            replacement_above.sort_by(compare_crack_index);
         } else {
-            replacement_above.sort_by(|a, b| compare_crack_index(a, b).reverse())
+            replacement_above.sort_by(|a, b| compare_crack_index(a, b).reverse());
         }
 
         let replacement_above: Vec<usize> = replacement_above
@@ -889,19 +900,25 @@ impl SearchContext {
         //let tgt = plans[region_of_interest].as_mut().unwrap();
         let rval = replacement_above;
         if false {
-            println!("sorted {:#?}", rval)
+            println!("sorted {rval:#?}",);
         }
         rval
     }
 
+    /// # Panics
+    /// if `node` is `Void`
+    #[must_use]
     pub fn legal_children(node: &Node, region: usize) -> bool {
         match node {
             Node::A(_roots, plans) => SearchContext::legal_children_inner(region, plans),
             Node::Illegal => true,
-            _ => panic!("impossible candidate {:?}", node),
+            Node::Void => panic!("impossible candidate {:?}", node),
         }
     }
 
+    /// # Panics
+    /// if any of the elements of `plans` it wants to use are `None`
+    #[must_use]
     pub fn legal_children_inner(region: usize, plans: &[Option<RegionPlanCandidate>]) -> bool {
         let curr_plan = plans[region].as_ref().unwrap();
 
@@ -966,6 +983,9 @@ impl SearchContext {
         true
     }
 
+    /// # Panics
+    /// if the `roots` of an `A` variant are empty, or if this is a `Void`
+    #[must_use]
     pub fn legal_last_root(node: &Node) -> bool {
         match node {
             Node::A(roots, plans) => {
@@ -977,7 +997,7 @@ impl SearchContext {
                 !illegal
             }
             Node::Illegal => false,
-            _ => panic!("impossible candidate {:?}", node),
+            Node::Void => panic!("impossible candidate {:?}", node),
         }
     }
 
@@ -1032,6 +1052,7 @@ impl SearchContext {
         }
     }
 
+    #[allow(clippy::similar_names)]
     fn cost_for_tail_recursive(
         &self,
         roots: &[usize],
@@ -1048,7 +1069,7 @@ impl SearchContext {
                     //first_stitch_point(&self.regions[*root0], &self.params, tmp.row_increasing, tmp.left_to_right0.unwrap());
                     let distance = L2(xy.0 - start_xy.0, xy.1 - start_xy.1);
                     let cost: PlanCostLog = PlanCostLog::Prefix(distance);
-                    narrator.maybe_log(|| format!("inter-adjacent cost {:?}", cost));
+                    narrator.maybe_log(|| format!("inter-adjacent cost {cost:?}",));
                     cost_log.push(cost);
                 }
 
@@ -1110,7 +1131,7 @@ impl SearchContext {
                 curr_region,
                 curr_plan.row_increasing,
                 curr_plan.left_to_right0,
-            )
+            );
         } else {
             /*println!(
                 "concatenate {:?}\nand{:?}  {:?}",
@@ -1121,7 +1142,7 @@ impl SearchContext {
                 curr_region,
                 curr_plan.row_increasing,
                 curr_plan.left_to_right0,
-            )
+            );
         }
 
         let mut cost_log = Vec::new();
@@ -1135,9 +1156,10 @@ impl SearchContext {
 
         let end_xy = if let Some(children) = children {
             if true {
-                if !Self::legal_children_inner(start_index, regions) {
-                    panic!("non-tail stitch escape")
-                }
+                assert!(
+                    Self::legal_children_inner(start_index, regions),
+                    "non-tail stitch escape"
+                );
             }
 
             let (children_before, children_after, row_first, row_last) = if curr_plan.row_increasing
@@ -1167,7 +1189,7 @@ impl SearchContext {
                 curr_region.x_spans[row_first],
                 regions,
                 canyon_pre,
-                curr_region.min_row + row_first as i32,
+                curr_region.min_row + i32::try_from(row_first).expect("wrap"),
                 first_uncracked,
                 narrator,
             );
@@ -1185,7 +1207,7 @@ impl SearchContext {
                 curr_region.x_spans[row_last],
                 regions,
                 CanyonGeometryPlus::None,
-                curr_region.min_row + row_last as i32,
+                curr_region.min_row + i32::try_from(row_last).expect("wrap"),
                 false,
                 narrator,
             );
@@ -1210,7 +1232,10 @@ impl SearchContext {
 
         //println!("cost = sum( {:?} )", cost_log);
 
-        (PlanCostLog::Region(start_index as i32, cost_log), end_xy)
+        (
+            PlanCostLog::Region(i32::try_from(start_index).expect("wrap"), cost_log),
+            end_xy,
+        )
     }
 
     fn cost_for_canyon<D>(
@@ -1249,12 +1274,13 @@ impl SearchContext {
     ///
     /// * `others` - the region indices for the regions that will cause the stitch row to crack
     /// * `left_to_right` - is this crack row stitched left-to-right?
-    /// * `x_span` - a tuple (start_col , end_col) for the current stitch row that is being cracked
+    /// * `x_span` - a tuple `(start_col , end_col)` for the current stitch row that is being cracked
     /// * `plans` - all the region stitch plans in this candidate
     /// * `canyon_pre` - the stitch canyon leading to this region
     /// * `tops` - is this crack on the top of the other region?
-    /// * `backstitch_row_increasing` - what value of row_increasing for the other region represents a backstitch (as opposed to a tail escape)
+    /// * `backstitch_row_increasing` - what value of `row_increasing` for the other region represents a backstitch (as opposed to a tail escape)
     #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::cast_precision_loss)]
     fn cost_for_cracks(
         &self,
         others: &[usize],
@@ -1368,6 +1394,7 @@ impl SearchContext {
     }
 
     #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::similar_names)]
     fn cost_for_cracks_tail(
         &self,
         plans: &[Option<RegionPlanCandidate>],
@@ -1405,7 +1432,7 @@ impl SearchContext {
                     if tops {
                         other_region.min_row - 1
                     } else {
-                        other_region.min_row + other_region.row_count as i32
+                        other_region.min_row + i32::try_from(other_region.row_count).expect("wrap")
                     }
                 };
                 //println!("cost canyon starting {}, {}", x, self.params.y_for_row(row));
@@ -1450,10 +1477,10 @@ impl SearchContext {
         }
     }
 
-    fn first_list_and_last<T>(first: T, mut list: Vec<T>, last: T) -> Vec<T> {
-        list.insert(0, first);
-        list.push(last);
-        list
+    fn first_list_and_last<T>(first: T, mut middle: Vec<T>, last: T) -> Vec<T> {
+        middle.insert(0, first);
+        middle.push(last);
+        middle
     }
 
     fn cost_for_stitches(points: &[(f32, f32)]) -> f32 {
@@ -1498,6 +1525,7 @@ impl SearchContext {
             .collect()
     }
 
+    #[allow(clippy::fn_params_excessive_bools)] // XXX deal with this later
     pub fn crack_for(
         other_region: &FloodStitchRegion,
         row_increasing: bool,
@@ -1516,6 +1544,7 @@ impl SearchContext {
         (params.x_for_col(col), dir)
     }
 
+    #[allow(clippy::fn_params_excessive_bools)] // XXX deal with this later
     pub fn col_crack_for(
         other_region: &FloodStitchRegion,
         row_increasing: bool,

@@ -1,3 +1,9 @@
+#![allow(clippy::missing_panics_doc)] // XXX  fix these eventually
+#![allow(clippy::missing_errors_doc)] // XXX  fix these eventually
+#![allow(clippy::manual_assert)] // XXX  fix these eventually
+#![allow(clippy::must_use_candidate)] // XXX  fix these eventually
+#![allow(clippy::enum_glob_use)]
+use std::convert::TryFrom;
 use std::fs::File;
 use std::io::ErrorKind::*;
 use std::io::Write;
@@ -7,6 +13,7 @@ use svg_parser::SVGParser;
 
 pub mod svg_parser;
 
+#[allow(clippy::cast_precision_loss)]
 pub fn svg_header(w: i32, h: i32) -> String {
     let header = format!(
         r#"<?xml version="1.0" encoding="UTF-8" standalone="no"?>
@@ -18,12 +25,11 @@ pub fn svg_header(w: i32, h: i32) -> String {
    xmlns="http://www.w3.org/2000/svg"
    xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
    xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
-   width="{}mm"
-   height="{}mm"
-   viewBox="0 0 {} {}"
+   width="{w}mm"
+   height="{h}mm"
+   viewBox="0 0 {w} {h}"
    version="1.1">
 "#,
-        w, h, w, h
     );
 
     let win_w = 1200;
@@ -43,21 +49,20 @@ pub fn svg_header(w: i32, h: i32) -> String {
      borderopacity="1.0"
      inkscape:pageopacity="0.0"
      inkscape:pageshadow="2"
-     inkscape:zoom="{}"
-     inkscape:cx="{}"
-     inkscape:cy="{}"
+     inkscape:zoom="{zoom}"
+     inkscape:cx="{cx}"
+     inkscape:cy="{cy}"
      inkscape:document-units="mm"
      inkscape:current-layer="layer1"
      showgrid="false"
-     inkscape:window-width="{}"
-     inkscape:window-height="{}"
+     inkscape:window-width="{win_w}"
+     inkscape:window-height="{win_h}"
      inkscape:window-x-z="0"
      inkscape:window-y-z="0"
      inkscape:window-maximized="0" >
      <inkscape:grid type="xygrid"/>
      </sodipodi:namedview>
 "##,
-        zoom, cx, cy, win_w, win_h,
     );
 
     [header, named_view].concat()
@@ -91,7 +96,7 @@ impl ThreadColor {
             self.g.to_string(),
             self.b.to_string(),
             self.label.clone(),
-            String::from(""),
+            String::new(),
         ]
     }
 
@@ -180,7 +185,7 @@ impl EmbroideryStitcher {
         };
 
         for i in 0..rval.colors.len() {
-            let vec = rval.colors[i].csv_vec(i as i32);
+            let vec = rval.colors[i].csv_vec(i32::try_from(i).expect("wrap"));
             rval.output_csv_(vec)?;
         }
         rval.output_csv_(vec![
@@ -218,7 +223,7 @@ impl EmbroideryStitcher {
         if self.csv_fname.to_ascii_lowercase().ends_with(".csv") {
             let len = self.csv_fname.len();
             let basename = &self.csv_fname[..len - 4];
-            let svg_fname = format!("{}.svg", basename);
+            let svg_fname = format!("{basename}.svg",);
             self.set_svg(&svg_fname)
         } else {
             Err(Error::new(
@@ -282,7 +287,7 @@ impl EmbroideryStitcher {
         x: f32,
         y: f32,
     ) -> Result<(), Error> {
-        let line = format!("\"{}\", \"{}\", \"{}\", \"{}\"", cmd, stitch_type, x, y);
+        let line = format!("\"{cmd}\", \"{stitch_type}\", \"{x}\", \"{y}\"",);
 
         self.csv_stream.write_all(line.as_bytes())?;
         self.csv_stream.write_all(b"\n")?;
@@ -293,7 +298,7 @@ impl EmbroideryStitcher {
     pub fn output_csv_(&mut self, elements: Vec<String>) -> Result<(), Error> {
         let mut quoted = Vec::new();
         for s in elements {
-            quoted.push(format!("\"{}\"", s));
+            quoted.push(format!("\"{s}\"",));
         }
         let line = quoted.join(",");
         self.csv_stream.write_all(line.as_bytes())?;
@@ -334,7 +339,7 @@ impl StitchSink for EmbroideryStitcher {
 
         if self.svg_stream.is_ok() {
             if self.svg_path.is_empty() {
-                self.svg_path = String::from("M")
+                self.svg_path = String::from("M");
             }
             self.svg_path.push_str(&format!(" {},{}", x, -y));
         }
@@ -505,7 +510,7 @@ pub fn maybe_make_parent(csv_fname: &str) {
                 .write_all(dir.as_os_str().as_bytes())
                 .unwrap();
             println!();
-            std::fs::create_dir_all(dir).unwrap()
+            std::fs::create_dir_all(dir).unwrap();
         }
     }
 }

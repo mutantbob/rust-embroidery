@@ -17,8 +17,16 @@ mod render_target_rect;
 //
 //
 
+#[must_use]
 pub fn transmute_i8_to_u8(src: &[i8]) -> Vec<u8> {
-    src.iter().map(|i| *i as u8).collect()
+    src.iter()
+        .map(|i| {
+            #[allow(clippy::cast_sign_loss)]
+            {
+                *i as u8
+            }
+        })
+        .collect()
 }
 
 //
@@ -26,6 +34,9 @@ pub fn transmute_i8_to_u8(src: &[i8]) -> Vec<u8> {
 jni_wrapper_cliche_impl! { DocumentWrapper, "org/w3c/dom/Document"}
 
 impl<'a: 'b, 'b> DocumentWrapper<'a, 'b> {
+    /// # Errors
+    ///
+    /// if the JNI calls malfunction, they get propagated.
     pub fn make_layer_visible(&self, element_id: &str) -> Result<(), jni::errors::Error> {
         ParsedSVGThingy::makeLayerVisible(self.jni_env, self, element_id)
     }
@@ -36,6 +47,10 @@ impl<'a: 'b, 'b> DocumentWrapper<'a, 'b> {
 jni_wrapper_cliche_impl! { ParsedSVGThingy, "com/purplefrog/batikExperiment/ParsedSVGThingy"}
 
 impl<'a: 'b, 'b> ParsedSVGThingy<'a, 'b> {
+    /// # Errors
+    ///
+    /// if the JNI calls malfunction, they get propagated.
+    #[must_use]
     pub fn wrap(
         jni_env: &'b JNIEnv<'a>,
         java_this: jni::objects::JObject<'a>,
@@ -121,6 +136,9 @@ impl<'a, 'b> SpineAndSatin<'a, 'b> {
     jni_field! { spine: JavaList<'a,'b, Point2D> = java.util.LinkedList }
     jni_field! { satin: JavaList<'a,'b, Point2D> }
 
+    /// # Errors
+    ///
+    /// if the JNI calls malfunction, they get propagated.
     pub fn apply_transform_v<I>(
         v: I,
         spine_jump: f64,
@@ -147,6 +165,9 @@ impl<'a, 'b> SpineAndSatin<'a, 'b> {
 jni_wrapper_cliche_impl! { ListWrapper, "java/util/List" }
 
 impl<'a, 'b> ListWrapper<'a, 'b> {
+    /// # Errors
+    ///
+    /// if the JNI calls malfunction, they get propagated.
     pub fn to_vec<T: ConvertJValueToRust<'a, 'b>>(&self) -> Result<Vec<T>, jni::errors::Error> {
         convert_iterable_to_rust_vec(self.jni_env, self.java_this.as_obj())
     }
@@ -192,6 +213,9 @@ impl<'a, 'b, T: ConvertJValueToRust<'a, 'b>> ConvertJValueToRust<'a, 'b> for Jav
 }
 
 impl<'a, 'b, T: ConvertJValueToRust<'a, 'b>> JavaList<'a, 'b, T> {
+    /// # Errors
+    ///
+    /// if the JNI calls malfunction, they get propagated.
     pub fn to_vec(&self) -> Result<Vec<T>, jni::errors::Error> {
         self.core.to_vec::<T>()
     }
@@ -224,6 +248,9 @@ impl<'a: 'b, 'b, T: ConvertJValueToRust<'a, 'b>> ConvertRustToJValue<'a, 'b>
 }
 
 impl<'a: 'b, 'b> JavaList<'a, 'b, SpineAndSatin<'a, 'b>> {
+    /// # Errors
+    ///
+    /// if the JNI calls malfunction, they get propagated.
     pub fn apply_transform(
         &self,
         spine_jump: f64,
@@ -252,6 +279,9 @@ impl<'a, 'b> PathConverter<'a, 'b> {
     jni_static_method! { 'a, 'b,  shapeFromPathElement(&DocumentWrapper, &str)->ShapeWrapper<'a,'b>}
     jni_static_method! { 'a, 'b, executePath(&PathIterator, f64) -> ThingAndTransform<'a,'b, JavaList<'a,'b, JavaList<'a,'b, Point2D>>> }
 
+    /// # Errors
+    ///
+    /// if the JNI calls malfunction, they get propagated.
     pub fn execute_path(
         je: &'b JNIEnv<'a>,
         path: &PathIterator,
@@ -308,6 +338,9 @@ impl<'a: 'b, 'b> ByteJarsClassLoader<'a, 'b> {
         Self::fabricate_bjcl_class(je)
     }
 
+    /// # Errors
+    ///
+    /// if the JNI calls malfunction, they get propagated.
     pub fn set_thread_context_loader(
         je: &'b JNIEnv<'a>,
         jars: &[&[i8]],
@@ -350,18 +383,24 @@ pub struct RawTransform {
 }
 
 impl RawTransform {
+    #[must_use]
     pub fn apply(&self, arg: &Point2D) -> (f32, f32) {
         let x = arg.x;
         let y = arg.y;
         self.apply2(x, y)
     }
 
+    #[must_use]
     pub fn apply2(&self, x: f32, y: f32) -> (f32, f32) {
         let x2 = self.m00 * x + self.m01 * y + self.m02;
         let y2 = self.m10 * x + self.m11 * y + self.m12;
         (x2, y2)
     }
 
+    /// # Errors
+    ///
+    /// if the JNI calls malfunction, they get propagated.
+    #[allow(clippy::cast_possible_truncation)]
     pub fn convert(java: &JRawTransform) -> Result<RawTransform, jni::errors::Error> {
         Ok(RawTransform {
             m00: java.get_m00()? as f32,
@@ -373,6 +412,10 @@ impl RawTransform {
         })
     }
 
+    /// # Errors
+    ///
+    /// if the JNI calls malfunction, they get propagated.
+    #[allow(clippy::cast_possible_truncation)]
     pub fn from_transform(java: &AffineTransform) -> Result<RawTransform, jni::errors::Error> {
         Ok(RawTransform {
             m00: java.getScaleX()? as f32,
@@ -411,6 +454,9 @@ where
         arg.into_iter().map(|point| xform.apply(&point)).collect()
     }
 
+    /// # Errors
+    ///
+    /// if the JNI calls malfunction, they get propagated.
     pub fn apply_transform_vv<I>(
         vec: I,
         xform: &RawTransform,
@@ -425,6 +471,9 @@ where
 }
 
 impl<'a: 'b, 'b> ThingAndTransform<'a, 'b, JavaList<'a, 'b, Point2D>> {
+    /// # Errors
+    ///
+    /// if the JNI calls malfunction, they get propagated.
     pub fn apply_transform(&self) -> Result<Vec<(f32, f32)>, jni::errors::Error> {
         let thing: JavaList<'a, 'b, Point2D> = self.get_thing()?;
         let xform: RawTransform = RawTransform::convert(&self.get_xform()?)?;
@@ -434,6 +483,9 @@ impl<'a: 'b, 'b> ThingAndTransform<'a, 'b, JavaList<'a, 'b, Point2D>> {
 }
 
 impl<'a: 'b, 'b> ThingAndTransform<'a, 'b, JavaList<'a, 'b, JavaList<'a, 'b, Point2D>>> {
+    /// # Errors
+    ///
+    /// if the JNI calls malfunction, they get propagated.
     pub fn apply_transform(&self) -> Result<Vec<Vec<(f32, f32)>>, jni::errors::Error> {
         let xform: RawTransform = RawTransform::convert(&self.get_xform()?)?;
         let vec: Vec<JavaList<Point2D>> = self.get_thing()?.to_vec()?;
@@ -443,6 +495,7 @@ impl<'a: 'b, 'b> ThingAndTransform<'a, 'b, JavaList<'a, 'b, JavaList<'a, 'b, Poi
 
 //
 
+#[must_use]
 pub fn rotated(xy: (f32, f32), cx: f32, cy: f32, theta_cw: f32) -> (f32, f32) {
     let x1 = xy.0 - cx;
     let y1 = xy.1 - cy;
@@ -487,11 +540,17 @@ pub struct ImageAndTransform_IX {
 }
 
 impl ImageAndTransform_IX {
+    /// # Errors
+    ///
+    /// if the JNI calls malfunction, they get propagated.
+    ///
+    /// # Panics
+    /// if the `src.get_width()` or height can't be converted to usize.
     pub fn extract(src: &ImageAndTransform) -> Result<ImageAndTransform_IX, jni::errors::Error> {
         let transform = src.get_transform()?;
         let rval = ImageAndTransform_IX {
-            width: src.get_width()? as usize,
-            height: src.get_height()? as usize,
+            width: src.get_width()?.try_into().expect("overflow"),
+            height: src.get_height()?.try_into().expect("overflow"),
             rgbs: transmute_i8_to_u8(&src.get_rgbs()?),
             transform: RawTransform {
                 m00: transform[0],
@@ -506,6 +565,9 @@ impl ImageAndTransform_IX {
         Ok(rval)
     }
 
+    /// # Errors
+    ///
+    /// if the JNI calls malfunction, they get propagated.
     pub fn convert(env: &JNIEnv, src: JObject) -> Result<ImageAndTransform_IX, jni::errors::Error> {
         Self::extract(&ImageAndTransform::wrap_jobject(
             env,
@@ -513,6 +575,7 @@ impl ImageAndTransform_IX {
         ))
     }
 
+    #[must_use]
     pub fn transformed(&self, (x, y): (f32, f32)) -> (f32, f32) {
         self.transform.apply2(x, y)
     }

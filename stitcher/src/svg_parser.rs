@@ -1,6 +1,8 @@
 //use std::io::Write;
 //use std::io::stdout;
 
+use std::ops::Deref;
+
 pub struct SVGParser {
     src: Vec<char>,
     cursor: usize,
@@ -10,7 +12,7 @@ pub struct SVGParser {
 }
 
 impl SVGParser {
-    pub fn new(src: String) -> SVGParser {
+    pub fn new(src: impl Deref<Target = str>) -> SVGParser {
         //let rx = Regex::new(r"(\s*m\s*(-?\d+(\.\d*)?|-?\.\d+)(\s*(,\s*|\s+))(-?\d+(\.\d*)?|-?\.\d+)|)");
         SVGParser {
             src: src.chars().collect(),
@@ -133,6 +135,7 @@ impl SVGParser {
         SVGPathOp::LineTo(x, y)
     }
 
+    #[allow(clippy::redundant_else)]
     fn consume_number(&mut self) -> f32 {
         //println!("consume_number start");
         while self.cursor < self.src.len() {

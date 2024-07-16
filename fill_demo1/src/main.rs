@@ -10,9 +10,10 @@ use filler::flood_fill::FloodStitchRegion;
 use filler::optimize::{optimize_stitches, AdjacentRegion, FloodStitchPlan2};
 use filler::pixel_run::PixelRun;
 use filler::svg_diag::SVGCanyonDiagram;
-use filler::*;
-use image::png::*;
+use filler::{stitch_horiz_run2, stitch_point_iter, Narrator, StitchFillPattern, StitchFillPlan};
+use image::png::PNGDecoder;
 use image::ImageDecoder;
+use std::convert::TryFrom;
 use std::fs::File;
 use std::io::Error;
 use tatami::{tatami_jiggy_rect, tatami_rect, tatami_rect_fancy, tatami_split_rect};
@@ -29,19 +30,19 @@ macro_rules! go {
 
 fn main() -> Result<(), Error> {
     if let Err(e) = mission_rect_holes("/tmp/rects.csv", "/tmp/rects.svg") {
-        println!("malfunction during mission_rect_holes\n{:?}", e);
+        println!("malfunction during mission_rect_holes\n{e:?}");
     }
 
     if let Err(e) = mission_backfill_test_1("/tmp/backfill1.csv", "/tmp/backfill1.svg") {
-        println!("malfunction during mission_backfill_test_1\n{:?}", e);
+        println!("malfunction during mission_backfill_test_1\n{e:?}");
     }
 
     if let Err(e) = mission_backfill_test_2("/tmp/backfill2.csv", "/tmp/backfill2.svg") {
-        println!("malfunction during mission_backfill_test_2\n{:?}", e);
+        println!("malfunction during mission_backfill_test_2\n{e:?}");
     }
 
     if let Err(e) = mission_backfill_test_3("/tmp/backfill3.csv", "/tmp/backfill3.svg") {
-        println!("malfunction during mission_backfill_test_3\n{:?}", e);
+        println!("malfunction during mission_backfill_test_3\n{e:?}");
     }
 
     if false {
@@ -55,7 +56,7 @@ fn main() -> Result<(), Error> {
     }
 
     if let Err(e) = mission_backfill_test_3b("/tmp/backfill3b.csv", "/tmp/backfill3b.svg") {
-        println!("malfunction during mission_backfill_test_3\n{:?}", e);
+        println!("malfunction during mission_backfill_test_3\n{e:?}",);
     }
 
     go!(mission_canyon_test_1(
@@ -71,15 +72,15 @@ fn mission1() {
     let dec = PNGDecoder::new(r).unwrap();
     let (width, height) = dec.dimensions();
     let rgbas = dec.read_image().unwrap();
-    println!("{}x{}", width, height);
+    println!("{width}x{height}");
     println!("Hello, world! {} vs {}", rgbas.len(), width * height * 3);
     let background = &rgbas[0..4];
     for y in 0..height {
         for x in 0..width {
-            let i: usize = 4 * (y * width + x) as usize;
+            let i: usize = usize::try_from(4 * (y * width + x)).expect("truncation");
             let pixel = &rgbas[i..i + 4];
             if pixel != background {
-                println!("first color {:?} at {},{}", pixel, x, y);
+                println!("first color {pixel:?} at {x},{y}");
                 return;
             }
         }
@@ -155,6 +156,7 @@ fn mission3(csv_fname: &str, svg_fname: &str) -> Result<(), Error> {
     stitch_point_iter(&mut es, stitch_points)?;
 
     for u in 0..2 {
+        #[allow(clippy::cast_precision_loss)]
         for v in 0..2 {
             //es.next_color();
             let x1 = (5 + u * 21) as f32;
@@ -376,15 +378,19 @@ fn mission_backfill_test_2(csv_fname: &str, svg_fname: &str) -> Result<(), Error
 
 fn backfill_regions_2() -> Vec<FloodStitchRegion> {
     let region3: Vec<PixelRun> = (-40..20)
-        .map(|y| PixelRun {
-            row: y,
-            min_x: 10,
-            max_x: 100
+        .map(|y| {
+            #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+            let max_x = 100
                 - ({
                     let dy = y - 30;
                     (75 * 75 - dy * dy) as f32
                 })
-                .sqrt() as i32,
+                .sqrt() as i32;
+            PixelRun {
+                row: y,
+                min_x: 10,
+                max_x,
+            }
         })
         .collect();
     vec![
@@ -455,7 +461,7 @@ fn mission_backfill_test_3b(csv_fname: &str, svg_fname: &str) -> Result<(), Erro
         .pop()
         .unwrap();
 
-    println!("backfill 3 b stitch plan {:#?}", x);
+    println!("backfill 3 b stitch plan {x:#?}");
 
     let plan = StitchFillPlan::new(0.0, pitch, StitchFillPattern::tatami(4.), 0.);
 

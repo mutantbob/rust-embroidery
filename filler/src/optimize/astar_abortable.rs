@@ -1,11 +1,10 @@
-use indexmap::map::Entry::*;
+use indexmap::map::Entry::{Occupied, Vacant};
 use indexmap::map::IndexMap;
 use num_traits::identities::Zero;
 use rustc_hash::FxHasher;
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 use std::hash::{BuildHasherDefault, Hash};
-use std::sync::Arc;
 
 type FxIndexMap<K, V> = IndexMap<K, V, BuildHasherDefault<FxHasher>>;
 
@@ -23,7 +22,7 @@ pub fn astar_abortable<N, C, FN, IN, FH, FS, SA>(
     mut successors: FN,
     mut heuristic: FH,
     mut success: FS,
-    abort: Arc<SA>,
+    abort: impl std::ops::Deref<Target = SA>,
 ) -> Option<(Vec<N>, C)>
 where
     N: Eq + Hash + Clone,
@@ -122,7 +121,7 @@ impl<K: Ord> Ord for SmallestCostHolder<K> {
     }
 }
 
-#[allow(clippy::needless_collect)]
+// #[allow(clippy::needless_collect)]
 fn reverse_path<N, V, F>(parents: &FxIndexMap<N, V>, mut parent: F, start: usize) -> Vec<N>
 where
     N: Eq + Hash + Clone,

@@ -7,8 +7,10 @@ use filler::optimize::{convert, zip_weirdly, FloodStitchPlan2, Node};
 use filler::pixel_run::PixelRun;
 use filler::svg_diag::SVGRegionDebug;
 use filler::StitchFillPlan;
+use std::convert::TryFrom;
 use std::time::Instant;
 
+#[must_use]
 pub fn rectangular_pixel_run(x1: i32, x2: i32, y1: i32, y2: i32) -> Vec<PixelRun> {
     (y1..y2)
         .map(|y| PixelRun {
@@ -53,7 +55,7 @@ fn sequence_regular(params: &CanyonParams, cols: usize, rows: usize) -> Result<(
     let ctx: SearchContext = SearchContext::new(regions, params.clone(), None);
 
     let start = Instant::now();
-    let _result = if true {
+    let result = if true {
         ctx.astar_parallel()
     } else {
         ctx.astar()
@@ -68,34 +70,27 @@ fn sequence_regular(params: &CanyonParams, cols: usize, rows: usize) -> Result<(
         elapsed.as_secs_f32(),
     );
 
-    let x = _result.unwrap();
-    let mut x = x.0;
-    let win = x.pop().unwrap();
+    let mut solution_trace = result.unwrap().0;
+    let win = solution_trace.pop().unwrap();
     //println!("win {:#?}", win);
 
-    stitch_to_file(
-        ctx,
-        win,
-        params,
-        &format!("/tmp/hole_{}x{}.csv", cols, rows),
-    )
+    stitch_to_file(&ctx, win, params, &format!("/tmp/hole_{cols}x{rows}.csv",))
 }
 
 fn node_to_plan(ctx: &SearchContext, x: Node) -> Vec<FloodStitchPlan2> {
     match x {
-        Node::Void => vec![],
         Node::A(roots, plans) => {
             let mut tmp = zip_weirdly(&ctx.regions, plans);
             convert(&mut tmp, &roots)
         }
-        Node::Illegal => vec![],
+        Node::Void | Node::Illegal => vec![],
     }
 
     //image_to_stitches3()
 }
 
 fn stitch_to_file(
-    ctx: SearchContext,
+    ctx: &SearchContext,
     x: Node,
     params: &CanyonParams,
     ofname: &str,
@@ -104,7 +99,7 @@ fn stitch_to_file(
 
     es.set_svg_auto()?;
 
-    let plans = node_to_plan(&ctx, x);
+    let plans = node_to_plan(ctx, x);
 
     let stitch_fill_plan = StitchFillPlan::tatami(params.scale_y, 2.);
 
@@ -121,7 +116,7 @@ fn regions_for_holes(rows: usize, cols: usize) -> Vec<FloodStitchRegion> {
     let mut rval = Vec::new();
 
     let x1 = 10;
-    let x2 = x1 + 10 + 20 * cols as i32;
+    let x2 = x1 + 10 + 20 * i32::try_from(cols).expect("wrap");
     let y1 = 8;
     let y2 = 16;
     let runs = rectangular_pixel_run(x1, x2, y1, y2);
@@ -129,20 +124,20 @@ fn regions_for_holes(rows: usize, cols: usize) -> Vec<FloodStitchRegion> {
     rval.push(fsr0);
 
     for row in 0..rows {
-        let y1 = 16 + 16 * row as i32;
+        let y1 = 16 + 16 * i32::try_from(row).expect("wrap");
         let y2 = y1 + 8;
 
         let x1 = 10;
         let fsr1 = FloodStitchRegion::new(&rectangular_pixel_run(x1, x1 + 10, y1, y2));
         rval.push(fsr1);
         for col in 0..cols {
-            let x1 = 30 + 20 * col as i32;
+            let x1 = 30 + 20 * i32::try_from(col).expect("wrap");
             let fsr1 = FloodStitchRegion::new(&rectangular_pixel_run(x1, x1 + 10, y1, y2));
             rval.push(fsr1);
         }
 
         let x1 = 10;
-        let x2 = x1 + 10 + 20 * cols as i32;
+        let x2 = x1 + 10 + 20 * i32::try_from(cols).expect("wrap");
         let y3 = y2 + 8;
         let runs = rectangular_pixel_run(x1, x2, y2, y3);
         let fsr2 = FloodStitchRegion::new(&runs);

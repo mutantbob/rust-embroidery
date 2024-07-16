@@ -1,6 +1,7 @@
 use embroidery_stitcher::{EmbroideryStitcher, StitchSink, ThreadColor};
 use filler::baste_maze::BasteCanyonOptimizer;
 use filler::{save_as_PBM, BoolImage};
+use std::convert::TryFrom;
 
 fn coordinates_for(width: usize, height: usize) -> impl Iterator<Item = (usize, usize)> {
     (0..height).flat_map(move |row| (0..width).map(move |col| (col, row)))
@@ -25,8 +26,8 @@ fn main() -> Result<(), std::io::Error> {
         .collect::<Vec<_>>();
 
     let img = BoolImage {
-        width: width as i32,
-        height: height as i32,
+        width: i32::try_from(width).expect("wrap"),
+        height: i32::try_from(height).expect("wrap"),
         pixels,
     };
 

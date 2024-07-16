@@ -5,7 +5,7 @@ use std::borrow::Borrow;
 use std::hash::{BuildHasher, Hash};
 use std::mem;
 
-/// copy of hashbrown::hash_map::make_hash()
+/// copy of `hashbrown::hash_map::make_hash()`
 #[cfg_attr(feature = "inline-more", inline)]
 pub(crate) fn make_hash<Q, S>(hash_builder: &S, val: &Q) -> u64
 where
@@ -17,7 +17,7 @@ where
     hash_builder.hash_one(val)
 }
 
-/// copy of hashbrown::hash_map::make_hasher()
+/// copy of `hashbrown::hash_map::make_hasher()`
 #[cfg_attr(feature = "inline-more", inline)]
 pub(crate) fn make_hasher<Q, V, S>(hash_builder: &S) -> impl Fn(&(Q, V)) -> u64 + '_
 where
@@ -29,7 +29,7 @@ where
 }
 
 /// Ensures that a single closure type across uses of this which, in turn prevents multiple
-/// instances of any functions like RawTable::reserve from being generated
+/// instances of any functions like `RawTable::reserve` from being generated
 #[cfg_attr(feature = "inline-more", inline)]
 fn equivalent_key<Q, K, V>(k: &Q) -> impl Fn(&(K, V)) -> bool + '_
 where
@@ -48,6 +48,7 @@ pub trait AlternateKey<O>: Hash {
 //
 
 #[derive(Clone)]
+#[must_use]
 pub struct DualKeyHashMap<K, V, S = DefaultHashBuilder> {
     hash_builder: S,
     base: RawTable<(K, V)>,
@@ -65,7 +66,7 @@ impl<K: Hash + Eq, V, S: BuildHasher + Default> Default for DualKeyHashMap<K, V,
     fn default() -> DualKeyHashMap<K, V, S> {
         DualKeyHashMap {
             hash_builder: Default::default(),
-            base: Default::default(),
+            base: RawTable::default(),
         }
     }
 }
@@ -87,6 +88,7 @@ impl<K: Hash + Eq, V, S: BuildHasher> DualKeyHashMap<K, V, S> {
     }
 
     #[inline]
+    #[must_use]
     pub fn get<Q: ?Sized>(&self, k: &Q) -> Option<&V>
     where
         K: Borrow<Q>,
@@ -99,6 +101,7 @@ impl<K: Hash + Eq, V, S: BuildHasher> DualKeyHashMap<K, V, S> {
         }
     }
 
+    #[must_use]
     fn get_inner<Q: ?Sized>(&self, k: &Q) -> Option<&(K, V)>
     where
         K: Borrow<Q>,
@@ -108,6 +111,7 @@ impl<K: Hash + Eq, V, S: BuildHasher> DualKeyHashMap<K, V, S> {
         self.base.get(hash, equivalent_key(k))
     }
 
+    #[must_use]
     pub fn get2<M>(&self, k: &M) -> Option<&V>
     where
         M: AlternateKey<K>,
@@ -122,16 +126,18 @@ impl<K: Hash + Eq, V, S: BuildHasher> DualKeyHashMap<K, V, S> {
         }
     }
 
+    #[must_use]
     pub fn len(&self) -> usize {
         self.base.len()
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.base.len() < 1
     }
 
     pub fn clear(&mut self) {
-        self.base.clear()
+        self.base.clear();
     }
 }
 

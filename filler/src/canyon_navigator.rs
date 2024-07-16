@@ -4,6 +4,7 @@ use crate::flood_stitch_plan::{FloodStitchIdea, FloodStitchPlan, StitchTreeNode}
 use crate::optimize::left_to_right_for_row;
 use crate::svg_diag::CanyonDiagnostic;
 use crate::Narrator;
+use std::convert::TryFrom;
 use std::fmt::{Debug, Formatter};
 
 /*
@@ -12,6 +13,7 @@ this module contains logic to stitch down the "middle" of flood filled regions i
 The goal is that this run stitch will be buried by the subsequent flood stitching.
 */
 
+#[must_use]
 pub struct CanyonGeometry {
     pub min_row: i32,
     pub row_count: usize,
@@ -70,20 +72,20 @@ impl CanyonGeometry {
         let mut spans_copy = idea.region.x_spans.clone();
         x_spans.append(&mut spans_copy);
         if let Some(succ) = idea.successors.first() {
-            Self::append_x_spans_recurse(succ, x_spans)
+            Self::append_x_spans_recurse(succ, x_spans);
         }
     }
 
-    /// return a CanyonGeometry with the spans from `self` at the beginning, and spans from `region at the end
-    #[allow(clippy::collapsible_if)]
+    /// return a `CanyonGeometry` with the spans from `self` at the beginning, and spans from `region` at the end
+    // #[allow(clippy::collapsible_if)]
     pub fn concatenated(
         &self,
         next_region: &FloodStitchRegion,
         row_increasing: bool,
         row0_left_to_right: bool,
     ) -> CanyonGeometry {
-        if next_region.min_row != self.min_row + self.row_count as i32 {
-            println!("self = {:#?}", self);
+        if next_region.min_row != self.min_row + i32::try_from(self.row_count).expect("wrap") {
+            println!("self = {self:#?}",);
             println!("next = {:#?}", &next_region);
             panic!(
                 "concatenation incorrect; {} != {}+{}",
@@ -112,7 +114,7 @@ impl CanyonGeometry {
         }
     }
 
-    /// return a CanyonGeometry with the spans from `region` in the beginnning, and the spans from `self` at the end
+    /// return a `CanyonGeometry` with the spans from `region` in the beginnning, and the spans from `self` at the end
     #[allow(clippy::collapsible_if)]
     pub fn preconcatenated(
         &self,
@@ -120,19 +122,18 @@ impl CanyonGeometry {
         region_row_increasing: bool,
         row0_left_to_right: bool,
     ) -> CanyonGeometry {
-        if region.min_row + region.row_count as i32 != self.min_row {
-            println!("self {:#?}\nregion{:#?}", self, region);
+        if region.min_row + i32::try_from(region.row_count).expect("wrap") != self.min_row {
+            println!("self {self:#?}\nregion{region:#?}",);
             panic!(
                 "preconcatenation incorrect; {}+{} != {}",
                 region.min_row, region.row_count, self.min_row
             )
         }
-        if !region_row_increasing {
-            panic!("is the world backwards? self.increasing={}; prev.row_increasing={}; self.min_row={}, self.row_count={}, prev.min_row={}", self.row_increasing, region_row_increasing, self.min_row, self.row_count, region.min_row);
-        }
-        if self.row_increasing != region_row_increasing {
-            panic!("am I crazy?");
-        }
+        assert!(region_row_increasing ,
+            "is the world backwards? self.increasing={}; prev.row_increasing={}; self.min_row={}, self.row_count={}, prev.min_row={}", self.row_increasing, region_row_increasing, self.min_row, self.row_count, region.min_row);
+
+        assert!(self.row_increasing == region_row_increasing, "am I crazy?");
+
         let row_count = self.row_count + region.row_count;
         let mut x_spans = region.x_spans.clone();
         x_spans.extend_from_slice(&self.x_spans);
@@ -146,10 +147,13 @@ impl CanyonGeometry {
         }
     }
 
+    #[must_use]
     pub fn row_left_to_right(&self, row: usize) -> bool {
         left_to_right_for_row(row, self.row_increasing, self.row0_left_to_right)
     }
 
+    #[allow(clippy::cast_precision_loss)]
+    #[must_use]
     pub fn first_stitch_point<F>(&self, y_mapping: F, x_scale: f32) -> (f32, f32)
     where
         F: Fn(i32) -> f32,
@@ -167,7 +171,7 @@ impl CanyonGeometry {
         };
         let x = x as f32 * x_scale;
 
-        let y = y_mapping(row as i32 + self.min_row);
+        let y = y_mapping(i32::try_from(row).expect("wrap") + self.min_row);
 
         //println!("first_stitch_point = {},{}; row={}", x, y, row);
 
@@ -220,7 +224,8 @@ where
     params.calculate_run(start_xy, plan, narrator, diag)
 }
 
-#[allow(clippy::needless_return, clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments)]
+#[allow(clippy::cast_precision_loss)]
 pub(crate) fn calc_dxdys<D>(
     x0: f32,
     y0: f32,
@@ -234,7 +239,7 @@ pub(crate) fn calc_dxdys<D>(
 where
     D: CanyonDiagnostic,
 {
-    let y1 = -(region.min_row + row as i32) as f32 * scale_y;
+    let y1 = -(region.min_row + i32::try_from(row).expect("wrap")) as f32 * scale_y;
     let x1 = region.x_spans[row].0 as f32 * scale_x;
     let x2 = (region.x_spans[row].1 + 1) as f32 * scale_x;
     let dy = y1 - y0;
@@ -252,7 +257,10 @@ where
             panic!(
                 "doomed canyon run {:?} vs {:?}*{:?} \n{:?}",
                 (x0, y0),
-                (region.x_spans[row].0, region.min_row + row as i32),
+                (
+                    region.x_spans[row].0,
+                    region.min_row + i32::try_from(row).expect("wrap")
+                ),
                 (scale_x, scale_y),
                 region
             );
@@ -283,8 +291,8 @@ where
 /// Returns a dx,dy tuple which will have length=`length`, unless `dy.abs()>max_dy.abs()`, in which case `dy` will be `max_dy` and `dx` will be scaled to match.
 /// We use this to advance in a direction without exceeding a limit
 /// # Arguments
-/// * max_dy - this is actually allowed to be negative, and its "maximumness" is about its absolute value.  If it is negative, then the dy returned will be negative
-#[allow(clippy::needless_return, clippy::collapsible_else_if)]
+/// * `max_dy` - this is actually allowed to be negative, and its "maximumness" is about its absolute value.  If it is negative, then the dy returned will be negative
+#[allow(clippy::collapsible_else_if)]
 pub(crate) fn calc_clamped_dx_dy_for_length(
     length: f32,
     dxdy: f32,
@@ -294,21 +302,21 @@ pub(crate) fn calc_clamped_dx_dy_for_length(
     let (dx, dy) = calc_dx_dy_for_length(length, dxdy);
 
     if max_dy < 0.0 {
-        narrator.maybe_log(|| format!("raw dx={}, dy={}, max_dy={}", dx, dy, max_dy));
+        narrator.maybe_log(|| format!("raw dx={dx}, dy={dy}, max_dy={max_dy}"));
         if dy.abs() > max_dy.abs() {
             let dy2 = max_dy;
             let dx = dx * dy2 / dy;
-            return (dx, dy2);
+            (dx, dy2)
         } else {
-            return (-dx, -dy);
+            (-dx, -dy)
         }
     } else {
         if dy.abs() > max_dy.abs() {
             let dy2 = max_dy;
             let dx = dx * dy2 / dy;
-            return (dx, dy2);
+            (dx, dy2)
         } else {
-            return (dx, dy);
+            (dx, dy)
         }
     }
 }
@@ -325,6 +333,7 @@ pub(crate) fn calc_dx_dy_for_length(length: f32, dxdy: f32) -> (f32, f32) {
 //
 
 #[derive(Debug)]
+#[must_use]
 pub enum CanyonGeometryPlus {
     /// no canyon geometry
     None,
@@ -335,24 +344,24 @@ pub enum CanyonGeometryPlus {
 }
 
 impl CanyonGeometryPlus {
+    #[must_use]
     pub fn simple_summary(&self) -> String {
         match &self {
             CanyonGeometryPlus::Complex(start_xy, geom) => format!(
-                "canyon_pre : {:?} ; rows {}+{} = {}",
-                start_xy,
+                "canyon_pre : {start_xy:?} ; rows {}+{} = {}",
                 geom.min_row,
                 geom.row_count,
-                geom.min_row + geom.row_count as i32
+                geom.min_row + i32::try_from(geom.row_count).expect("wrap")
             ),
-            CanyonGeometryPlus::Start(start_xy) => format!("canyon_pre : {:?} ", start_xy),
+            CanyonGeometryPlus::Start(start_xy) => format!("canyon_pre : {start_xy:?} ",),
             CanyonGeometryPlus::None => "no canyon_pre".to_string(),
         }
     }
 
+    #[must_use]
     pub fn is_some(&self) -> bool {
         match &self {
-            CanyonGeometryPlus::Complex(_, _) => true,
-            CanyonGeometryPlus::Start(_) => true,
+            CanyonGeometryPlus::Complex(_, _) | CanyonGeometryPlus::Start(_) => true,
             CanyonGeometryPlus::None => false,
         }
     }
@@ -368,7 +377,7 @@ impl CanyonGeometryPlus {
             self
         }
     }
-    /// return a CanyonGeometryPlus with `region` at the start (lesser row/y) and geometry from `self` at the end (greater row/y)
+    /// return a `CanyonGeometryPlus` with `region` at the start (lesser row/y) and geometry from `self` at the end (greater row/y)
     /// `row_increasing` should be true.  The resulting canyon will be stitched from greater Y to lesser Y.
     pub fn combine_canyon_prelude_forward(
         self,
@@ -385,8 +394,8 @@ impl CanyonGeometryPlus {
             CanyonGeometryPlus::Start(xy) => {
                 narrator.maybe_log(|| {
                     format!(
-                        "canyon_pre := ({:?}, from_single_region({:#?}, {}, {})",
-                        xy, region, row_increasing, row0_left_to_right
+                        "canyon_pre := ({xy:?}, from_single_region({region:#?}, {row_increasing}, {row0_left_to_right})",
+
                     )
                 });
                 CanyonGeometryPlus::Complex(
@@ -395,11 +404,11 @@ impl CanyonGeometryPlus {
                 )
             }
             CanyonGeometryPlus::Complex(start_xy, canyon_pre) => {
-                narrator.maybe_log(|| format!("canyon_pre is {:#?}", canyon_pre));
+                narrator.maybe_log(|| format!("canyon_pre is {canyon_pre:#?}",));
                 narrator.maybe_log(|| {
                     format!(
-                        "canyon_pre := ({:?}, canyon_pre.preconcatenated({:#?}, {}) )",
-                        start_xy, region, row_increasing
+                        "canyon_pre := ({start_xy:?}, canyon_pre.preconcatenated({region:#?}, {row_increasing}) )",
+
                     )
                 });
 
@@ -428,8 +437,8 @@ impl CanyonGeometryPlus {
             CanyonGeometryPlus::Start(xy) => {
                 narrator.maybe_log(|| {
                     format!(
-                        "canyon_pre := ({:?}, from_single_region({:#?}, {}, {})",
-                        xy, region, row_increasing, row0_left_to_right
+                        "canyon_pre := ({xy:?}, from_single_region({region:#?}, {row_increasing}, {row0_left_to_right})",
+
                     )
                 });
                 CanyonGeometryPlus::Complex(
@@ -438,11 +447,11 @@ impl CanyonGeometryPlus {
                 )
             }
             CanyonGeometryPlus::Complex(start_xy, canyon_pre) => {
-                narrator.maybe_log(|| format!("canyon_pre is {:#?}", canyon_pre));
+                narrator.maybe_log(|| format!("canyon_pre is {canyon_pre:#?}",));
                 narrator.maybe_log(|| {
                     format!(
-                        "canyon_pre := ({:?}, canyon_pre.concatenated({:#?}, {}, {}) )",
-                        start_xy, region, row_increasing, row0_left_to_right,
+                        "canyon_pre := ({start_xy:?}, canyon_pre.concatenated({region:#?}, {row_increasing}, {row0_left_to_right}) )",
+
                     )
                 });
 
@@ -456,6 +465,7 @@ impl CanyonGeometryPlus {
 }
 
 // a structure representing a canyon run leading to a stitch region
+#[must_use]
 pub struct CanyonPrelude {
     x_scale: f32,
     y_scale: f32,
@@ -509,6 +519,7 @@ impl CanyonPrelude {
         }
     }
 
+    #[must_use]
     pub fn incompatible(&self, plan: &FloodStitchPlan) -> bool {
         if let CanyonGeometryPlus::Complex(_, geom) = &self.canyon_pre {
             if geom.row_increasing != plan.row_increasing {
@@ -516,11 +527,11 @@ impl CanyonPrelude {
             }
             // println!("geom.row_increasing = {}; geom.rows {}+{}; plan.rows {}+{}", geom.row_increasing, geom.min_row, geom.row_count, plan.region.min_row, plan.region.row_count);
             if geom.row_increasing {
-                let y1 = geom.min_row + geom.row_count as i32;
+                let y1 = geom.min_row + i32::try_from(geom.row_count).expect("wrap");
                 // println!("{} == {}", plan.region.min_row, y1);
                 plan.region.min_row != y1
             } else {
-                let y1 = plan.region.min_row + plan.region.row_count as i32;
+                let y1 = plan.region.min_row + i32::try_from(plan.region.row_count).expect("wrap");
                 geom.min_row != y1
             }
         } else {

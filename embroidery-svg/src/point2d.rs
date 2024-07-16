@@ -31,6 +31,7 @@ impl JavaSignatureFor for Point2D {
 }
 
 impl<'a, 'b> ConvertJValueToRust<'a, 'b> for Point2D {
+    #[allow(clippy::cast_possible_truncation)]
     fn to_rust(je: &'b JNIEnv<'a>, val: JValue<'a>) -> Result<Self, jni::errors::Error> {
         let object = val.l()?;
         let x = je.get_field(object, "x", f64::signature_for())?.d()? as f32;
@@ -42,10 +43,12 @@ impl<'a, 'b> ConvertJValueToRust<'a, 'b> for Point2D {
     }
 }
 
-pub fn pointaa_to_pointaa(tmp: Vec<Vec<Point2D>>) -> Vec<Vec<(f32, f32)>> {
-    tmp.iter().map(|run| pointa_to_pointa(run)).collect()
+pub fn pointaa_to_pointaa<'a>(
+    tmp: impl IntoIterator<Item = &'a Vec<Point2D>>,
+) -> Vec<Vec<(f32, f32)>> {
+    tmp.into_iter().map(pointa_to_pointa).collect()
 }
 
-pub fn pointa_to_pointa(vec: &[Point2D]) -> Vec<(f32, f32)> {
-    vec.iter().map(|xy| xy.into()).collect()
+pub fn pointa_to_pointa<'a>(vec: impl IntoIterator<Item = &'a Point2D>) -> Vec<(f32, f32)> {
+    vec.into_iter().map(std::convert::Into::into).collect()
 }

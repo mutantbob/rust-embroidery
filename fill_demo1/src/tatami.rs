@@ -1,6 +1,7 @@
 use filler::{quantize_up, StitchFillPlan};
 
 #[allow(clippy::too_many_arguments)]
+#[allow(clippy::module_name_repetitions)]
 pub fn tatami_rect(
     x1: f32,
     x2: f32,
@@ -44,7 +45,8 @@ pub fn tatami_rect(
     stitch_points
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::similar_names)]
+#[allow(clippy::module_name_repetitions)]
 pub fn tatami_split_rect(
     x1: f32,
     x2: f32,
@@ -145,6 +147,7 @@ pub fn tatami_split_rect(
     stitch_points
 }
 
+#[allow(clippy::module_name_repetitions)]
 pub fn tatami_rect_fancy(
     stitch_points: &mut Vec<(f32, f32)>,
     x1: f32,
@@ -224,7 +227,7 @@ fn stitch_horiz_run2(
         let mut col = plan.next_col_after_x(row, start_x);
         let mut x = plan.x_for_pos(row, col);
         if stitch_first && start_x < x {
-            stitch_points.push((start_x, y))
+            stitch_points.push((start_x, y));
         }
         while x < end_x {
             stitch_points.push((x, y));
@@ -239,7 +242,7 @@ fn stitch_horiz_run2(
         let mut col = plan.prev_col_before_x(row, start_x);
         let mut x = plan.x_for_pos(row, col);
         if stitch_first && start_x > x {
-            stitch_points.push((start_x, y))
+            stitch_points.push((start_x, y));
         }
         while x > end_x {
             stitch_points.push((x, y));
@@ -253,7 +256,11 @@ fn stitch_horiz_run2(
     }
 }
 
-#[allow(clippy::float_cmp)]
+#[allow(
+    clippy::float_cmp,
+    clippy::similar_names,
+    clippy::module_name_repetitions
+)]
 pub fn tatami_jiggy_rect(
     x1: f32,
     x3: f32,

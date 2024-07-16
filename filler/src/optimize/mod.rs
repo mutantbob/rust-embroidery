@@ -9,8 +9,10 @@ use crate::svg_diag::SVGCanyonDiagram;
 use crate::{Narrator, StitchFillPlan};
 use pathfinding::num_traits::Zero;
 use std::cmp::Ordering;
+use std::convert::TryFrom;
 use std::fmt::{Debug, Display, Formatter};
 use std::hash::{Hash, Hasher};
+use std::time::Instant;
 
 pub mod astar_abortable;
 pub mod dual_key_hash_map;
@@ -21,26 +23,28 @@ pub mod search_context;
 /// Since rust *really* doesn't want you to treat f32 as Eq,
 /// I must engage in some unsightly shenanigans
 #[derive(Eq, Clone, Copy)]
+#[must_use]
 pub struct Cost {
     really_a_float: i32,
 }
 
 impl Cost {
+    /// # Panics
+    /// if `val` is NaN
     pub fn new(val: f32) -> Cost {
-        if val.is_nan() {
-            panic!("NaNs can't be Ord");
-        }
+        assert!(!val.is_nan(), "NaNs can't be Ord");
 
-        let ptr = &val as *const f32;
-        let ptr = ptr as *const i32;
+        let ptr = std::ptr::addr_of!(val);
+        let ptr = ptr.cast::<i32>();
         Cost {
             really_a_float: unsafe { *ptr },
         }
     }
 
+    #[must_use]
     pub fn val(&self) -> f32 {
-        let ptr = &self.really_a_float as *const i32;
-        let ptr = ptr as *const f32;
+        let ptr = std::ptr::addr_of!(self.really_a_float);
+        let ptr = ptr.cast::<f32>();
         unsafe { *ptr }
     }
 }
@@ -106,6 +110,7 @@ impl Debug for Cost {
 //
 
 #[derive(Eq, Hash, PartialEq, Clone, Debug)]
+#[must_use]
 pub enum Node {
     Void,
     // the first element is the index of the stitch root
@@ -128,10 +133,10 @@ impl<T> StitchNeighbors<T> {
         F: FnMut(&T),
     {
         for x in &self.above {
-            f(x)
+            f(x);
         }
         for x in &self.below {
-            f(x)
+            f(x);
         }
     }
 }
@@ -139,6 +144,7 @@ impl<T> StitchNeighbors<T> {
 //
 
 #[derive(Eq, Hash, PartialEq, Clone, Debug)]
+#[must_use]
 pub struct RegionPlanCandidate {
     this_region: usize,
     row_increasing: bool,
@@ -147,6 +153,7 @@ pub struct RegionPlanCandidate {
     tail_escape_forbidden: bool,
 }
 
+#[must_use]
 pub fn left_to_right_for_row(subrow: usize, row_increasing: bool, left_to_right0: bool) -> bool {
     ((subrow % 2 == 0) == row_increasing) == left_to_right0
 }
@@ -171,6 +178,10 @@ impl RegionPlanCandidate {
         left_to_right_for_row(subrow, self.row_increasing, self.left_to_right0)
     }
 
+    /// # Panics
+    ///
+    /// if scalar value conversions malfunction
+    #[must_use]
     pub fn first_stitch_point(
         &self,
         region: &FloodStitchRegion,
@@ -188,9 +199,13 @@ impl RegionPlanCandidate {
             x_span.1
         };
 
-        plan.xy_for(col, region.min_row + subrow as i32)
+        plan.xy_for(col, region.min_row + i32::try_from(subrow).expect("wrap"))
     }
 
+    /// # Panics
+    ///
+    /// if scalar value conversions malfunction
+    #[must_use]
     pub fn last_stitch_point(&self, region: &FloodStitchRegion, plan: &CanyonParams) -> (f32, f32) {
         let last_subrow = if self.row_increasing {
             region.row_count - 1
@@ -211,9 +226,13 @@ impl RegionPlanCandidate {
             x_span.0
         };
 
-        plan.xy_for(col, region.min_row + last_subrow as i32)
+        plan.xy_for(
+            col,
+            region.min_row + i32::try_from(last_subrow).expect("wrap"),
+        )
     }
 
+    #[must_use]
     pub fn first_uncracked(&self) -> bool {
         matches!(self.children, AdjacentRegion::FirstUncracked(_))
     }
@@ -388,6 +407,9 @@ pub struct FloodStitchPlan2 {
 }
 
 impl FloodStitchPlan2 {
+    /// # Panics
+    ///
+    /// if scalar value conversions malfunction
     pub fn stitch(
         &self,
         canyon_pre: CanyonGeometryPlus,
@@ -421,7 +443,7 @@ impl FloodStitchPlan2 {
             if self.row_increasing {
                 self.stitch_cracks(
                     &mut pieces,
-                    children.map(|children| &children.above).unwrap_or(&vec![]),
+                    children.map_or(&[], |children| &children.above),
                     self.region.min_row,
                     true,
                     false,
@@ -434,8 +456,8 @@ impl FloodStitchPlan2 {
                 pieces.push(self.stitch_core(plan, params.scale_x, 1..self.region.row_count - 1));
                 self.stitch_cracks(
                     &mut pieces,
-                    children.map(|children| &children.below).unwrap_or(&vec![]),
-                    self.region.min_row + self.region.row_count as i32 - 1,
+                    children.map_or(&[], |children| &children.below),
+                    self.region.min_row + i32::try_from(self.region.row_count).expect("wrap") - 1,
                     false,
                     true,
                     false,
@@ -447,8 +469,8 @@ impl FloodStitchPlan2 {
             } else {
                 self.stitch_cracks(
                     &mut pieces,
-                    children.map(|children| &children.below).unwrap_or(&vec![]),
-                    self.region.min_row + self.region.row_count as i32 - 1,
+                    children.map_or(&[], |children| &children.below),
+                    self.region.min_row + i32::try_from(self.region.row_count).expect("wrap") - 1,
                     true,
                     false,
                     first_uncracked,
@@ -464,7 +486,7 @@ impl FloodStitchPlan2 {
                 ));
                 self.stitch_cracks(
                     &mut pieces,
-                    children.map(|children| &children.above).unwrap_or(&vec![]),
+                    children.map_or(&[], |children| &children.above),
                     self.region.min_row,
                     false,
                     true,
@@ -494,6 +516,7 @@ impl FloodStitchPlan2 {
         StitchTreeNode::SubRegion(self.tag, StitchTree { nodes: pieces })
     }
 
+    #[must_use]
     pub fn sorted_children_for_sliver(&self) -> Vec<FloodStitchPlan2> {
         match &self.children {
             AdjacentRegion::None => vec![],
@@ -525,6 +548,7 @@ impl FloodStitchPlan2 {
         }
     }
 
+    #[must_use]
     pub fn first_stitch_col(&self) -> i32 {
         let first_subrow = if self.row_increasing {
             0
@@ -547,6 +571,7 @@ impl FloodStitchPlan2 {
         }
     }
 
+    #[must_use]
     pub fn last_stitch_col(&self) -> i32 {
         let last_subrow = if self.row_increasing {
             self.region.row_count - 1
@@ -566,6 +591,8 @@ impl FloodStitchPlan2 {
         }
     }
 
+    /// # Panics
+    /// ? if `first_crack` but children are `FirstUncracked`
     #[allow(clippy::too_many_arguments)]
     pub fn stitch_cracks(
         &self,
@@ -598,7 +625,7 @@ impl FloodStitchPlan2 {
 
         let mut first_row_points: Vec<(f32, f32)> = Vec::new();
         self.stitch_a_row(
-            (world_row - self.region.min_row) as usize,
+            usize::try_from(world_row - self.region.min_row).expect("wrap"),
             stitch_plan,
             params.scale_x,
             &mut first_row_points,
@@ -619,7 +646,7 @@ impl FloodStitchPlan2 {
                 ));
             }
 
-            sink.push(StitchTreeNode::Plain(first_row_points))
+            sink.push(StitchTreeNode::Plain(first_row_points));
         } else {
             let start_idx = if first_uncrack
                 && !cracks.is_empty()
@@ -627,11 +654,11 @@ impl FloodStitchPlan2 {
                 && children[0].row_increasing == self.row_increasing
             {
                 // rustify this a little better
-                if !first_crack {
-                    panic!(
-                        "invalid state: cracks are FirstUncracked, but this is not the first crack"
-                    );
-                }
+                assert!(
+                    first_crack,
+                    "invalid state: cracks are FirstUncracked, but this is not the first crack"
+                );
+
                 narrator
                     .maybe_log(|| format!("stitch() first uncracked region {}", children[0].tag));
                 let (_x, _dir) = &cracks[0];
@@ -655,7 +682,7 @@ impl FloodStitchPlan2 {
                         params.run_quantum,
                         narrator,
                         diag,
-                    ))
+                    ));
                 }
                 0
             };
@@ -677,7 +704,7 @@ impl FloodStitchPlan2 {
                 &mut first_row_points,
                 &cracks[start_idx..],
                 narrator,
-            )
+            );
         }
     }
 
@@ -727,11 +754,7 @@ impl FloodStitchPlan2 {
         for (i, crack) in normal_cracks.iter().enumerate() {
             let plan2 = &children[i];
             let cursor = index_to_crack(first_row_points, *crack);
-            let cursor = if cursor < 0 {
-                panic!("negative?!")
-            } else {
-                cursor as usize
-            };
+            let cursor = usize::try_from(cursor).expect("negative?!");
             narrator.maybe_log(|| {
                 format!(
                     "inter-crack stitch {}..{} ; crack x {}; stitch {:?}",
@@ -753,7 +776,7 @@ impl FloodStitchPlan2 {
                 params,
             ));
 
-            prev_cursor = cursor
+            prev_cursor = cursor;
         }
 
         if tail_escape {
@@ -761,8 +784,11 @@ impl FloodStitchPlan2 {
             sink.push(StitchTreeNode::Plain(Vec::from(crack_tail)));
 
             let last_crack = cracks.last().unwrap();
-            let idx =
-                index_to_crack(first_row_points, (last_crack.0, last_crack.1.flip())) as usize;
+            let idx = usize::try_from(index_to_crack(
+                first_row_points,
+                (last_crack.0, last_crack.1.flip()),
+            ))
+            .expect("wrap");
 
             //println!("tail escape last crack {:?}", last_crack);
             //println!("tail escape crack from {}..{}", first_row_points.len(), idx);
@@ -800,7 +826,7 @@ impl FloodStitchPlan2 {
                 );
                 sink.push(StitchTreeNode::Plain(Vec::from(
                     &first_row_points[prev_cursor..],
-                )))
+                )));
             }
         }
     }
@@ -808,12 +834,12 @@ impl FloodStitchPlan2 {
     fn stitch_subset(points: &[(f32, f32)], start: usize, end_inclusive: usize) -> Vec<(f32, f32)> {
         match end_inclusive.cmp(&start) {
             Ordering::Less => {
-                let mut rval = Vec::from(&points[end_inclusive..start + 1]);
+                let mut rval = Vec::from(&points[end_inclusive..=start]);
                 rval.reverse();
                 rval
             }
             Ordering::Equal => vec![points[start]],
-            Ordering::Greater => Vec::from(&points[start..end_inclusive + 1]),
+            Ordering::Greater => Vec::from(&points[start..=end_inclusive]),
         }
     }
 
@@ -829,6 +855,10 @@ impl FloodStitchPlan2 {
         StitchTreeNode::Plain(point_list)
     }
 
+    /// # Panics
+    ///
+    /// if scalar value conversions malfunction
+    #[allow(clippy::cast_precision_loss)]
     pub fn stitch_a_row(
         &self,
         subrow: usize,
@@ -846,14 +876,16 @@ impl FloodStitchPlan2 {
         if !left_to_right {
             std::mem::swap(&mut x1, &mut x2);
         }
-        let row = subrow as i32 + self.region.min_row;
+        let row = i32::try_from(subrow).expect("wrap") + self.region.min_row;
         stitch_horiz_run2(point_list, x1, x2, -row, plan, true, true);
     }
 
+    #[must_use]
     pub fn row_left_to_right(&self, row: usize) -> bool {
         left_to_right_for_row(row, self.row_increasing, self.row0_left_to_right)
     }
 
+    #[must_use]
     pub fn is_tail_escape(&self, parent_min_row: i32) -> bool {
         if self.region.x_spans.len() <= 1 {
             // degenerate region, 1 stitch row
@@ -932,6 +964,10 @@ where
 
 //
 
+/// # Panics
+/// if A* search fails to come up with a stitch plan
+#[allow(clippy::module_name_repetitions)]
+#[must_use]
 pub fn optimize_stitches(
     regions: Vec<FloodStitchRegion>,
     prev_xy: Option<(f32, f32)>,
@@ -952,8 +988,11 @@ pub fn optimize_stitches(
         ctx.algo.left_to_right_options = vec![l2r];
     }
 
+    let start = Instant::now();
     let (mut nodes, cost) = ctx.astar().unwrap();
+    let elapsed = start.elapsed();
     println!("stitch routing cost {:?}", cost.val());
+    println!("stitch optimization elapsed {} sec", elapsed.as_secs_f32());
     let win = nodes.pop().unwrap();
 
     ctx.node_to_plan(win)
