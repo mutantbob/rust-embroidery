@@ -128,14 +128,16 @@ where
     N: Eq + Hash + Clone,
     F: FnMut(&V) -> usize,
 {
-    // XXX replace unfold with modern idiom
-    let path = itertools::unfold(start, |i| {
-        parents.get_index(*i).map(|(node, value)| {
-            *i = parent(value);
-            node
+    let path = {
+        let mut cursor = start;
+        std::iter::from_fn(|| {
+            parents.get_index(cursor).map(|(node, value)| {
+                cursor = parent(value);
+                node
+            })
         })
-    })
-    .collect::<Vec<&N>>();
+            .collect::<Vec<&N>>()
+    } ;
     // Collecting the vector is needed to reverse the path because the
     // unfold iterator is not double-ended due to its iterative nature.
     path.into_iter().rev().cloned().collect()

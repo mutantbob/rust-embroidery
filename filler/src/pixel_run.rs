@@ -60,8 +60,8 @@ impl VisitedMap {
     /// if scalar value conversions malfunction
     pub fn mark_visited(self: &mut VisitedMap, run: &PixelRun) {
         let first = run.row * self.width + run.min_x;
-        let after_last = run.row * self.width + run.max_x;
-        for i in first..=after_last {
+        let last = run.row * self.width + run.max_x;
+        for i in first..=last {
             self.visited[usize::try_from(i).expect("wrap")] = true;
         }
     }
