@@ -1,5 +1,5 @@
 use crate::canyon_navigator::CanyonResult;
-use crate::canyon_navigator::{calc_clamped_dx_dy_for_length, calc_dxdys};
+use crate::canyon_navigator::{calc_clamped_dx_dy_for_length, DxDyCalculator};
 use crate::flood_fill::FloodStitchRegion;
 use crate::flood_stitch_plan::FloodStitchIdea;
 use crate::svg_diag::CanyonDiagnostic;
@@ -187,31 +187,22 @@ impl CanyonParams {
 
             narrator.maybe_log(|| "pants".into());
 
-            let (mut min_dxdy, mut max_dxdy) = match calc_dxdys(
+            let scale_x = self.scale_x;
+            let scale_y = self.scale_y;
+            let dxdycalc = DxDyCalculator {
                 x0,
                 y0,
-                plan,
-                row0,
-                self.scale_x,
-                self.scale_y,
-                diag,
-                narrator,
-            ) {
+                region: plan,
+                scale_x,
+                scale_y,
+            };
+            let (mut min_dxdy, mut max_dxdy) = match dxdycalc.calc(row0, diag, narrator) {
                 Ok(minmax) => minmax,
                 Err(msg) => {
+                    // Δy was zero
                     row0 += 1;
                     if row0 < plan.row_count {
-                        calc_dxdys(
-                            x0,
-                            y0,
-                            plan,
-                            row0,
-                            self.scale_x,
-                            self.scale_y,
-                            diag,
-                            narrator,
-                        )
-                        .unwrap()
+                        dxdycalc.calc(row0, diag, narrator).unwrap()
                     } else {
                         let (x9, y9) =
                             plan.first_stitch_point(|row| self.y_for_row(row), self.scale_x);
@@ -225,9 +216,7 @@ impl CanyonParams {
 
             if row0 < plan.row_count {
                 for i in (row0)..plan.row_count {
-                    let (min, max) =
-                        calc_dxdys(x0, y0, plan, i, self.scale_x, self.scale_y, diag, narrator)
-                            .unwrap();
+                    let (min, max) = dxdycalc.calc(i, diag, narrator).unwrap();
                     narrator.maybe_log(|| format!("dx/dy in [{min} .. {max}]",));
 
                     if max < min_dxdy {
@@ -300,22 +289,19 @@ impl CanyonParams {
                 return answer;
             }
 
-            let (mut min_dxdy, mut max_dxdy) = calc_dxdys(
+            let scale_x = self.scale_x;
+            let scale_y = self.scale_y;
+            let dxdycalc = DxDyCalculator {
                 x0,
                 y0,
-                plan,
-                row0,
-                self.scale_x,
-                self.scale_y,
-                diag,
-                narrator,
-            )
-            .unwrap();
+                region: plan,
+                scale_x,
+                scale_y,
+            };
+            let (mut min_dxdy, mut max_dxdy) = dxdycalc.calc(row0, diag, narrator).unwrap();
 
             for i in (1..row0).rev() {
-                let (min, max) =
-                    calc_dxdys(x0, y0, plan, i, self.scale_x, self.scale_y, diag, narrator)
-                        .unwrap();
+                let (min, max) = dxdycalc.calc(i, diag, narrator).unwrap();
 
                 if max < min_dxdy {
                     let y2 = y_for_subrow(i32::try_from(i).expect("wrap"));

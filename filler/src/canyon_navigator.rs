@@ -233,67 +233,78 @@ where
     params.calculate_run(start_xy, plan, narrator, diag)
 }
 
-#[allow(clippy::too_many_arguments)]
-#[allow(clippy::cast_precision_loss)]
-pub(crate) fn calc_dxdys<D>(
-    x0: f32,
-    y0: f32,
-    region: &CanyonGeometry,
-    row: usize,
-    scale_x: f32,
-    scale_y: f32,
-    diag: &mut D,
-    narrator: &mut Narrator,
-) -> Result<(f32, f32), String>
-where
-    D: CanyonDiagnostic,
-{
-    let y1 = -(region.min_row + i32::try_from(row).expect("wrap")) as f32 * scale_y;
-    let x1 = region.x_spans[row].0 as f32 * scale_x;
-    let x2 = (region.x_spans[row].1 + 1) as f32 * scale_x;
-    let dy = y1 - y0;
+#[must_use]
+pub struct DxDyCalculator<'a> {
+    pub x0: f32,
+    pub y0: f32,
+    pub region: &'a CanyonGeometry,
+    pub scale_x: f32,
+    pub scale_y: f32,
+}
 
-    diag.log_ray((x1, y1), (x2, y0));
-    narrator.maybe_log(|| {
-        format!(
-            "y0={};\ty1 = {} = -({}+{})*{}",
-            y0, y1, region.min_row, row, scale_y
-        )
-    });
-    if dy == 0. {
-        narrator.maybe_log(|| "doom".into());
-        if false {
-            panic!(
-                "doomed canyon run {:?} vs {:?}*{:?} \n{:?}",
-                (x0, y0),
-                (
-                    region.x_spans[row].0,
-                    region.min_row + i32::try_from(row).expect("wrap")
-                ),
-                (scale_x, scale_y),
-                region
-            );
-        } else {
-            let message = format!(
-                "calc_dxdys y{} == y{} ; -({}+{})*{}",
-                y1, y0, region.min_row, row, scale_y
-            );
-            //panic!("{}", message);
-            diag.flag_doom(&message, region, row, x0, y0, x1, y1, x2);
-            return Err(message);
+impl<'a> DxDyCalculator<'a> {
+    /// examine `region.x_spans[row]` and return the Δx/Δy for the beginning and ending of that span
+    /// relative to `x0`, `y0` .  If Δy is 0, returns an Err
+    #[allow(clippy::cast_precision_loss)]
+    pub(crate) fn calc(
+        &self,
+        row: usize,
+        diag: &mut impl CanyonDiagnostic,
+        narrator: &mut Narrator,
+    ) -> Result<(f32, f32), String> {
+        let region = self.region;
+        let x0 = self.x0;
+        let y0 = self.y0;
+        let scale_x = self.scale_x;
+        let scale_y = self.scale_y;
+
+        let y1 = -(region.min_row + i32::try_from(row).expect("wrap")) as f32 * scale_y;
+        let x1 = region.x_spans[row].0 as f32 * scale_x;
+        let x2 = (region.x_spans[row].1 + 1) as f32 * scale_x;
+        let dy = y1 - y0;
+
+        diag.log_ray((x1, y1), (x2, y0));
+        narrator.maybe_log(|| {
+            format!(
+                "y0={};\ty1 = {} = -({}+{})*{}",
+                y0, y1, region.min_row, row, scale_y
+            )
+        });
+        if dy == 0. {
+            narrator.maybe_log(|| "doom".into());
+            if false {
+                panic!(
+                    "doomed canyon run {:?} vs {:?}*{:?} \n{:?}",
+                    (x0, y0),
+                    (
+                        region.x_spans[row].0,
+                        region.min_row + i32::try_from(row).expect("wrap")
+                    ),
+                    (scale_x, scale_y),
+                    region
+                );
+            } else {
+                let message = format!(
+                    "calc_dxdys y{} == y{} ; -({}+{})*{}",
+                    y1, y0, region.min_row, row, scale_y
+                );
+                //panic!("{}", message);
+                diag.flag_doom(&message, region, row, x0, y0, x1, y1, x2);
+                return Err(message);
+            }
         }
-    }
-    let a_dxdy = (x1 - x0) / dy;
-    //println!("{} = ({}-{})/({}-{})", a_dxdy, x1, x0, y1, y0);
-    let b_dxdy = (x2 - x0) / dy;
-    //println!("{} = ({}-{})/({}-{})", b_dxdy, x2, x0, y1, y0);
+        let a_dxdy = (x1 - x0) / dy;
+        //println!("{} = ({}-{})/({}-{})", a_dxdy, x1, x0, y1, y0);
+        let b_dxdy = (x2 - x0) / dy;
+        //println!("{} = ({}-{})/({}-{})", b_dxdy, x2, x0, y1, y0);
 
-    //println!("from {},{} ;\trow={}; y1={};\tdx/dy in [{},{}]", x0,y0, row, y1, a_dxdy, b_dxdy);
+        //println!("from {},{} ;\trow={}; y1={};\tdx/dy in [{},{}]", x0,y0, row, y1, a_dxdy, b_dxdy);
 
-    if a_dxdy < b_dxdy {
-        Ok((a_dxdy, b_dxdy))
-    } else {
-        Ok((b_dxdy, a_dxdy))
+        if a_dxdy < b_dxdy {
+            Ok((a_dxdy, b_dxdy))
+        } else {
+            Ok((b_dxdy, a_dxdy))
+        }
     }
 }
 
