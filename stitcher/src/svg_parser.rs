@@ -147,16 +147,16 @@ impl SVGParser {
         }
         //println!("whitespace devoured");
 
-        if self.cursor >= self.src.len() {
-            panic!("failed to parse");
-        }
+        assert!(self.cursor < self.src.len(), "failed to parse");
+
         let begin = self.cursor;
         // does it start with a - sign?
         if '-' == self.src[self.cursor] {
             self.cursor += 1;
-            if self.cursor >= self.src.len() {
-                panic!("bare - where I expected a number");
-            }
+            assert!(
+                self.cursor < self.src.len(),
+                "bare - where I expected a number"
+            );
         }
         //println!("did I see a -?");
         // parse the stuff before the decimal point
@@ -227,9 +227,7 @@ impl SVGParser {
                 break;
             }
         }
-        if self.cursor <= begin {
-            panic!("was expecting space or ,");
-        }
+        assert!(self.cursor > begin, "was expecting space or ,");
     }
 }
 

@@ -99,6 +99,9 @@ impl CrackDirection {
     }
 }
 
+/// # Panics
+///
+/// if scalar value conversions malfunction
 #[allow(clippy::float_cmp)]
 #[must_use]
 pub fn index_to_crack(stitch_points: &[(f32, f32)], crack: Crack) -> i32 {
@@ -149,6 +152,9 @@ pub fn index_to_crack(stitch_points: &[(f32, f32)], crack: Crack) -> i32 {
     i32::try_from(stitch_points.len()).expect("wrap") - 1
 }
 
+/// # Panics
+///
+/// if scalar value conversions malfunction
 #[must_use]
 pub fn crack_stitch_points(stitch_points: &[(f32, f32)], cracks: &[Crack]) -> Vec<Vec<(f32, f32)>> {
     println!(
@@ -196,6 +202,9 @@ pub fn crack_stitch_points(stitch_points: &[(f32, f32)], cracks: &[Crack]) -> Ve
 
 //
 
+/// # Panics
+///
+/// if any of the cracks and stitch points have inconsistent balues
 pub fn audit_directions(stitch_points: &[(f32, f32)], cracks: &[Crack]) {
     //println!("stitch/crack direction audit");
     if stitch_points.len() >= 2 {

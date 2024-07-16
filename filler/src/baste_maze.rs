@@ -28,6 +28,9 @@ impl Cell {
         }
     }
 
+    /// # Panics
+    ///
+    /// if `du` or `dv` are not in the range `-1..=1`
     pub fn register_neighbor(&mut self, du: i32, dv: i32) {
         if du == 0 {
             if dv == 1 {
@@ -185,6 +188,9 @@ impl MazeFiller {
     }
 }
 
+/// # Panics
+///
+/// if scalar value conversions malfunction
 #[must_use]
 pub fn solid_cell(img: &BoolImage, x0: usize, y0: usize, width: usize, height: usize) -> bool {
     let img_width = usize::try_from(img.width).expect("wrap");
@@ -199,6 +205,9 @@ pub fn solid_cell(img: &BoolImage, x0: usize, y0: usize, width: usize, height: u
     true
 }
 
+/// # Panics
+///
+/// if scalar value conversions malfunction
 #[must_use]
 pub fn find_first_solid_cell(
     img: &BoolImage,
@@ -221,6 +230,9 @@ pub fn find_first_solid_cell(
     None
 }
 
+/// # Panics
+///
+/// if scalar value conversions malfunction
 #[allow(clippy::cast_precision_loss)]
 #[allow(clippy::cast_sign_loss)]
 #[allow(clippy::cast_possible_truncation)]
@@ -310,6 +322,9 @@ pub struct BasteCanyonOptimizer<'a> {
 }
 
 impl<'a> BasteCanyonOptimizer<'a> {
+    /// # Panics
+    ///
+    /// if scalar value conversions malfunction
     #[allow(clippy::cast_precision_loss)]
     #[allow(clippy::cast_sign_loss)]
     pub fn new(
@@ -394,6 +409,9 @@ impl<'a> BasteCanyonOptimizer<'a> {
         })
     }
 
+    /// # Panics
+    ///
+    /// if scalar value conversions malfunction
     pub fn at(&self, col: i32, row: i32) -> NearestMazeStitch {
         if col >= 0 && col < self.img.width && row >= 0 && row < self.img.height {
             self.nearest_maze_stitch[usize::try_from(row * self.img.width + col).expect("wrap")]
@@ -403,6 +421,9 @@ impl<'a> BasteCanyonOptimizer<'a> {
         }
     }
 
+    /// # Panics
+    ///
+    /// if scalar value conversions malfunction
     #[must_use]
     pub fn edgeness_at(&self, col: i32, row: i32) -> bool {
         if col >= 0 && col < self.img.width && row >= 0 && row < self.img.height {
@@ -414,6 +435,8 @@ impl<'a> BasteCanyonOptimizer<'a> {
 
     /// `maze` coordinates are in image space and must be converted to stitch space using `scale`.
     /// `exit` is in stitch space, not image space
+    /// # Panics
+    /// If the astar search finds a result with no path elements.  Is that even possible?
     #[allow(clippy::cast_precision_loss)]
     #[allow(clippy::cast_possible_truncation)]
     #[must_use]
@@ -465,7 +488,6 @@ impl<'a> BasteCanyonOptimizer<'a> {
             .collect()
     }
 
-    //#[allow(clippy::collapsible_else_if)]
     #[allow(clippy::cast_precision_loss)]
     #[allow(clippy::cast_possible_truncation)]
     #[must_use]
@@ -496,6 +518,7 @@ impl<'a> BasteCanyonOptimizer<'a> {
             .collect::<Vec<_>>()
     }
 
+    #[allow(clippy::missing_panics_doc)]
     pub fn heuristic(&self, node: (i32, i32)) -> Cost {
         if let NearestMazeStitch::Some(_, cost) = self.at(node.0, node.1) {
             cost.into()
@@ -505,6 +528,7 @@ impl<'a> BasteCanyonOptimizer<'a> {
     }
 
     #[allow(clippy::cast_precision_loss)]
+    #[allow(clippy::missing_panics_doc)]
     #[must_use]
     pub fn success(&self, node: (i32, i32)) -> bool {
         if let NearestMazeStitch::Some(idx, _) = self.at(node.0, node.1) {

@@ -17,6 +17,8 @@ pub trait SearchAborter<C> {
 
 /// If any node is reachable by more than one `start` passed to a thread, this multithreading strategy will not provide as much benefit.
 /// This code is based on the `pathfinding` crate.  I had to copy more code than I would like because some structs were private.
+/// # Panics
+/// if our algorithm has defects.
 pub fn astar_abortable<N, C, FN, IN, FH, FS, SA>(
     start: &N,
     mut successors: FN,
@@ -121,12 +123,12 @@ impl<K: Ord> Ord for SmallestCostHolder<K> {
     }
 }
 
-// #[allow(clippy::needless_collect)]
 fn reverse_path<N, V, F>(parents: &FxIndexMap<N, V>, mut parent: F, start: usize) -> Vec<N>
 where
     N: Eq + Hash + Clone,
     F: FnMut(&V) -> usize,
 {
+    // XXX replace unfold with modern idiom
     let path = itertools::unfold(start, |i| {
         parents.get_index(*i).map(|(node, value)| {
             *i = parent(value);
@@ -134,7 +136,7 @@ where
         })
     })
     .collect::<Vec<&N>>();
-    // Collecting the going through the vector is needed to revert the path because the
+    // Collecting the vector is needed to reverse the path because the
     // unfold iterator is not double-ended due to its iterative nature.
     path.into_iter().rev().cloned().collect()
 }

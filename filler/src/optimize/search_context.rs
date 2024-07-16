@@ -242,6 +242,8 @@ impl SearchContext {
         rval
     }
 
+    /// # Panics
+    /// if `win` is not `Node::A`
     pub fn node_to_plan(&self, win: Node) -> Vec<FloodStitchPlan2> {
         match win {
             Node::A(roots, plans) => self.node_to_plan_inner(&roots, plans),
@@ -319,6 +321,8 @@ impl SearchContext {
         rval
     }
 
+    /// # Panics
+    /// if any of the `plans` we traverse are None
     pub fn compact_tree_notation_root(
         root: usize,
         plans: &[Option<RegionPlanCandidate>],
@@ -531,6 +535,8 @@ impl SearchContext {
             .collect()
     }
 
+    /// # Panics
+    /// if one of the `things` we use is `None`
     pub fn maybe_add_below(
         &self,
         roots: &[usize],
@@ -582,15 +588,19 @@ impl SearchContext {
         rval
     }
 
+    /// # Panics
+    ///
+    /// if `new_parent.children` is `None`
     #[must_use]
     pub fn will_bifurcate_uncracked(
         orig_parent: &RegionPlanCandidate,
         new_parent: &RegionPlanCandidate,
     ) -> bool {
+        let new_parent_children = new_parent.children.as_option().unwrap();
         let new_first_chain_is_empty = if orig_parent.row_increasing {
-            &new_parent.children.as_option().unwrap().above
+            &new_parent_children.above
         } else {
-            &new_parent.children.as_option().unwrap().below
+            &new_parent_children.below
         }
         .is_empty();
 

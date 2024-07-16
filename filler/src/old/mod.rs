@@ -101,6 +101,9 @@ pub fn sequence_regions(
     Some((rval, orphans))
 }
 
+/// # Panics
+///
+/// if scalar value conversions malfunction
 pub fn recurse_region_sequence(
     regions: &[FloodStitchRegion],
     handled: &mut Vec<bool>,
@@ -288,6 +291,9 @@ pub fn image_to_stitches(
     );
 }
 
+/// # Panics
+///
+/// if scalar value conversions malfunction
 #[allow(clippy::cast_possible_truncation)]
 #[allow(clippy::cast_sign_loss)]
 pub fn image_to_stitches2(

@@ -437,7 +437,6 @@ pub fn scan_right(
     x - 1
 }
 
-// #[allow(clippy::needless_return)]
 pub fn skip_gap_left(
     img: &RGBImage,
     mut x: i32,
@@ -465,7 +464,6 @@ pub fn skip_gap_left(
     }
 }
 
-// #[allow(clippy::needless_return)]
 pub fn skip_gap_right(
     img: &RGBImage,
     mut x: i32,

@@ -1,5 +1,3 @@
-#![allow(clippy::missing_panics_doc)] // XXX  fix these eventually
-#![allow(clippy::missing_errors_doc)] // XXX  fix these eventually
 use filler::StitchFillPlan;
 use jni::objects::{JObject, JValue};
 use jni::{InitArgs, InitArgsBuilder, JNIEnv, JNIVersion, JavaVM};
@@ -30,6 +28,9 @@ error_from! { IMAGE, image::ImageError }
 
 //
 
+/// # Errors
+///
+/// if the JNI calls malfunction, they get propagated.
 pub fn build_simple_jvm8(classpath: &str) -> Result<JavaVM, jni::errors::Error> {
     let jvm_args = jvm8_args_with_classpath(classpath);
     let jvm: JavaVM = JavaVM::new(jvm_args)?;
@@ -37,12 +38,15 @@ pub fn build_simple_jvm8(classpath: &str) -> Result<JavaVM, jni::errors::Error> 
     Ok(jvm)
 }
 
+/// # Panics
+///
+/// if the construction of the JVM initialization arguments malfunctions
 #[must_use]
 pub fn jvm8_args_with_classpath(classpath: &str) -> InitArgs {
     InitArgsBuilder::new()
         .version(JNIVersion::V8)
         .option("-Xcheck:jni")
-        .option(&format!("-Djava.class.path={classpath}", ))
+        .option(&format!("-Djava.class.path={classpath}",))
         .option("-Djava.awt.headless=true")
         .build()
         .expect("impossible, failed to construct JVM initialization args")
@@ -50,11 +54,17 @@ pub fn jvm8_args_with_classpath(classpath: &str) -> InitArgs {
 
 //
 
+/// # Errors
+///
+/// if the JNI calls malfunction, they get propagated.
+/// # Panics
+///
+/// if scalar value conversions malfunction
 pub fn copy_from_bytearray(je: &JNIEnv, rgbs: &mut JObject) -> Result<Vec<i8>, jni::errors::Error> {
-    let blen = je.get_array_length(**rgbs)? .try_into().expect("wrap");
+    let blen = je.get_array_length(**rgbs)?.try_into().expect("wrap");
     je.exception_check()?;
     let mut rgbs3: Vec<i8> = vec![0; blen];
-    println!("byte array length = {blen}", );
+    println!("byte array length = {blen}",);
 
     je.get_byte_array_region(**rgbs, 0, &mut rgbs3)?;
     je.exception_check()?;
@@ -62,14 +72,23 @@ pub fn copy_from_bytearray(je: &JNIEnv, rgbs: &mut JObject) -> Result<Vec<i8>, j
     Ok(rgbs3)
 }
 
+/// # Errors
+///
+/// if the JNI calls malfunction, they get propagated.
+/// # Panics
+///
+/// if scalar value conversions malfunction
 pub fn copy_from_floatarray(
     je: &JNIEnv,
     src_float_array: &mut JObject,
 ) -> Result<Vec<f32>, jni::errors::Error> {
-    let blen = je.get_array_length(**src_float_array)? .try_into().expect("wrap");
+    let blen = je
+        .get_array_length(**src_float_array)?
+        .try_into()
+        .expect("wrap");
     je.exception_check()?;
     let mut float_array: Vec<f32> = vec![0.; blen];
-    println!("float array length = {blen}", );
+    println!("float array length = {blen}",);
 
     je.get_float_array_region(**src_float_array, 0, &mut float_array)?;
     je.exception_check()?;
@@ -77,6 +96,9 @@ pub fn copy_from_floatarray(
     Ok(float_array)
 }
 
+/// # Errors
+///
+/// if the JNI calls malfunction, they get propagated.
 #[allow(clippy::cast_possible_truncation)]
 pub fn convert_array_point2d_double(
     je: &JNIEnv,
@@ -89,6 +111,9 @@ pub fn convert_array_point2d_double(
     })
 }
 
+/// # Errors
+///
+/// if the JNI calls malfunction, they get propagated.
 pub fn convert_array2_point2d_double(
     je: &JNIEnv,
     stitches: &mut JObject,
@@ -96,6 +121,9 @@ pub fn convert_array2_point2d_double(
     convert_java_array(je, stitches, convert_array_point2d_double)
 }
 
+/// # Errors
+///
+/// if the JNI calls malfunction, they get propagated.
 pub fn convert_java_array<T, F>(
     je: &JNIEnv,
     array: &mut JObject,

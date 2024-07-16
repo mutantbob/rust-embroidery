@@ -1,7 +1,3 @@
-#![allow(clippy::missing_panics_doc)] // XXX  fix these eventually
-#![allow(clippy::missing_errors_doc)] // XXX  fix these eventually
-#![allow(clippy::manual_assert)] // XXX  fix these eventually
-#![allow(clippy::must_use_candidate)] // XXX  fix these eventually
 #![allow(clippy::enum_glob_use)]
 use std::convert::TryFrom;
 use std::fs::File;
@@ -14,6 +10,7 @@ use svg_parser::SVGParser;
 pub mod svg_parser;
 
 #[allow(clippy::cast_precision_loss)]
+#[must_use]
 pub fn svg_header(w: i32, h: i32) -> String {
     let header = format!(
         r#"<?xml version="1.0" encoding="UTF-8" standalone="no"?>
@@ -69,6 +66,7 @@ pub fn svg_header(w: i32, h: i32) -> String {
 }
 
 #[derive(Clone)]
+#[must_use]
 pub struct ThreadColor {
     idx: i32,
     r: u8,
@@ -88,6 +86,7 @@ impl ThreadColor {
         }
     }
 
+    #[must_use]
     pub fn csv_vec(&self, i: i32) -> Vec<String> {
         vec![
             String::from("$"),
@@ -100,6 +99,7 @@ impl ThreadColor {
         ]
     }
 
+    #[must_use]
     pub fn as_hex(&self) -> String {
         format!("#{:02x}{:02x}{:02x}", self.r, self.g, self.b)
     }
@@ -109,8 +109,14 @@ impl ThreadColor {
 //
 
 pub trait StitchSink {
+    /// # Errors
+    ///
+    /// if the file I/O calls malfunction, they get propagated.
     fn stitch(&mut self, xy: (f32, f32)) -> Result<(), Error>;
 
+    /// # Errors
+    ///
+    /// if the file I/O calls malfunction, they get propagated.
     fn stitch_multi_iter<I>(&mut self, stitches: I, trim_first: bool) -> Result<(), Error>
     where
         I: IntoIterator<Item = (f32, f32)>,
@@ -129,12 +135,24 @@ pub trait StitchSink {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// if the file I/O calls malfunction, they get propagated.
     fn jump(&mut self, xy: (f32, f32)) -> Result<(), Error>;
 
+    /// # Errors
+    ///
+    /// if the file I/O calls malfunction, they get propagated.
     fn trim(&mut self, xy: (f32, f32)) -> Result<(), Error>;
 
+    /// # Errors
+    ///
+    /// if the file I/O calls malfunction, they get propagated.
     fn next_color(&mut self) -> Result<(), Error>;
 
+    /// # Errors
+    ///
+    /// if the file I/O calls malfunction, they get propagated.
     fn finish(&mut self) -> Result<(), Error>;
 }
 
@@ -158,11 +176,17 @@ pub struct EmbroideryStitcher {
 }
 
 impl EmbroideryStitcher {
+    /// # Errors
+    ///
+    /// if the file I/O calls malfunction, they get propagated.
+    /// # Panics
+    ///
+    /// if scalar value conversions malfunction
     pub fn new(
         colors: Vec<ThreadColor>,
         csv_fname: &str,
     ) -> Result<EmbroideryStitcher, std::io::Error> {
-        maybe_make_parent(csv_fname);
+        maybe_make_parent(csv_fname)?;
         let mut f = File::create(csv_fname)?;
 
         f.write_all(EmbroideryStitcher::csv_header().as_bytes())?;
@@ -197,6 +221,7 @@ impl EmbroideryStitcher {
         Ok(rval)
     }
 
+    #[must_use]
     pub fn csv_header() -> &'static str {
         r##""#","Embroidermodder 2 CSV Embroidery File"
 "#","http://embroidermodder.github.io"
@@ -219,6 +244,9 @@ impl EmbroideryStitcher {
 "##
     }
 
+    /// # Errors
+    ///
+    /// if the file I/O calls malfunction, they get propagated.
     pub fn set_svg_auto(&mut self) -> Result<(), Error> {
         if self.csv_fname.to_ascii_lowercase().ends_with(".csv") {
             let len = self.csv_fname.len();
@@ -233,6 +261,9 @@ impl EmbroideryStitcher {
         }
     }
 
+    /// # Errors
+    ///
+    /// if the file I/O calls malfunction, they get propagated.
     pub fn set_svg(&mut self, fname: &str) -> Result<(), Error> {
         self.svg_fname = Some(String::from(fname));
         let mut fh = File::create(fname)?;
@@ -245,13 +276,22 @@ impl EmbroideryStitcher {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// if the file I/O calls malfunction, they get propagated.
     pub fn maybe_close_svg(&mut self) -> Result<(), Error> {
         self.maybe_emit_svg_path()?;
 
         let mut wipe = false;
         if let Ok(ref mut fh) = self.svg_stream {
             fh.write_all(b"</g>\n</svg>\n")?;
-            println!("wrote {}", self.svg_fname.as_ref().unwrap());
+            println!(
+                "wrote {}",
+                match self.svg_fname.as_ref() {
+                    Some(x) => x,
+                    None => "?*?",
+                }
+            );
             wipe = true;
         }
         if wipe {
@@ -261,6 +301,11 @@ impl EmbroideryStitcher {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// if the file I/O calls malfunction, they get propagated.
+    /// # Panics
+    /// if we run out of colors
     pub fn maybe_emit_svg_path(&mut self) -> Result<(), Error> {
         if let Ok(ref mut fh) = self.svg_stream {
             assert!(
@@ -280,6 +325,9 @@ impl EmbroideryStitcher {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// if the file I/O calls malfunction, they get propagated.
     pub fn output_csv(
         &mut self,
         cmd: &str,
@@ -295,6 +343,9 @@ impl EmbroideryStitcher {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// if the file I/O calls malfunction, they get propagated.
     pub fn output_csv_(&mut self, elements: Vec<String>) -> Result<(), Error> {
         let mut quoted = Vec::new();
         for s in elements {
@@ -307,6 +358,9 @@ impl EmbroideryStitcher {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// if the file I/O calls malfunction, they get propagated.
     pub fn stitch_svg_path(
         &mut self,
         map: &dyn Fn((f32, f32)) -> (f32, f32),
@@ -376,13 +430,13 @@ impl StitchSink for EmbroideryStitcher {
         self.maybe_emit_svg_path()?;
         self.color_index += 1;
 
-        if self.color_index >= self.colors.len() {
-            panic!(
-                "not enough thread colors {} >= {}",
-                self.color_index,
-                self.colors.len()
-            );
-        }
+        assert!(
+            self.color_index < self.colors.len(),
+            "not enough thread colors {} >= {}",
+            self.color_index,
+            self.colors.len()
+        );
+
         println!("color {} < {}", self.color_index, self.colors.len());
 
         Ok(())
@@ -413,6 +467,7 @@ impl Drop for EmbroideryStitcher {
 //
 
 #[allow(non_snake_case)]
+#[must_use]
 pub fn L2(a: (f32, f32), b: (f32, f32)) -> f32 {
     let dx = a.0 - b.0;
     let dy = a.1 - b.1;
@@ -421,6 +476,7 @@ pub fn L2(a: (f32, f32), b: (f32, f32)) -> f32 {
 
 type Transform2D = dyn Fn((f32, f32)) -> (f32, f32);
 
+#[must_use]
 pub struct RotatedStitcher {
     pub base: EmbroideryStitcher,
     pub xform: Box<Transform2D>,
@@ -439,6 +495,8 @@ impl RotatedStitcher {
         }
     }
 
+    /// # Panics
+    /// if `self.alpha.is_none()` or `self.beta.is_none()`
     pub fn debug_report(&self) {
         println!(
             "span = {} ; from {:?} to {:?}",
@@ -502,17 +560,19 @@ impl StitchSink for RotatedStitcher {
 
 //
 
-pub fn maybe_make_parent(csv_fname: &str) {
+/// # Errors
+///
+/// if the file I/O calls malfunction, they get propagated.
+pub fn maybe_make_parent(csv_fname: &str) -> Result<(), std::io::Error> {
     if let Some(dir) = std::path::Path::new(csv_fname).parent() {
         if !dir.exists() {
             print!("creating ");
-            std::io::stdout()
-                .write_all(dir.as_os_str().as_bytes())
-                .unwrap();
+            std::io::stdout().write_all(dir.as_os_str().as_bytes())?;
             println!();
-            std::fs::create_dir_all(dir).unwrap();
+            std::fs::create_dir_all(dir)?;
         }
     }
+    Ok(())
 }
 
 #[cfg(test)]

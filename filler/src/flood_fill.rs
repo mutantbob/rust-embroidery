@@ -20,6 +20,9 @@ pub struct FloodStitchRegion {
 impl FloodStitchRegion {
     /// the row coordinates in the runs argument are assumed to be monotonically increasing by 1.
     /// To provide otherwise is garbage.
+    /// # Panics
+    ///
+    /// if scalar value conversions malfunction
     pub fn new(runs: &[PixelRun]) -> FloodStitchRegion {
         let row1 = runs[0].row;
         let row2 = runs[runs.len() - 1].row;
@@ -50,6 +53,9 @@ impl FloodStitchRegion {
         )
     }
 
+    /// # Panics
+    ///
+    /// if scalar value conversions malfunction
     #[must_use]
     pub fn left_to_right_for_other(
         &self,

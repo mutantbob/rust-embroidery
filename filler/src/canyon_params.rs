@@ -81,18 +81,17 @@ impl CanyonParams {
             }
         }
 
-        for i in 0..point_list.len() {
-            assert!(
-                !point_list[i].0.is_nan(),
-                "NaN at [{}/{}].0",
-                i,
-                point_list.len()
-            );
-
-            assert!(!point_list[i].1.is_nan(), "NaN at [{}].1", i);
-        }
+        Self::explode_if_nan(&point_list);
 
         StitchTreeNode::Canyon(point_list)
+    }
+
+    fn explode_if_nan<'a>(point_list: impl IntoIterator<Item = &'a (f32, f32)>) {
+        for (i, point) in point_list.into_iter().enumerate() {
+            assert!(!point.0.is_nan(), "NaN at [{}].0", i);
+
+            assert!(!point.1.is_nan(), "NaN at [{}].1", i);
+        }
     }
 
     /// is `start_xy.x` outside the bounds of `plan.x_spans[row2]`
@@ -126,7 +125,10 @@ impl CanyonParams {
         }
     }
 
-    // #[allow(clippy::needless_return)]
+    /// # Panics
+    ///
+    /// if scalar value conversions malfunction.
+    /// Or if our algorithms malfunction.
     #[allow(clippy::cast_possible_truncation)]
     #[allow(clippy::cast_sign_loss)]
     #[allow(clippy::cast_precision_loss)]
@@ -262,7 +264,9 @@ impl CanyonParams {
     }
 
     /// Find a route from `start_x` to the top of the region
-    //#[allow(clippy::needless_return)]
+    /// # Panics
+    ///
+    /// if scalar value conversions malfunction
     #[allow(clippy::cast_possible_truncation)]
     pub fn one_pass_decreasing<D>(
         &self,
@@ -338,7 +342,6 @@ impl CanyonParams {
         }
     }
 
-    // #[allow(clippy::needless_return)]
     fn handle_tail(
         &self,
         start_xy: (f32, f32),
@@ -364,6 +367,9 @@ impl CanyonParams {
         }
     }
 
+    /// # Panics
+    ///
+    /// if scalar value conversions malfunction
     #[allow(clippy::cast_possible_truncation)]
     #[must_use]
     pub fn point_in_region(

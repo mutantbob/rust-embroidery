@@ -77,7 +77,10 @@ impl CanyonGeometry {
     }
 
     /// return a `CanyonGeometry` with the spans from `self` at the beginning, and spans from `region` at the end
-    // #[allow(clippy::collapsible_if)]
+    /// # Panics
+    ///
+    /// if the `next_region` does not have the right geometry to be concatenated.
+    /// if scalar value conversions malfunction
     pub fn concatenated(
         &self,
         next_region: &FloodStitchRegion,
@@ -115,6 +118,9 @@ impl CanyonGeometry {
     }
 
     /// return a `CanyonGeometry` with the spans from `region` in the beginnning, and the spans from `self` at the end
+    /// # Panics
+    /// if the two regions aren't adjacent.
+    /// if the two regions are oriented incorrectly.
     #[allow(clippy::collapsible_if)]
     pub fn preconcatenated(
         &self,
@@ -152,6 +158,9 @@ impl CanyonGeometry {
         left_to_right_for_row(row, self.row_increasing, self.row0_left_to_right)
     }
 
+    /// # Panics
+    ///
+    /// if scalar value conversions malfunction
     #[allow(clippy::cast_precision_loss)]
     #[must_use]
     pub fn first_stitch_point<F>(&self, y_mapping: F, x_scale: f32) -> (f32, f32)
@@ -344,6 +353,9 @@ pub enum CanyonGeometryPlus {
 }
 
 impl CanyonGeometryPlus {
+    /// # Panics
+    ///
+    /// if scalar value conversions malfunction
     #[must_use]
     pub fn simple_summary(&self) -> String {
         match &self {
@@ -519,6 +531,9 @@ impl CanyonPrelude {
         }
     }
 
+    /// # Panics
+    ///
+    /// if scalar value conversions malfunction
     #[must_use]
     pub fn incompatible(&self, plan: &FloodStitchPlan) -> bool {
         if let CanyonGeometryPlus::Complex(_, geom) = &self.canyon_pre {

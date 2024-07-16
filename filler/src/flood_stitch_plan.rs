@@ -178,6 +178,9 @@ impl<'a> IntoIterator for &'a StitchTree {
 
 //
 
+/// # Panics
+///
+/// if any of the row spans are backwards
 pub fn assert_increasing_minx(ideas: &[FloodStitchIdea], anchor_row: i32) {
     fn relevant_span(other: &FloodStitchIdea, anchor_row: i32) -> (i32, i32) {
         let subrow = if other.region.min_row < anchor_row {
@@ -556,6 +559,9 @@ impl FloodStitchPlan {
         rval
     }
 
+    /// # Panics
+    ///
+    /// if scalar value conversions malfunction
     #[allow(clippy::cast_precision_loss)]
     pub fn first_stitch_point<F>(&self, y_mapping: F, x_scale: f32) -> (f32, f32)
     where
@@ -581,6 +587,9 @@ impl FloodStitchPlan {
         (x, y)
     }
 
+    /// # Panics
+    ///
+    /// if scalar value conversions malfunction
     pub fn cracked_runs_for_row(
         &self,
         subrow: usize,
@@ -612,7 +621,10 @@ impl FloodStitchPlan {
         cracks.finish(&first_row_points, l2r)
     }
 
-    // #[allow(clippy::collapsible_if)]
+    /// # Panics
+    ///
+    /// if subrow does not correspond to the first or last row.
+    /// if scalar value conversions malfunction.
     #[allow(clippy::cast_precision_loss)]
     pub fn cracks_for_row(
         &self,
@@ -806,6 +818,9 @@ impl FloodStitchPlan {
         StitchTreeNode::Plain(point_list)
     }
 
+    /// # Panics
+    ///
+    /// if scalar value conversions malfunction
     #[allow(clippy::cast_precision_loss)]
     pub fn stitch_a_row(
         &self,
@@ -839,6 +854,9 @@ pub fn spans_touching(before: &FloodStitchRegion, after: &FloodStitchRegion) -> 
     max(first_after.0, last_before.0) <= min(first_after.1, last_before.1)
 }
 
+/// # Panics
+///
+/// if scalar value conversions malfunction
 #[must_use]
 pub fn touching(before: &FloodStitchRegion, after: &FloodStitchRegion) -> bool {
     before.min_row + i32::try_from(before.row_count).expect("wrap") == after.min_row
