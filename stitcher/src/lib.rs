@@ -68,6 +68,7 @@ pub fn svg_header(w: i32, h: i32) -> String {
 #[derive(Clone)]
 #[must_use]
 pub struct ThreadColor {
+    #[allow(dead_code)]
     idx: i32,
     r: u8,
     g: u8,
