@@ -1,3 +1,4 @@
+pub use crate::jni;
 use crate::rotated;
 use jni::objects::JObject;
 use jni_boilerplate::{jni_constructor, jni_field, jni_instance_method};

@@ -1,7 +1,14 @@
+//! It may be easier to ensure you are using a compatible JNI crate if you
+//! ```
+//! use embroidery_svg::jni;
+//! ```
+//! in your `main.rs` than depend on `jni` in your `Cargo.toml`
+
 use jni::errors::Error;
 use jni::objects::{AutoLocal, JClass, JObject, JValue};
 use jni::JNIEnv;
 use jni_boilerplate::{jni_constructor, jni_field, jni_instance_method, jni_static_method};
+pub use jni_boilerplate_helper::jni;
 use jni_boilerplate_helper::{
     convert_iterable_to_rust_vec, jni_wrapper_cliche_impl, jni_wrapper_cliche_impl_T, wrap_jobject,
     ConvertJValueToRust, ConvertRustToJValue, JavaConstructible, JavaSignatureFor,
