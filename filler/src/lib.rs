@@ -24,6 +24,7 @@ pub mod canyon_params;
 pub mod cracked_row;
 pub mod flood_fill;
 pub mod flood_stitch_plan;
+#[cfg(feature = "old")]
 pub mod old;
 pub mod optimize;
 pub mod pixel_run;

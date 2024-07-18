@@ -856,12 +856,11 @@ mod test {
             assert_eq!(s2.successors[1].tag, 1);
 
             let row_increasing = true;
-            let plan2 = s2.clone().into_plan(
-                stitch_idea
+            let confused = false
+                && stitch_idea
                     .region
-                    .left_to_right_for_other(true, row_increasing, &s2.region),
-                row_increasing,
-            );
+                    .left_to_right_for_other(true, row_increasing, &s2.region);
+            let plan2 = s2.clone().into_plan(confused, row_increasing);
             assert_eq!(plan2.row_left_to_right(0), false);
         }
 

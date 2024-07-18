@@ -53,10 +53,12 @@ impl FloodStitchRegion {
         )
     }
 
+    /// This seems to only be used in a malfunctioning unit test, and this module is old.
     /// # Panics
     ///
     /// if scalar value conversions malfunction
     #[must_use]
+    #[deprecated]
     pub fn left_to_right_for_other(
         &self,
         my_row0_l2r: bool,

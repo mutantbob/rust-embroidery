@@ -198,8 +198,8 @@ mod test {
     where
         S: BuildHasher,
     {
-        let hash1 = make_hash::<CostKey, CostKey, S>(hash_builder, k1);
-        let hash2 = make_hash::<RefCostKey, RefCostKey, S>(hash_builder, k2);
+        let hash1 = make_hash::<CostKey, S>(hash_builder, k1);
+        let hash2 = make_hash::<RefCostKey, S>(hash_builder, k2);
         assert_eq!(hash1, hash2)
     }
 
