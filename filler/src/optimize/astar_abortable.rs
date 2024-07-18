@@ -123,22 +123,29 @@ impl<K: Ord> Ord for SmallestCostHolder<K> {
     }
 }
 
-fn reverse_path<N, V, F>(parents: &FxIndexMap<N, V>, mut parent: F, start: usize) -> Vec<N>
+fn forward_path<'a, N, V, F>(
+    parents: &'a FxIndexMap<N, V>,
+    mut parent: F,
+    start: usize,
+) -> impl Iterator<Item = &'a N>
+where
+    N: Eq + Hash + Clone,
+    F: FnMut(&V) -> usize + 'a,
+{
+    let mut cursor = start;
+    std::iter::from_fn(move || {
+        parents.get_index(cursor).map(|(node, value)| {
+            cursor = parent(value);
+            node
+        })
+    })
+}
+
+fn reverse_path<N, V, F>(parents: &FxIndexMap<N, V>, parent: F, start: usize) -> Vec<N>
 where
     N: Eq + Hash + Clone,
     F: FnMut(&V) -> usize,
 {
-    let path = {
-        let mut cursor = start;
-        std::iter::from_fn(|| {
-            parents.get_index(cursor).map(|(node, value)| {
-                cursor = parent(value);
-                node
-            })
-        })
-            .collect::<Vec<&N>>()
-    } ;
-    // Collecting the vector is needed to reverse the path because the
-    // unfold iterator is not double-ended due to its iterative nature.
+    let path = forward_path(parents, parent, start).collect::<Vec<_>>();
     path.into_iter().rev().cloned().collect()
 }
