@@ -248,9 +248,12 @@ impl FloodStitchIdea {
         };
         //println!(" crack: top row {} goes from {} to {}", row, span.0, span.1);
 
-        println!(
+        log::debug!(
             " crack = {} for plan tag={:?}; row{:?}; right_side={:?}",
-            col, self.tag, row, right_side
+            col,
+            self.tag,
+            row,
+            right_side
         );
         (x_mapping(col), dir)
     }
@@ -323,9 +326,13 @@ impl FloodStitchPlan {
         };
         //println!(" crack: top row {} goes from {} to {}", row, span.0, span.1);
 
-        println!(
+        log::debug!(
             " crack = {} for plan tag={:?}; row{:?}; l2r={:?}, row_increasing={}",
-            col, self.tag, row, l2r, self.row_increasing
+            col,
+            self.tag,
+            row,
+            l2r,
+            self.row_increasing
         );
         (x_mapping(col), dir)
     }
@@ -354,9 +361,12 @@ impl FloodStitchPlan {
     where
         D: CanyonDiagnostic,
     {
-        println!(
+        log::debug!(
             "stitch_(\n    {:?},\n     {}, {:?}, ) for {}",
-            plan, x_scale, canyon_pre, self.tag
+            plan,
+            x_scale,
+            canyon_pre,
+            self.tag
         );
 
         let nodes: Vec<StitchTreeNode> = if self.row_increasing {

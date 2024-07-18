@@ -11,13 +11,14 @@ embroidery-stitcher = { path = "../stitcher" }
 pathfinding = "2.0.4"
 assert_approx_eq = "1.1.0"
 
-sha2 = { version="*", optional=true}
-hashbrown = {version="0.11.2", features=["raw"]}
-num-traits="*"
+sha2 = { version = "*", optional = true }
+hashbrown = { version = "0.11.2", features = ["raw"] }
+num-traits = "*"
 indexmap = "1.7.0"
 rustc-hash = "*"
 itertools = "*"
 atomic_float = "*"
+log = "0.4.22"
 
 [features]
-canyon-debug=["sha2"]
+canyon-debug = ["sha2"]

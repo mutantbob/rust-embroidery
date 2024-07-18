@@ -157,7 +157,7 @@ pub fn index_to_crack(stitch_points: &[(f32, f32)], crack: Crack) -> i32 {
 /// if scalar value conversions malfunction
 #[must_use]
 pub fn crack_stitch_points(stitch_points: &[(f32, f32)], cracks: &[Crack]) -> Vec<Vec<(f32, f32)>> {
-    println!(
+    log::debug!(
         "crack_stitch_points([{}], [{}])",
         stitch_points.len(),
         cracks.len()

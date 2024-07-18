@@ -122,9 +122,7 @@ impl RegionAssembler {
     pub fn assemble_regions(hr: Vec<PixelRun>) -> Vec<FloodStitchRegion> {
         //println!("assemble_regions({:?})", &hr);
         let rval = RegionAssembler::new(hr).assemble_regions_(&None);
-        if false {
-            println!("assemble_regions() = {:?}", &rval);
-        }
+        log::debug!("assemble_regions() = {:?}", &rval);
         rval
     }
 

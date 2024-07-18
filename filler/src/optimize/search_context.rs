@@ -295,9 +295,7 @@ impl SearchContext {
             }
             Node::Illegal => vec![],
         };
-        if false {
-            println!("}}");
-        }
+        // log::debug!("}}");
 
         rval
     }
@@ -909,9 +907,7 @@ impl SearchContext {
 
         //let tgt = plans[region_of_interest].as_mut().unwrap();
         let rval = replacement_above;
-        if false {
-            println!("sorted {rval:#?}",);
-        }
+        log::debug!("sorted {rval:#?}",);
         rval
     }
 
@@ -948,14 +944,12 @@ impl SearchContext {
         if let Some(above) = above {
             for (i, child_region) in above.iter().enumerate() {
                 if !plans[*child_region].as_ref().unwrap().row_increasing {
-                    if false {
-                        println!(
-                            "above[{}/{}] reject illegal stitch-out; parent.row_increasing {}",
-                            i,
-                            curr_plan.children.as_option().unwrap().above.len(),
-                            curr_plan.row_increasing
-                        );
-                    }
+                    log::debug!(
+                        "above[{}/{}] reject illegal stitch-out; parent.row_increasing {}",
+                        i,
+                        curr_plan.children.as_option().unwrap().above.len(),
+                        curr_plan.row_increasing
+                    );
                     return false;
                 }
             }
@@ -977,14 +971,12 @@ impl SearchContext {
         if let Some(below) = below {
             for (i, child_region) in below.iter().enumerate() {
                 if plans[*child_region].as_ref().unwrap().row_increasing {
-                    if false {
-                        println!(
-                            "below[{}/{}] reject illegal stitch-out; parent.row_increasing {}",
-                            i,
-                            curr_plan.children.as_option().unwrap().below.len(),
-                            curr_plan.row_increasing
-                        );
-                    }
+                    log::debug!(
+                        "below[{}/{}] reject illegal stitch-out; parent.row_increasing {}",
+                        i,
+                        curr_plan.children.as_option().unwrap().below.len(),
+                        curr_plan.row_increasing
+                    );
                     return false;
                 }
             }

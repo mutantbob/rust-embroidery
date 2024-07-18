@@ -814,12 +814,12 @@ impl FloodStitchPlan2 {
                 };
 
             if ignore_tail {
-                println!(
+                log::debug!(
                     "ignoring final redundant stitch of last crack for {}",
                     self.tag
                 );
             } else {
-                println!(
+                log::debug!(
                     "crack final stitches [{}..] of {}",
                     prev_cursor,
                     first_row_points.len()

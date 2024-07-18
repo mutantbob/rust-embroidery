@@ -3056,9 +3056,7 @@ fn test_covid_sequencing() {
         _ => panic!("stitch optimize result is void ?"),
     };
 
-    if false {
-        println!("plan {:#?}", plan)
-    }
+    log::debug!("plan {:#?}", plan);
 }
 */
 
