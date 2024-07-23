@@ -2866,7 +2866,7 @@ fn test_problem_1() {
     //
 
     if true {
-        let cost1: f32 = ctx.cost_for_node(&win).into();
+        let _cost1: f32 = ctx.cost_for_node(&win).into();
     }
 
     //

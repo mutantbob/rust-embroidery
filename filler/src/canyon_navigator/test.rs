@@ -553,7 +553,7 @@ fn test_problem_2() -> Result<(), std::io::Error> {
 
     let mut narrator = Narrator::new("/tmp/test_problem_2.txt");
 
-    params.calculate_run(start_xy, &geom, &mut narrator, &mut NoCanyonDiagram::new());
+    let _ = params.calculate_run(start_xy, &geom, &mut narrator, &mut NoCanyonDiagram::new());
 
     Ok(())
 }
@@ -600,7 +600,7 @@ fn test_problem_3() -> Result<(), std::io::Error> {
 
     let mut narrator = Narrator::new("/tmp/test_problem_3.txt");
 
-    params.calculate_run(start, &geom, &mut narrator, &mut NoCanyonDiagram::new());
+    let _ = params.calculate_run(start, &geom, &mut narrator, &mut NoCanyonDiagram::new());
 
     Ok(())
 }
@@ -772,7 +772,7 @@ fn test_canyon_geometry_stitch() {
     let x_scale = 0.1;
     let (x1, y1) = canyon_pre.first_stitch_point(|row| -y_scale * row as f32, x_scale);
 
-    let col = fsp.first_stitch_col();
+    let _col = fsp.first_stitch_col();
 
     let tree = fsp.stitch(
         CanyonGeometryPlus::None,

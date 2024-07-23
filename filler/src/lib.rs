@@ -13,8 +13,8 @@ use optimize::optimize_stitches;
 use std::convert::TryFrom;
 use std::fs::File;
 use std::io::{ErrorKind, Write};
-#[cfg(not(feature = "canyon-debug"))]
-use svg_diag::SVGCanyonDiagram;
+// #[cfg(not(feature = "canyon-debug"))]
+// use svg_diag::SVGCanyonDiagram;
 
 pub mod baste_maze;
 #[cfg(feature = "canyon-debug")]
@@ -68,7 +68,7 @@ where
 ///
 pub fn bean_stitch_point_list(
     es: &mut EmbroideryStitcher,
-    point_list: &mut [(f32, f32)],
+    point_list: &[(f32, f32)],
 ) -> Result<(), std::io::Error> {
     let prelude = vec![2, 1];
     let pattern = vec![0, 1, 0];
@@ -85,7 +85,7 @@ pub fn bean_stitch_point_list(
 /// if some scalar conversions fail
 pub fn stitch_point_list_pattern(
     es: &mut EmbroideryStitcher,
-    point_list: &mut [(f32, f32)],
+    point_list: &[(f32, f32)],
     prelude: &[usize],
     pattern: &[usize],
     epilogue: &[i32],
