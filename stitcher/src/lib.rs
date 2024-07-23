@@ -29,7 +29,7 @@ pub fn svg_header(w: i32, h: i32) -> String {
 "#,
     );
 
-    let win_w = 1200;
+    let win_w = 1600;
     let win_h = 800;
     let ui_pixels = (625, 220); // this compensates for the pixels consumed by the inkscape UI
     let dots_per_mm = 96. / 25.4;
