@@ -1,4 +1,4 @@
-use filler::{quantize_up, StitchFillPlan};
+use filler::{quantize_up, stitch_horiz_run2, StitchFillPlan};
 
 #[allow(clippy::too_many_arguments)]
 #[allow(clippy::module_name_repetitions)]
@@ -209,50 +209,6 @@ fn stitch_horiz_run(
     }
     if stitch_last {
         stitch_points.push((end_x, y));
-    }
-}
-
-#[allow(clippy::float_cmp)]
-fn stitch_horiz_run2(
-    stitch_points: &mut Vec<(f32, f32)>,
-    start_x: f32,
-    end_x: f32,
-    row: i32,
-    plan: &StitchFillPlan,
-    stitch_first: bool,
-    stitch_last: bool,
-) {
-    let y = plan.y_for_row(row);
-    if end_x > start_x {
-        let mut col = plan.next_col_after_x(row, start_x);
-        let mut x = plan.x_for_pos(row, col);
-        if stitch_first && start_x < x {
-            stitch_points.push((start_x, y));
-        }
-        while x < end_x {
-            stitch_points.push((x, y));
-
-            col += 1;
-            x = plan.x_for_pos(row, col);
-        }
-        if x == end_x || stitch_last && x > end_x {
-            stitch_points.push((end_x, y));
-        }
-    } else {
-        let mut col = plan.prev_col_before_x(row, start_x);
-        let mut x = plan.x_for_pos(row, col);
-        if stitch_first && start_x > x {
-            stitch_points.push((start_x, y));
-        }
-        while x > end_x {
-            stitch_points.push((x, y));
-
-            col -= 1;
-            x = plan.x_for_pos(row, col);
-        }
-        if x == end_x || stitch_last && end_x > x {
-            stitch_points.push((end_x, y));
-        }
     }
 }
 
