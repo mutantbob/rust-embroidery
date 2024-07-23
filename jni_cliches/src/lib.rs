@@ -27,6 +27,30 @@ error_from! { JNI, jni::errors::Error }
 error_from! { IMAGE, image::ImageError }
 
 //
+//
+//
+
+pub fn replace_repo(src: &str) -> String {
+    let home = std::env::var("HOME").expect("missing HOME environment variable");
+    let repo = format!("{home}/.m2/repository");
+    src.replace("\"$REPO\"", &repo)
+}
+
+pub fn build_batik_jvm() -> Result<JavaVM, jni::errors::Error> {
+    build_simple_jvm8(&heinous_classpath())
+}
+
+fn heinous_classpath() -> String {
+    let x = include_bytes!("../batik-classpath.txt");
+    let x = &x[0..x.len() - 1];
+    let class_path = String::from_utf8(x.to_vec()).unwrap();
+    let rval = replace_repo(&class_path);
+    println!("{}", rval);
+
+    rval
+}
+
+//
 
 /// # Errors
 ///
