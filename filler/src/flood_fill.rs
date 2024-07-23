@@ -317,8 +317,10 @@ pub mod test {
     pub fn dump_stitches(node: StitchTreeNode) -> Result<(), std::io::Error> {
         use embroidery_stitcher::ThreadColor;
 
-        let mut es =
-            EmbroideryStitcher::new(vec![ThreadColor::new(1, 0, 0, 255, "blue")], "/tmp/x.csv")?;
+        let mut es = EmbroideryStitcher::new(
+            vec![ThreadColor::new(1, 0, 0, 255, "blue")],
+            "/tmp/fftest.csv",
+        )?;
         let _ = es.set_svg_auto();
 
         es.stitch_multi_iter(node, false)

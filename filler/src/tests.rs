@@ -241,7 +241,7 @@ pub fn dump_stitches<I>(node: I)
 where
     I: IntoIterator<Item = (f32, f32)>,
 {
-    let basename = "/tmp/x";
+    let basename = "/tmp/fftest";
     dump_stitches_(node, basename)
         .unwrap_or_else(|e| panic!("failed to save to {}\n{}", basename, e));
 }
