@@ -22,4 +22,3 @@ log = "0.4.22"
 
 [features]
 canyon-debug = ["sha2"]
-old = []
