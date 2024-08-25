@@ -1,5 +1,7 @@
 use filler::StitchFillPlan;
-use jni::objects::{JObject, JValue};
+pub use jni;
+use jni::errors::{StartJvmError, StartJvmResult};
+use jni::objects::{JByteArray, JFloatArray, JObject, JObjectArray, JValueOwned};
 use jni::{InitArgs, InitArgsBuilder, JNIEnv, JNIVersion, JavaVM};
 use std::convert::TryInto;
 
@@ -10,6 +12,7 @@ pub enum ErrorPile {
     IO(std::io::Error),
     JNI(jni::errors::Error),
     IMAGE(image::ImageError),
+    JSTART(StartJvmError),
 }
 
 macro_rules! error_from {
@@ -25,6 +28,7 @@ macro_rules! error_from {
 error_from! { IO, std::io::Error }
 error_from! { JNI, jni::errors::Error }
 error_from! { IMAGE, image::ImageError }
+error_from! { JSTART, StartJvmError }
 
 //
 //
@@ -36,7 +40,7 @@ pub fn replace_repo(src: &str) -> String {
     src.replace("\"$REPO\"", &repo)
 }
 
-pub fn build_batik_jvm() -> Result<JavaVM, jni::errors::Error> {
+pub fn build_batik_jvm() -> StartJvmResult<JavaVM> {
     build_simple_jvm8(&heinous_classpath())
 }
 
@@ -55,7 +59,7 @@ fn heinous_classpath() -> String {
 /// # Errors
 ///
 /// if the JNI calls malfunction, they get propagated.
-pub fn build_simple_jvm8(classpath: &str) -> Result<JavaVM, jni::errors::Error> {
+pub fn build_simple_jvm8(classpath: &str) -> StartJvmResult<JavaVM> {
     let jvm_args = jvm8_args_with_classpath(classpath);
     let jvm: JavaVM = JavaVM::new(jvm_args)?;
 
@@ -67,10 +71,11 @@ pub fn build_simple_jvm8(classpath: &str) -> Result<JavaVM, jni::errors::Error> 
 /// if the construction of the JVM initialization arguments malfunctions
 #[must_use]
 pub fn jvm8_args_with_classpath(classpath: &str) -> InitArgs {
+    let java_class_path = format!("-Djava.class.path={classpath}",);
     InitArgsBuilder::new()
         .version(JNIVersion::V8)
         .option("-Xcheck:jni")
-        .option(&format!("-Djava.class.path={classpath}",))
+        .option(java_class_path)
         .option("-Djava.awt.headless=true")
         .build()
         .expect("impossible, failed to construct JVM initialization args")
@@ -84,13 +89,13 @@ pub fn jvm8_args_with_classpath(classpath: &str) -> InitArgs {
 /// # Panics
 ///
 /// if scalar value conversions malfunction
-pub fn copy_from_bytearray(je: &JNIEnv, rgbs: &mut JObject) -> Result<Vec<i8>, jni::errors::Error> {
-    let blen = je.get_array_length(**rgbs)?.try_into().expect("wrap");
+pub fn copy_from_bytearray(je: &JNIEnv, rgbs: &JByteArray) -> Result<Vec<i8>, jni::errors::Error> {
+    let blen = je.get_array_length(rgbs)?.try_into().expect("wrap");
     je.exception_check()?;
     let mut rgbs3: Vec<i8> = vec![0; blen];
     println!("byte array length = {blen}",);
 
-    je.get_byte_array_region(**rgbs, 0, &mut rgbs3)?;
+    je.get_byte_array_region(rgbs, 0, &mut rgbs3)?;
     je.exception_check()?;
 
     Ok(rgbs3)
@@ -104,17 +109,17 @@ pub fn copy_from_bytearray(je: &JNIEnv, rgbs: &mut JObject) -> Result<Vec<i8>, j
 /// if scalar value conversions malfunction
 pub fn copy_from_floatarray(
     je: &JNIEnv,
-    src_float_array: &mut JObject,
+    src_float_array: &mut JFloatArray,
 ) -> Result<Vec<f32>, jni::errors::Error> {
     let blen = je
-        .get_array_length(**src_float_array)?
+        .get_array_length(src_float_array)?
         .try_into()
         .expect("wrap");
     je.exception_check()?;
     let mut float_array: Vec<f32> = vec![0.; blen];
     println!("float array length = {blen}",);
 
-    je.get_float_array_region(**src_float_array, 0, &mut float_array)?;
+    je.get_float_array_region(src_float_array, 0, &mut float_array)?;
     je.exception_check()?;
 
     Ok(float_array)
@@ -125,12 +130,15 @@ pub fn copy_from_floatarray(
 /// if the JNI calls malfunction, they get propagated.
 #[allow(clippy::cast_possible_truncation)]
 pub fn convert_array_point2d_double(
-    je: &JNIEnv,
-    stitches: &mut JObject,
+    je: &mut JNIEnv,
+    stitches: &JObject,
 ) -> Result<Vec<(f32, f32)>, jni::errors::Error> {
-    convert_java_array(je, stitches, |je, p2d| {
-        let x: JValue = je.get_field(*p2d, "x", "D")?;
-        let y = je.get_field(*p2d, "y", "D")?;
+    let raw = stitches.as_raw();
+    let ar = unsafe { JObjectArray::from_raw(raw) }; // XXX this violates the "no other JObject" rule
+
+    convert_java_array(je, &ar, |je, p2d| {
+        let x: JValueOwned = je.get_field(&p2d, "x", "D")?;
+        let y = je.get_field(&p2d, "y", "D")?;
         Ok((x.d()? as f32, y.d()? as f32))
     })
 }
@@ -139,8 +147,8 @@ pub fn convert_array_point2d_double(
 ///
 /// if the JNI calls malfunction, they get propagated.
 pub fn convert_array2_point2d_double(
-    je: &JNIEnv,
-    stitches: &mut JObject,
+    je: &mut JNIEnv,
+    stitches: &JObjectArray,
 ) -> Result<Vec<Vec<(f32, f32)>>, jni::errors::Error> {
     convert_java_array(je, stitches, convert_array_point2d_double)
 }
@@ -149,20 +157,20 @@ pub fn convert_array2_point2d_double(
 ///
 /// if the JNI calls malfunction, they get propagated.
 pub fn convert_java_array<T, F>(
-    je: &JNIEnv,
-    array: &mut JObject,
+    je: &mut JNIEnv,
+    array: &JObjectArray,
     converter: F,
 ) -> Result<Vec<T>, jni::errors::Error>
 where
-    F: Fn(&JNIEnv, &mut JObject) -> Result<T, jni::errors::Error>,
+    F: Fn(&mut JNIEnv, &JObject) -> Result<T, jni::errors::Error>,
 {
     let mut rval: Vec<T> = Vec::new();
 
-    let len = je.get_array_length(**array)?;
+    let len = je.get_array_length(array)?;
 
     for i in 0..len {
-        let mut item = je.get_object_array_element(**array, i)?;
-        rval.push(converter(je, &mut item)?);
+        let item = je.get_object_array_element(array, i)?;
+        rval.push(converter(je, &item)?);
         je.delete_local_ref(item)?;
     }
 

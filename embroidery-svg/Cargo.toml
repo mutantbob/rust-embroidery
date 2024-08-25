@@ -1,17 +1,12 @@
 [package]
 name = "embroidery-svg"
-version = "0.1.0"
+version = "0.3.0"
 authors = ["Robert Forsman <git@thoth.purplefrog.com>"]
 edition = "2021"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
-#lazy_static="*"
 
-jni_boilerplate = {path = "../../jni_boilerplate/jni_boilerplate", features = [ "jni_0_20"]}
-jni_boilerplate_helper = {path = "../../jni_boilerplate/jni_boilerplate_helper", features = [ "jni_0_20"]}
-
-[dependencies.jni]
-version="0.20"
-features=["invocation"]
+jni_boilerplate = { version = "0.3", path = "../../jni_boilerplate/jni_boilerplate" }
+jni_boilerplate_helper = { version = "0.3", path = "../../jni_boilerplate/jni_boilerplate_helper" }

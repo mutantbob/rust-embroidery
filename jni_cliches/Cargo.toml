@@ -1,6 +1,6 @@
 [package]
 name = "jni_cliches"
-version = "0.1.0"
+version = "0.3.0"
 authors = ["Robert Forsman <git@thoth.purplefrog.com>"]
 edition = "2018"
 
@@ -9,4 +9,4 @@ edition = "2018"
 [dependencies]
 "filler" = { path = "../filler" }
 "image" = "0.21.2"
-"jni" = { version="0.20" , features= ["invocation"]}
+"jni" = { version = ">=0.21", features = ["invocation"] }

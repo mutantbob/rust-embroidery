@@ -1,6 +1,5 @@
 pub use crate::jni;
 use crate::rotated;
-use jni::objects::JObject;
 use jni_boilerplate::{jni_constructor, jni_field, jni_instance_method};
 use jni_boilerplate_helper::jni_wrapper_cliche_impl;
 use std::fmt::{Debug, Formatter};
@@ -9,7 +8,7 @@ use crate::AffineTransform;
 
 jni_wrapper_cliche_impl! { RenderTargetRect, "com/purplefrog/batikExperiment/RenderTargetRect" }
 
-impl<'a, 'b> RenderTargetRect<'a, 'b> {
+impl<'a, 'b> RenderTargetRect<'a> {
     // width, height, theta, cx, cy
     jni_constructor! {'a, 'b, com.purplefrog.batikExperiment.RenderTargetRect(i32, i32, f32, f32, f32)}
 
@@ -36,19 +35,33 @@ impl<'a, 'b> RenderTargetRect<'a, 'b> {
         Ok(Box::new(rval))
     }
 
-    jni_instance_method! { 'a, 'b, affineFor(f64,f64)->AffineTransform<'a,'b> }
+    #[allow(clippy::type_complexity, clippy::cast_precision_loss)]
+    pub fn unrotator2(
+        &self,
+        x_scale: f32,
+        y_scale: f32,
+    ) -> Result<Box<dyn Fn((f32, f32)) -> (f32, f32)>, jni::errors::Error> {
+        //XXX rewrite as impl?
+        let cx = self.get_width()? as f32 * x_scale * 0.5;
+        let cy = -self.get_height()? as f32 * y_scale * 0.5; // negative, because shenanigans
+        let theta_cw = self.get_theta()?;
+        let rval = move |xy: (f32, f32)| -> (f32, f32) { rotated(xy, cx, cy, theta_cw) };
+        Ok(Box::new(rval))
+    }
+
+    jni_instance_method! { 'a, 'b, affineFor(f64,f64)->AffineTransform<'a> }
 }
 
-impl<'a, 'b> From<&RenderTargetRect<'a, 'b>> for JObject<'a> {
-    fn from(rtr: &RenderTargetRect<'a, 'b>) -> Self {
+/*impl<'a, 'b> From<&RenderTargetRect<'a>> for JObject<'a> {
+    fn from(rtr: &RenderTargetRect<'a>) -> Self {
         rtr.java_this.as_obj()
     }
-}
+}*/
 
-impl Debug for RenderTargetRect<'_, '_> {
+impl Debug for RenderTargetRect<'_> {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
         f.debug_struct("RenderTargetRect")
-            .field("java_this", &self.java_this.as_obj())
+            .field("java_this", &self.java_this)
             .finish()
     }
 }

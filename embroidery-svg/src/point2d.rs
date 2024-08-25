@@ -1,6 +1,6 @@
-use jni::objects::JValue;
+use crate::jni::objects::JValueOwned;
 use jni::JNIEnv;
-use jni_boilerplate_helper::{ConvertJValueToRust, JValueNonScalar, JavaSignatureFor};
+use jni_boilerplate_helper::{jni, ConvertJValueToRust, JValueNonScalar, JavaSignatureFor};
 
 #[derive(Debug)]
 pub struct Point2D {
@@ -30,12 +30,12 @@ impl JavaSignatureFor for Point2D {
     }
 }
 
-impl<'a, 'b> ConvertJValueToRust<'a, 'b> for Point2D {
+impl<'a> ConvertJValueToRust<'a> for Point2D {
     #[allow(clippy::cast_possible_truncation)]
-    fn to_rust(je: &'b JNIEnv<'a>, val: JValue<'a>) -> Result<Self, jni::errors::Error> {
+    fn to_rust(je: &mut JNIEnv<'a>, val: JValueOwned<'a>) -> Result<Self, jni::errors::Error> {
         let object = val.l()?;
-        let x = je.get_field(object, "x", f64::signature_for())?.d()? as f32;
-        let y = je.get_field(object, "y", f64::signature_for())?.d()? as f32;
+        let x = je.get_field(&object, "x", f64::signature_for())?.d()? as f32;
+        let y = je.get_field(&object, "y", f64::signature_for())?.d()? as f32;
 
         je.delete_local_ref(object)?;
 
