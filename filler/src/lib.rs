@@ -415,11 +415,15 @@ pub fn image_to_stitches3(
     );
 }
 
+pub struct ImageStitchParams {
+    pub plan: StitchFillPlan,
+    pub x_scale: f32,
+    pub restrict_l2r: Option<bool>,
+    pub do_baste_maze: bool,
+}
+
 /// # Panics
 /// if the computed flood plan is empty
-#[allow(clippy::cast_possible_truncation)]
-#[allow(clippy::cast_precision_loss)]
-#[allow(clippy::cast_sign_loss)]
 pub fn image_to_stitches4(
     stitch_points: &mut Vec<(f32, f32)>,
     img: &BoolImage,
@@ -429,59 +433,108 @@ pub fn image_to_stitches4(
     restrict_l2r: Option<bool>,
     do_baste_maze: bool,
 ) {
+    let cfg = ImageStitchParams {
+        plan: plan.clone(),
+        x_scale,
+        restrict_l2r,
+        do_baste_maze,
+    };
+
+    let stitches = image_to_stitches(&cfg, img, prev_xy);
+
+    stitch_points.extend(stitches);
+}
+
+pub fn image_to_stitches<'a>(
+    cfg: &'a ImageStitchParams,
+    img: &BoolImage,
+    prev_xy: Option<(f32, f32)>,
+) -> impl Iterator<Item = (f32, f32)> + 'a {
     println!("regionize");
     let regions = flood_fill::regionize_bw(img);
     //println!("{:?}", regions);
 
     //let region_debug = SVGRegionDebug::new("/tmp/sequence.svg").ok();
 
-    let flood_plans = optimize_stitches(regions, prev_xy, (x_scale, plan.pitch), restrict_l2r);
+    let flood_plans = optimize_stitches(
+        regions,
+        prev_xy,
+        (cfg.x_scale, cfg.plan.pitch),
+        cfg.restrict_l2r,
+    );
 
     //println!("flood plans {:#?}", flood_plans);
 
-    for flood_plan in flood_plans {
-        let node = flood_plan.stitch(
-            CanyonGeometryPlus::None,
-            plan,
-            &CanyonParams {
-                scale_x: x_scale,
-                scale_y: plan.pitch,
-                run_quantum: 4.0,
-            },
+    let width = usize::try_from(img.width).expect("wrap");
+    let height = usize::try_from(img.height).expect("wrap");
+
+    flood_plans.into_iter().flat_map(move |flood_plan| {
+        let (tack, node) = baste_and_stitches_for_flood_plan(&flood_plan, cfg, width, height);
+        stitches_for_baste_and_fill(tack, node)
+    })
+}
+
+/// # Returns
+/// an [Iterator](std::iter::Iterator) over the stitch coordinates in hoop space.
+pub fn stitches_for_baste_and_fill<'a: 'c, 'b: 'c, 'c, T>(
+    baste: Option<impl IntoIterator<Item = T> + 'a>,
+    node: impl IntoIterator<Item = T> + 'b,
+) -> Box<dyn Iterator<Item = T> + 'c> {
+    match baste {
+        None => {
+            let tmp: Box<dyn Iterator<Item = T>> = Box::new(node.into_iter());
+            // let tmp = Box::<dyn Iterator<Item = (f32, f32)>>::new(node.into_iter());
+            tmp
+        }
+        Some(tack) => Box::new(tack.into_iter().chain(node)),
+    }
+}
+
+#[allow(clippy::cast_possible_truncation)]
+#[allow(clippy::cast_precision_loss)]
+#[allow(clippy::cast_sign_loss)]
+pub fn baste_and_stitches_for_flood_plan(
+    flood_plan: &FloodStitchPlan2,
+    cfg: &ImageStitchParams,
+    width: usize,
+    height: usize,
+) -> (Option<Vec<(f32, f32)>>, StitchTreeNode) {
+    let node = flood_plan.stitch(
+        CanyonGeometryPlus::None,
+        &cfg.plan,
+        &CanyonParams {
+            scale_x: cfg.x_scale,
+            scale_y: cfg.plan.pitch,
+            run_quantum: 4.0,
+        },
+    );
+
+    //println!("stitches {:#?}", node.count_points());
+
+    let tack = if cfg.do_baste_maze {
+        let (x0, y0) = node.first().unwrap();
+        let baste_scale = 8;
+        let x_res = (cfg.plan.pitch / cfg.x_scale * baste_scale as f32) as usize;
+        let tack = baste_maze(
+            &paint_flood_plan(flood_plan, (width, height)),
+            x_res,
+            baste_scale,
+            (cfg.x_scale, cfg.plan.pitch),
+            Some((*x0, *y0)),
         );
 
-        //println!("stitches {:#?}", node.count_points());
-
-        if do_baste_maze {
-            let (x0, y0) = node.first().unwrap();
-            let baste_scale = 8;
-            let x_res = (plan.pitch / x_scale * baste_scale as f32) as usize;
-            let tack = baste_maze(
-                &paint_flood_plan(
-                    &flood_plan,
-                    (
-                        usize::try_from(img.width).expect("wrap"),
-                        usize::try_from(img.height).expect("wrap"),
-                    ),
-                ),
-                x_res,
-                baste_scale,
-                (x_scale, plan.pitch),
-                Some((*x0, *y0)),
-            );
-
-            stitch_points.extend(tack);
-
-            if true {
-                match stitch_points.last() {
-                    Some(end) => println!("end of bridge {end:?} -vs- {x0},{y0}"),
-                    None => println!("no baste bridge"),
-                }
+        if true {
+            match tack.last() {
+                Some(end) => println!("end of bridge {end:?} -vs- {x0},{y0}"),
+                None => println!("no baste bridge"),
             }
         }
+        Some(tack)
+    } else {
+        None
+    };
 
-        stitch_points.extend(node);
-    }
+    (tack, node)
 }
 
 fn paint_flood_plan(plan: &FloodStitchPlan2, (width, height): (usize, usize)) -> BoolImage {
@@ -671,7 +724,7 @@ pub fn better_mod(num: i32, denom: usize) -> usize {
 
 //
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 #[must_use]
 pub struct StitchFillPattern {
     rows: Vec<Vec<f32>>,
@@ -763,7 +816,7 @@ impl StitchFillPattern {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 #[must_use]
 pub struct StitchFillPlan {
     pub y0: f32,
