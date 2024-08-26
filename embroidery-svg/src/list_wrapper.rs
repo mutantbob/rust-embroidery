@@ -9,7 +9,7 @@ impl<'a> ListWrapper<'a> {
     pub fn to_vec<T: ConvertJValueToRust<'a>>(&self) -> Result<Vec<T>, jni::errors::Error> {
         let mut jni_env = self.jni_env.borrow_mut();
         let list = jni_env.new_local_ref(&self.java_this)?;
-        convert_iterable_to_rust_vec(jni_env.deref_mut(), list)
+        convert_iterable_to_rust_vec(&mut jni_env, list)
     }
 }
 

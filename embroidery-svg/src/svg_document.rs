@@ -2,7 +2,6 @@ use crate::jni::JNIEnv;
 use crate::*;
 use jni_boilerplate::{jni_constructor, jni_instance_method, jni_static_method};
 use jni_boilerplate_helper::{jni_wrapper_cliche_impl, kludge_mut_jnienv};
-use std::ops::DerefMut;
 
 jni_wrapper_cliche_impl! { DocumentWrapper, "org/w3c/dom/Document"}
 
@@ -11,7 +10,7 @@ impl<'a: 'b, 'b> DocumentWrapper<'a> {
     ///
     /// if the JNI calls malfunction, they get propagated.
     pub fn make_layer_visible(&self, element_id: &str) -> Result<(), jni::errors::Error> {
-        ParsedSVGThingy::makeLayerVisible(self.jni_env.borrow_mut().deref_mut(), self, element_id)
+        ParsedSVGThingy::makeLayerVisible(&mut self.jni_env.borrow_mut(), self, element_id)
     }
 }
 

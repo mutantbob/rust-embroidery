@@ -4,6 +4,7 @@ use jni::errors::{StartJvmError, StartJvmResult};
 use jni::objects::{JByteArray, JFloatArray, JObject, JObjectArray, JValueOwned};
 use jni::{InitArgs, InitArgsBuilder, JNIEnv, JNIVersion, JavaVM};
 use std::convert::TryInto;
+use std::fmt::{Display, Formatter};
 
 //
 
@@ -14,6 +15,14 @@ pub enum ErrorPile {
     IMAGE(image::ImageError),
     JSTART(StartJvmError),
 }
+
+impl Display for ErrorPile {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:?}", self)
+    }
+}
+
+impl std::error::Error for ErrorPile {}
 
 macro_rules! error_from {
     ( $ename:ident, $cls:ty) => {

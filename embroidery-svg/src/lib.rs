@@ -4,6 +4,7 @@
 //! ```
 //! in your `main.rs` than depend on `jni` in your `Cargo.toml`
 
+pub use filler;
 pub use image_and_transform::{transmute_i8_to_u8, ImageAndTransform, ImageAndTransform_IX};
 use jni::errors::Error;
 use jni::objects::{AutoLocal, JClass, JObject, JValue};
@@ -18,15 +19,16 @@ pub use list_wrapper::{JavaList, ListWrapper};
 pub use point2d::*;
 pub use render_target_rect::RenderTargetRect;
 use std::marker::PhantomData;
-use std::ops::DerefMut;
+pub use stitchable_document::{SVGStitchableDocument, TransformFactory};
 pub use svg_document::{DocumentWrapper, ParsedSVGThingy, StitchContext, UseData};
-pub use transforms::{rotated, JRawTransform, RawTransform, ThingAndTransform, AffineTransform};
+pub use transforms::{rotated, AffineTransform, JRawTransform, RawTransform, ThingAndTransform};
 
 mod byte_jars_class_loader;
 mod image_and_transform;
 mod list_wrapper;
 mod point2d;
 mod render_target_rect;
+mod stitchable_document;
 mod svg_document;
 mod transforms;
 
@@ -74,7 +76,7 @@ impl<'a> SpineAndSatin<'a> {
 jni_wrapper_cliche_impl! { PathIterator, "java/awt/geom/PathIterator" }
 //
 jni_wrapper_cliche_impl! { ShapeWrapper, "java/awt/Shape" }
-impl<'a, 'b> ShapeWrapper<'a> {
+impl<'a> ShapeWrapper<'a> {
     jni_instance_method! {'a, 'b, getPathIterator(&AffineTransform<'a>)->PathIterator<'a> }
 }
 //
