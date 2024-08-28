@@ -28,8 +28,10 @@ impl<'a, 'b> RenderTargetRect<'a> {
         y_scale: f32,
     ) -> Result<Box<dyn Fn(&(f32, f32)) -> (f32, f32)>, jni::errors::Error> {
         //XXX rewrite as impl?
-        let cx = self.get_width()? as f32 * x_scale * 0.5;
-        let cy = -self.get_height()? as f32 * y_scale * 0.5; // negative, because shenanigans
+        let ncols = self.get_width()?;
+        let nrows = self.get_height()?;
+        let cx = ncols as f32 * x_scale * 0.5;
+        let cy = -nrows as f32 * y_scale * 0.5; // negative, because shenanigans
         let theta_cw = self.get_theta()?;
         let rval = move |xy: &(f32, f32)| -> (f32, f32) { rotated(*xy, cx, cy, theta_cw) };
         Ok(Box::new(rval))
@@ -42,8 +44,10 @@ impl<'a, 'b> RenderTargetRect<'a> {
         y_scale: f32,
     ) -> Result<Box<dyn Fn((f32, f32)) -> (f32, f32)>, jni::errors::Error> {
         //XXX rewrite as impl?
-        let cx = self.get_width()? as f32 * x_scale * 0.5;
-        let cy = -self.get_height()? as f32 * y_scale * 0.5; // negative, because shenanigans
+        let ncols = self.get_width()?;
+        let nrows = self.get_height()?;
+        let cx = ncols as f32 * x_scale * 0.5;
+        let cy = -nrows as f32 * y_scale * 0.5; // negative, because shenanigans
         let theta_cw = self.get_theta()?;
         let rval = move |xy: (f32, f32)| -> (f32, f32) { rotated(xy, cx, cy, theta_cw) };
         Ok(Box::new(rval))

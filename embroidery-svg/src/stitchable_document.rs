@@ -9,6 +9,7 @@ use std::error::Error;
 pub struct SVGStitchableDocument<'a, 'b> {
     pub svg: MaybeOwned<'b, ParsedSVGThingy<'a>>,
     pub pitch: f32,
+    pub x_scale: f32,
     pub erode: i32,
     pub transform_factory: TransformFactory,
     pub stitch_fill_plan: StitchFillPlan,
@@ -16,6 +17,25 @@ pub struct SVGStitchableDocument<'a, 'b> {
 }
 
 impl<'a, 'b> SVGStitchableDocument<'a, 'b> {
+    pub fn new(
+        svg: impl Into<MaybeOwned<'b, ParsedSVGThingy<'a>>>,
+        x_scale: f32,
+        erode: i32,
+        transform_factory: TransformFactory,
+        stitch_fill_plan: StitchFillPlan,
+        ppm_tag: impl Into<String>,
+    ) -> Self {
+        Self {
+            svg: svg.into(),
+            pitch: stitch_fill_plan.pitch,
+            x_scale,
+            erode,
+            transform_factory,
+            stitch_fill_plan,
+            ppm_tag: ppm_tag.into(),
+        }
+    }
+
     pub fn stitch(
         &self,
         env: &mut JNIEnv<'a>,
@@ -24,11 +44,11 @@ impl<'a, 'b> SVGStitchableDocument<'a, 'b> {
         prev_xy: Option<(f32, f32)>,
         restrict_l2r: Option<bool>,
         do_baste_maze: bool,
-    ) -> Result<Vec<(f32, f32)>, Box<dyn Error>> {
+    ) -> Result<Vec<(f32, f32)>, jni::errors::Error> {
         let (rtr, img) = self.image_for(env, theta_cw, svg_element_name)?;
         let cfg = filler::ImageStitchParams {
             plan: self.stitch_fill_plan.clone(),
-            x_scale: self.pitch,
+            x_scale: self.x_scale,
             restrict_l2r,
             do_baste_maze,
         };
@@ -36,19 +56,18 @@ impl<'a, 'b> SVGStitchableDocument<'a, 'b> {
         let stitches = filler::image_to_stitches(&cfg, &img, prev_xy);
 
         let stitch_points: Vec<_> = stitches
-            .map(rtr.unrotator2(self.pitch, self.pitch)?)
+            .map(rtr.unrotator2(self.x_scale, self.pitch)?)
             .collect();
         Ok(stitch_points)
     }
 
-    fn image_for(
+    pub fn image_for(
         &self,
         env: &mut JNIEnv<'a>,
         theta_cw: f32,
         svg_element_name: &str,
-    ) -> Result<(RenderTargetRect<'a>, BoolImage), Box<jni::errors::Error>> {
+    ) -> Result<(RenderTargetRect<'a>, BoolImage), jni::errors::Error> {
         let (rtr, xform) = self.transform_factory.transform_for_me(env, theta_cw)?;
-
         let rgbs = self
             .svg
             .pixelsWhatever(&rtr, svg_element_name, self.erode, &xform)?;
@@ -82,17 +101,34 @@ pub struct TransformFactory {
     pub nrows: i32,
     pub svg_width: f32,
     pub svg_height: f32,
+    pub cx: f32,
+    pub cy: f32,
 }
 
 impl TransformFactory {
-    fn transform_for_me<'a>(
+    pub fn simple(x_scale: f32, y_scale: f32, x_mm: f32, y_mm: f32) -> Self {
+        Self::with_center(x_scale, y_scale, x_mm, y_mm, x_mm / 2.0, y_mm / 2.0)
+    }
+
+    pub fn with_center(x_scale: f32, y_scale: f32, x_mm: f32, y_mm: f32, cx: f32, cy: f32) -> Self {
+        let nrows = (y_mm / y_scale).ceil() as i32;
+        let ncols = (x_mm / x_scale).ceil() as i32;
+        TransformFactory {
+            ncols,
+            nrows,
+            svg_width: x_mm,
+            svg_height: y_mm,
+            cx,
+            cy,
+        }
+    }
+
+    pub fn transform_for_me<'a>(
         &self,
         jni_env: &mut JNIEnv<'a>,
         theta: f32,
     ) -> Result<(RenderTargetRect<'a>, AffineTransform<'a>), jni::errors::Error> {
-        let cx = self.svg_width / 2.0;
-        let cy = self.svg_height / 2.0;
-        let rtr = RenderTargetRect::new(jni_env, self.ncols, self.nrows, theta, cx, cy)?;
+        let rtr = RenderTargetRect::new(jni_env, self.ncols, self.nrows, theta, self.cx, self.cy)?;
         let xform = rtr.affineFor(f64::from(self.svg_width), f64::from(self.svg_height))?;
 
         Ok((rtr, xform))
