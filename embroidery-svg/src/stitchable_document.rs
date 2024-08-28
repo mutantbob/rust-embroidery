@@ -2,7 +2,6 @@ use crate::*;
 use filler::{BoolImage, RGBImage, StitchFillPlan};
 use jni::JNIEnv;
 use maybe_owned::MaybeOwned;
-use std::error::Error;
 
 /// This exists to wrap up stitching parameters that are usually common across a project.
 /// It then provides methods with a smaller argument count for converting individual shapes into stitches.
@@ -45,7 +44,32 @@ impl<'a, 'b> SVGStitchableDocument<'a, 'b> {
         restrict_l2r: Option<bool>,
         do_baste_maze: bool,
     ) -> Result<Vec<(f32, f32)>, jni::errors::Error> {
+        self.stitch_postprocessed(
+            env,
+            theta_cw,
+            svg_element_name,
+            prev_xy,
+            restrict_l2r,
+            do_baste_maze,
+            |x| x,
+        )
+    }
+
+    pub fn stitch_postprocessed(
+        &self,
+        env: &mut JNIEnv<'a>,
+        theta_cw: f32,
+        svg_element_name: &str,
+        prev_xy: Option<(f32, f32)>,
+        restrict_l2r: Option<bool>,
+        do_baste_maze: bool,
+        postprocess_image: impl Fn(RGBImage) -> RGBImage,
+    ) -> Result<Vec<(f32, f32)>, jni::errors::Error> {
         let (rtr, img) = self.image_for(env, theta_cw, svg_element_name)?;
+
+        let img = postprocess_image(img);
+        let img = BoolImage::equals(&img, (0, 0, 255));
+
         let cfg = filler::ImageStitchParams {
             plan: self.stitch_fill_plan.clone(),
             x_scale: self.x_scale,
@@ -66,7 +90,7 @@ impl<'a, 'b> SVGStitchableDocument<'a, 'b> {
         env: &mut JNIEnv<'a>,
         theta_cw: f32,
         svg_element_name: &str,
-    ) -> Result<(RenderTargetRect<'a>, BoolImage), jni::errors::Error> {
+    ) -> Result<(RenderTargetRect<'a>, RGBImage), jni::errors::Error> {
         let (rtr, xform) = self.transform_factory.transform_for_me(env, theta_cw)?;
         let rgbs = self
             .svg
@@ -82,13 +106,10 @@ impl<'a, 'b> SVGStitchableDocument<'a, 'b> {
             &ppm_name,
         );
 
-        let img = BoolImage::equals(
-            &RGBImage::new(
-                self.transform_factory.ncols,
-                self.transform_factory.nrows,
-                rgbs,
-            ),
-            (0, 0, 255),
+        let img = RGBImage::new(
+            self.transform_factory.ncols,
+            self.transform_factory.nrows,
+            rgbs,
         );
         Ok((rtr, img))
     }
