@@ -263,7 +263,8 @@ impl SearchContext {
     pub fn neighbors_of(&self, node: &Node) -> Vec<(Node, Cost)> {
         //println!("neighbors_of({})", Self::compact_tree_notation(node));
         //println!("neighbors_of() {{");
-        let rval = match node {
+
+        match node {
             Node::Void => self.all_starting_options(),
             Node::A(roots, things) => {
                 let rval = if self.algo.bulk_add {
@@ -294,10 +295,7 @@ impl SearchContext {
                 rval
             }
             Node::Illegal => vec![],
-        };
-        // log::debug!("}}");
-
-        rval
+        }
     }
 
     #[must_use]
