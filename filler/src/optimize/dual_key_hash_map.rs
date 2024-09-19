@@ -13,8 +13,10 @@ where
     Q: Hash + ?Sized,
     S: BuildHasher,
 {
-    // use core::hash::Hasher;
-    hash_builder.hash_one(val)
+    use core::hash::Hasher;
+    let mut state = hash_builder.build_hasher();
+    val.hash(&mut state);
+    state.finish()
 }
 
 /// copy of `hashbrown::hash_map::make_hasher()`
