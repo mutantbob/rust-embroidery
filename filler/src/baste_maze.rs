@@ -230,6 +230,9 @@ pub fn find_first_solid_cell(
     None
 }
 
+/// # TODO
+/// add a coordinate transform to the returned values.
+///
 /// # Panics
 ///
 /// if scalar value conversions malfunction

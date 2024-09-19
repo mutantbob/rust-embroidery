@@ -2,27 +2,64 @@ use crate::*;
 use filler::{BoolImage, RGBImage, StitchFillPlan};
 use jni::JNIEnv;
 use maybe_owned::MaybeOwned;
+use std::cell::RefCell;
 
 /// This exists to wrap up stitching parameters that are usually common across a project.
 /// It then provides methods with a smaller argument count for converting individual shapes into stitches.
 pub struct SVGStitchableDocument<'a, 'b> {
     pub svg: MaybeOwned<'b, ParsedSVGThingy<'a>>,
+    /// line pitch, a.k.a. y_scale
     pub pitch: f32,
     pub x_scale: f32,
     pub erode: i32,
     pub transform_factory: TransformFactory,
     pub stitch_fill_plan: StitchFillPlan,
-    pub ppm_tag: String,
+    pub ppm_tag: RefCell<Box<dyn TagSupplier>>,
+}
+
+pub trait TagSupplier {
+    fn next_tag(&mut self) -> Option<String>;
+}
+
+/*impl<'a, S: 'a> SimpleTagSupplier for S
+where
+    &'a S: Into<String>,
+{
+    fn next_tag(&self) -> Option<String> {
+        let x: String = self.into();
+        Some(x)
+    }
+}*/
+
+impl TagSupplier for String {
+    fn next_tag(&mut self) -> Option<String> {
+        let x = self.clone();
+        Some(x)
+    }
+}
+
+impl TagSupplier for &String {
+    fn next_tag(&mut self) -> Option<String> {
+        let x = self.clone();
+        Some(x)
+    }
+}
+
+impl TagSupplier for &str {
+    fn next_tag(&mut self) -> Option<String> {
+        let x = self.to_string();
+        Some(x)
+    }
 }
 
 impl<'a, 'b> SVGStitchableDocument<'a, 'b> {
-    pub fn new(
+    pub fn new<F: TagSupplier + 'static>(
         svg: impl Into<MaybeOwned<'b, ParsedSVGThingy<'a>>>,
         x_scale: f32,
         erode: i32,
         transform_factory: TransformFactory,
         stitch_fill_plan: StitchFillPlan,
-        ppm_tag: impl Into<String>,
+        ppm_tag: F,
     ) -> Self {
         Self {
             svg: svg.into(),
@@ -31,7 +68,7 @@ impl<'a, 'b> SVGStitchableDocument<'a, 'b> {
             erode,
             transform_factory,
             stitch_fill_plan,
-            ppm_tag: ppm_tag.into(),
+            ppm_tag: RefCell::new(Box::new(ppm_tag)),
         }
     }
 
@@ -97,14 +134,16 @@ impl<'a, 'b> SVGStitchableDocument<'a, 'b> {
             .pixelsWhatever(&rtr, svg_element_name, self.erode, &xform)?;
         let rgbs = transmute_i8_to_u8(&rgbs);
 
-        let ppm_name = format!("/tmp/embroidery/{}.ppm", self.ppm_tag);
-        println!("saving {ppm_name}",);
-        let _ = filler::save_as_PPM(
-            self.transform_factory.ncols,
-            self.transform_factory.nrows,
-            &rgbs,
-            &ppm_name,
-        );
+        if let Some(ppm_tag) = self.ppm_tag.borrow_mut().next_tag() {
+            let ppm_name = format!("/tmp/embroidery/{}.ppm", ppm_tag);
+            println!("saving {ppm_name}",);
+            let _ = filler::save_as_PPM(
+                self.transform_factory.ncols,
+                self.transform_factory.nrows,
+                &rgbs,
+                &ppm_name,
+            );
+        }
 
         let img = RGBImage::new(
             self.transform_factory.ncols,
@@ -113,10 +152,35 @@ impl<'a, 'b> SVGStitchableDocument<'a, 'b> {
         );
         Ok((rtr, img))
     }
+
+    pub fn render_target_rect(
+        &self,
+        jni_env: &mut JNIEnv<'a>,
+        theta_cw: f32,
+    ) -> Result<RenderTargetRect<'a>, jni::errors::Error> {
+        Ok(self
+            .transform_factory
+            .transform_for_me(jni_env, theta_cw)?
+            .0)
+    }
+
+    pub fn affine_transform(
+        &self,
+        jni_env: &mut JNIEnv<'a>,
+        theta_cw: f32,
+    ) -> Result<AffineTransform<'a>, jni::errors::Error> {
+        Ok(self
+            .transform_factory
+            .transform_for_me(jni_env, theta_cw)?
+            .1)
+    }
 }
 
 //
 
+/// This stores the parameters necessary to construct a [`RenderTargetRect`] and [`AffineTransform`] for use by the various methods that convert SVG objects to stitches.
+/// # See
+/// * [#transform_for_me()]
 pub struct TransformFactory {
     pub ncols: i32,
     pub nrows: i32,
@@ -144,6 +208,27 @@ impl TransformFactory {
         }
     }
 
+    pub fn scaled(
+        x_scale: f32,
+        y_scale: f32,
+        svg_width: f32,
+        svg_height: f32,
+        hoop_width: f32,
+        hoop_height: f32,
+    ) -> Self {
+        let ncols = (hoop_width / x_scale).floor() as i32; // XXX
+        let nrows = (hoop_height / y_scale).floor() as i32; // XXX
+
+        TransformFactory {
+            ncols,
+            nrows,
+            svg_width: 500.0,
+            svg_height: 500.0,
+            cx: svg_width / 2.0,
+            cy: svg_height / 2.0,
+        }
+    }
+
     pub fn transform_for_me<'a>(
         &self,
         jni_env: &mut JNIEnv<'a>,
@@ -153,5 +238,29 @@ impl TransformFactory {
         let xform = rtr.affineFor(f64::from(self.svg_width), f64::from(self.svg_height))?;
 
         Ok((rtr, xform))
+    }
+}
+
+//
+
+pub struct SequenceTagSupplier {
+    prefix: String,
+    cursor: u32,
+}
+
+impl SequenceTagSupplier {
+    pub fn new(prefix: impl Into<String>) -> Self {
+        Self {
+            prefix: prefix.into(),
+            cursor: 1,
+        }
+    }
+}
+
+impl TagSupplier for SequenceTagSupplier {
+    fn next_tag(&mut self) -> Option<String> {
+        let rval = format!("{}{}", self.prefix, self.cursor);
+        self.cursor += 1;
+        Some(rval)
     }
 }

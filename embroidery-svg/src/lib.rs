@@ -19,7 +19,9 @@ pub use list_wrapper::{JavaList, ListWrapper};
 pub use point2d::*;
 pub use render_target_rect::RenderTargetRect;
 use std::marker::PhantomData;
-pub use stitchable_document::{SVGStitchableDocument, TransformFactory};
+pub use stitchable_document::{
+    SVGStitchableDocument, SequenceTagSupplier, TagSupplier, TransformFactory,
+};
 pub use svg_document::{DocumentWrapper, ParsedSVGThingy, StitchContext, UseData};
 pub use transforms::{rotated, AffineTransform, JRawTransform, RawTransform, ThingAndTransform};
 
