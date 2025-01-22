@@ -449,7 +449,7 @@ pub fn image_to_stitches<'a>(
     cfg: &'a ImageStitchParams,
     img: &BoolImage,
     prev_xy: Option<(f32, f32)>,
-) -> impl Iterator<Item = (f32, f32)> + 'a {
+) -> Box<dyn Iterator<Item = (f32, f32)> + 'a> {
     println!("regionize");
     let regions = flood_fill::regionize_bw(img);
     //println!("{:?}", regions);
@@ -468,10 +468,11 @@ pub fn image_to_stitches<'a>(
     let width = usize::try_from(img.width).expect("wrap");
     let height = usize::try_from(img.height).expect("wrap");
 
-    flood_plans.into_iter().flat_map(move |flood_plan| {
+    let rval = flood_plans.into_iter().flat_map(move |flood_plan| {
         let (tack, node) = baste_and_stitches_for_flood_plan(&flood_plan, cfg, width, height);
         stitches_for_baste_and_fill(tack, node)
-    })
+    });
+    Box::new(rval)
 }
 
 /// # Returns

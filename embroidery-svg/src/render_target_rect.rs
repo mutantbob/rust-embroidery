@@ -66,6 +66,11 @@ impl Debug for RenderTargetRect<'_> {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result<(), std::fmt::Error> {
         f.debug_struct("RenderTargetRect")
             .field("java_this", &self.java_this)
+            .field("width", &self.get_width())
+            .field("height", &self.get_height())
+            .field("theta", &self.get_theta())
+            .field("cx", &self.get_cx())
+            .field("cy", &self.get_cy())
             .finish()
     }
 }

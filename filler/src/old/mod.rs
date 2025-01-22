@@ -333,15 +333,15 @@ pub fn image_to_stitches2(
         }),
     );
 
-    for idea in ideas {
-        let mission = idea.into_plan(true, true);
+    if let Some(tack) = tack.take() {
+        if let Some(idea) = ideas.first() {
+            let mission = idea.clone().into_plan(true, true);
 
-        let (x0, y0) = mission.first_stitch_point(
-            |row| -plan.y_for_row(i32::try_from(row).expect("wrap")),
-            x_scale,
-        );
+            let (x0, y0) = mission.first_stitch_point(
+                |row| -plan.y_for_row(i32::try_from(row).expect("wrap")),
+                x_scale,
+            );
 
-        if let Some(tack) = tack.take() {
             let run = bridge_from_baste_maze_to_flood_start(
                 x_scale,
                 plan.pitch,
@@ -351,13 +351,20 @@ pub fn image_to_stitches2(
             );
             stitch_points.extend(run.iter());
         }
+    }
 
-        let node = mission.stitch_(
+    let nodes = ideas.into_iter().map(|idea| {
+        let mission = idea.into_plan(true, true);
+
+        mission.stitch_(
             plan,
             x_scale,
             CanyonGeometryPlus::None,
             &mut NoCanyonDiagram::new(),
-        );
+        )
+    });
+
+    for node in nodes {
         stitch_points.extend(node);
     }
 }

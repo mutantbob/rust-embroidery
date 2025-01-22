@@ -6,7 +6,7 @@ use std::cell::RefCell;
 
 /// This exists to wrap up stitching parameters that are usually common across a project.
 /// It then provides methods with a smaller argument count for converting individual shapes into stitches.
-pub struct SVGStitchableDocument<'a, 'b> {
+pub struct SVGStitchableDocument<'a, 'b, 'c> {
     pub svg: MaybeOwned<'b, ParsedSVGThingy<'a>>,
     /// line pitch, a.k.a. y_scale
     pub pitch: f32,
@@ -14,7 +14,7 @@ pub struct SVGStitchableDocument<'a, 'b> {
     pub erode: i32,
     pub transform_factory: TransformFactory,
     pub stitch_fill_plan: StitchFillPlan,
-    pub ppm_tag: RefCell<Box<dyn TagSupplier>>,
+    pub ppm_tag: RefCell<Box<dyn TagSupplier + 'c>>,
 }
 
 pub trait TagSupplier {
@@ -52,8 +52,8 @@ impl TagSupplier for &str {
     }
 }
 
-impl<'a, 'b> SVGStitchableDocument<'a, 'b> {
-    pub fn new<F: TagSupplier + 'static>(
+impl<'a, 'b, 'c> SVGStitchableDocument<'a, 'b, 'c> {
+    pub fn new<F: TagSupplier + 'c>(
         svg: impl Into<MaybeOwned<'b, ParsedSVGThingy<'a>>>,
         x_scale: f32,
         erode: i32,
@@ -186,8 +186,32 @@ pub struct TransformFactory {
     pub nrows: i32,
     pub svg_width: f32,
     pub svg_height: f32,
+    pub hoop_width: f32,
+    pub hoop_height: f32,
     pub cx: f32,
     pub cy: f32,
+}
+
+impl TransformFactory {
+    pub fn from_rtr(
+        width: i32,
+        height: i32,
+        _theta_cw: f32,
+        cx: f32,
+        cy: f32,
+        (hoop_width, hoop_height): (f32, f32),
+    ) -> Self {
+        Self {
+            ncols: width,
+            nrows: height,
+            hoop_width,
+            hoop_height,
+            svg_width: hoop_width,
+            svg_height: hoop_height,
+            cx: cx,
+            cy: cy,
+        }
+    }
 }
 
 impl TransformFactory {
@@ -201,8 +225,34 @@ impl TransformFactory {
         TransformFactory {
             ncols,
             nrows,
+            hoop_width: x_mm,
+            hoop_height: y_mm,
             svg_width: x_mm,
             svg_height: y_mm,
+            cx,
+            cy,
+        }
+    }
+
+    pub fn scaled_with_center(
+        x_scale: f32,
+        y_scale: f32,
+        svg_width: f32,
+        svg_height: f32,
+        hoop_width: f32,
+        hoop_height: f32,
+        cx: f32,
+        cy: f32,
+    ) -> Self {
+        let nrows = (hoop_height / y_scale).ceil() as i32;
+        let ncols = (hoop_width / x_scale).ceil() as i32;
+        TransformFactory {
+            ncols,
+            nrows,
+            hoop_width,
+            hoop_height,
+            svg_width,
+            svg_height,
             cx,
             cy,
         }
@@ -216,17 +266,27 @@ impl TransformFactory {
         hoop_width: f32,
         hoop_height: f32,
     ) -> Self {
-        let ncols = (hoop_width / x_scale).floor() as i32; // XXX
+        /*  let ncols = (hoop_width / x_scale).floor() as i32; // XXX
         let nrows = (hoop_height / y_scale).floor() as i32; // XXX
 
         TransformFactory {
             ncols,
             nrows,
-            svg_width: 500.0,
-            svg_height: 500.0,
+            hoop_width,
+            hoop_height,
             cx: svg_width / 2.0,
             cy: svg_height / 2.0,
-        }
+        };*/
+        Self::scaled_with_center(
+            x_scale,
+            y_scale,
+            svg_width,
+            svg_height,
+            hoop_width,
+            hoop_height,
+            svg_width * 0.5,
+            svg_height * 0.5,
+        )
     }
 
     pub fn transform_for_me<'a>(
