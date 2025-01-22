@@ -5,7 +5,7 @@ use jni_boilerplate::jni_field;
 use jni_boilerplate_helper::{jni_wrapper_cliche_impl, JavaConstructible};
 jni_wrapper_cliche_impl! { ImageAndTransform, "com/purplefrog/batikExperiment/ImageAndTransform"}
 
-impl<'a: 'b, 'b> ImageAndTransform<'a> {
+impl<'a> ImageAndTransform<'a> {
     jni_field! { width: i32}
     jni_field! { height: i32}
     jni_field! { rgbs: Vec<i8>}

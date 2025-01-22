@@ -146,8 +146,8 @@ pub fn convert_array_point2d_double(
     let ar = unsafe { JObjectArray::from_raw(raw) }; // XXX this violates the "no other JObject" rule
 
     convert_java_array(je, &ar, |je, p2d| {
-        let x: JValueOwned = je.get_field(&p2d, "x", "D")?;
-        let y = je.get_field(&p2d, "y", "D")?;
+        let x: JValueOwned = je.get_field(p2d, "x", "D")?;
+        let y = je.get_field(p2d, "y", "D")?;
         Ok((x.d()? as f32, y.d()? as f32))
     })
 }

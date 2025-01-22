@@ -16,7 +16,6 @@ impl SVGRegionDebug {
     /// # Errors
     ///
     /// if the file I/O calls malfunction, they get propagated.
-
     pub fn new(fname: &str) -> Result<SVGRegionDebug, std::io::Error> {
         let mut f = File::create(fname)?;
 

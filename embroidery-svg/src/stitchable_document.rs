@@ -208,8 +208,8 @@ impl TransformFactory {
             hoop_height,
             svg_width: hoop_width,
             svg_height: hoop_height,
-            cx: cx,
-            cy: cy,
+            cx,
+            cy,
         }
     }
 }

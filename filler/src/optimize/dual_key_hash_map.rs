@@ -91,10 +91,10 @@ impl<K: Hash + Eq, V, S: BuildHasher> DualKeyHashMap<K, V, S> {
 
     #[inline]
     #[must_use]
-    pub fn get<Q: ?Sized>(&self, k: &Q) -> Option<&V>
+    pub fn get<Q>(&self, k: &Q) -> Option<&V>
     where
         K: Borrow<Q>,
-        Q: Hash + Eq,
+        Q: Hash + Eq + ?Sized,
     {
         // Avoid `Option::map` because it bloats LLVM IR.
         match self.get_inner(k) {
@@ -104,10 +104,10 @@ impl<K: Hash + Eq, V, S: BuildHasher> DualKeyHashMap<K, V, S> {
     }
 
     #[must_use]
-    fn get_inner<Q: ?Sized>(&self, k: &Q) -> Option<&(K, V)>
+    fn get_inner<Q>(&self, k: &Q) -> Option<&(K, V)>
     where
         K: Borrow<Q>,
-        Q: Hash + Eq,
+        Q: Hash + Eq + ?Sized,
     {
         let hash = make_hash::<Q, S>(&self.hash_builder, k);
         self.base.get(hash, equivalent_key(k))

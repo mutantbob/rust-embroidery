@@ -2,7 +2,7 @@ use crate::*;
 
 jni_wrapper_cliche_impl! {JRawTransform, "com/purplefrog/batikExperiment/RawTransform"}
 
-impl<'a: 'b, 'b> JRawTransform<'a> {
+impl<'a> JRawTransform<'a> {
     jni_field! { m00: f64}
     jni_field! { m10: f64}
     jni_field! { m01: f64}
@@ -74,10 +74,10 @@ jni_wrapper_cliche_impl_T!(
     "com/purplefrog/batikExperiment/ThingAndTransform"
 );
 
-impl<'a, 'c, T> ThingAndTransform<'a, T>
+impl<'a, T> ThingAndTransform<'a, T>
 where
-    &'c T: ConvertRustToJValue<'a>,
-    T: 'c + ConvertJValueToRust<'a> + JavaSignatureFor + ConvertRustToJValue<'a>,
+    for<'c> &'c T: ConvertRustToJValue<'a>,
+    T: ConvertJValueToRust<'a> + JavaSignatureFor + ConvertRustToJValue<'a>,
 {
     jni_field! {thing: T = java.lang.Object}
     jni_field! {xform: JRawTransform<'a>}
@@ -105,7 +105,7 @@ where
     }
 }
 
-impl<'a: 'b, 'b> ThingAndTransform<'a, JavaList<'a, Point2D>> {
+impl<'a> ThingAndTransform<'a, JavaList<'a, Point2D>> {
     /// # Errors
     ///
     /// if the JNI calls malfunction, they get propagated.
@@ -117,7 +117,7 @@ impl<'a: 'b, 'b> ThingAndTransform<'a, JavaList<'a, Point2D>> {
     }
 }
 
-impl<'a: 'b, 'b> ThingAndTransform<'a, JavaList<'a, JavaList<'a, Point2D>>> {
+impl<'a> ThingAndTransform<'a, JavaList<'a, JavaList<'a, Point2D>>> {
     /// # Errors
     ///
     /// if the JNI calls malfunction, they get propagated.
@@ -146,7 +146,7 @@ impl<'a, 'b> AffineTransform<'a> {
     jni_static_method! {'a, 'b, getScaleInstance(f64, f64) -> AffineTransform<'a>}
 }
 
-impl<'a> std::fmt::Display for AffineTransform<'a> {
+impl std::fmt::Display for AffineTransform<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> Result<(), std::fmt::Error> {
         write!(
             f,

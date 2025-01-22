@@ -61,6 +61,7 @@ impl PartialEq for Cost {
     }
 }
 
+#[allow(clippy::non_canonical_partial_ord_impl)]
 impl PartialOrd for Cost {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         self.val().partial_cmp(&other.val())

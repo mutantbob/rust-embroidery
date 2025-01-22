@@ -46,7 +46,6 @@ impl CanyonGeometry {
         }
     }
 
-    ///
     pub fn concat(plan: &FloodStitchPlan) -> CanyonGeometry {
         let min_row = plan.region.min_row;
         let mut x_spans: Vec<(i32, i32)> = Vec::new();
@@ -242,7 +241,7 @@ pub struct DxDyCalculator<'a> {
     pub scale_y: f32,
 }
 
-impl<'a> DxDyCalculator<'a> {
+impl DxDyCalculator<'_> {
     /// examine `region.x_spans[row]` and return the Δx/Δy for the beginning and ending of that span
     /// relative to `x0`, `y0` .  If Δy is 0, returns an Err
     #[allow(clippy::cast_precision_loss)]

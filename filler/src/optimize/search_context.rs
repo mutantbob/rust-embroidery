@@ -52,7 +52,7 @@ impl<'a> RefCostKey<'a> {
     }
 }
 
-impl<'a> AlternateKey<CostKey> for RefCostKey<'a> {
+impl AlternateKey<CostKey> for RefCostKey<'_> {
     fn eq(&self, arg: &CostKey) -> bool {
         let roots2: &[usize] = &arg.roots;
         let plans2: &[Option<RegionPlanCandidate>] = &arg.plans;
@@ -61,7 +61,7 @@ impl<'a> AlternateKey<CostKey> for RefCostKey<'a> {
     }
 }
 
-impl<'a> Hash for RefCostKey<'a> {
+impl Hash for RefCostKey<'_> {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.roots.hash(state);
         self.plans.hash(state);

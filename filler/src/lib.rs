@@ -998,7 +998,7 @@ impl<'a, 'b, 'z> NarratorWithPrefix<'a, 'b, 'z> {
     }
 }
 
-impl<'a, 'b, 'z> Write for NarratorWithPrefix<'a, 'b, 'z> {
+impl Write for NarratorWithPrefix<'_, '_, '_> {
     fn write(&mut self, buf: &[u8]) -> Result<usize, std::io::Error> {
         let mut cursor: usize = 0;
         while cursor < buf.len() {

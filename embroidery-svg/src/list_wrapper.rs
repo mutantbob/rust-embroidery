@@ -59,7 +59,7 @@ impl<'a, T: ConvertJValueToRust<'a>> JavaList<'a, T> {
     }
 }
 
-impl<'a: 'b, 'b, T: ConvertJValueToRust<'a>> ConvertRustToJValue<'a> for &JavaList<'a, T> {
+impl<'a, T: ConvertJValueToRust<'a>> ConvertRustToJValue<'a> for &JavaList<'a, T> {
     type T = AutoLocal<'a, JObject<'a>>;
     fn into_temporary(&self, je: &mut JNIEnv<'a>) -> Result<Self::T, jni::errors::Error> {
         let rval = je.auto_local(je.new_local_ref(&self.core.java_this)?);
@@ -83,7 +83,7 @@ impl<'a, T: ConvertJValueToRust<'a>> ConvertRustToJValue<'a> for JavaList<'a, T>
     }
 }
 
-impl<'a: 'b, 'b> JavaList<'a, SpineAndSatin<'a>> {
+impl<'a> JavaList<'a, SpineAndSatin<'a>> {
     /// # Errors
     ///
     /// if the JNI calls malfunction, they get propagated.

@@ -5,7 +5,7 @@ use jni_boilerplate_helper::{jni_wrapper_cliche_impl, kludge_mut_jnienv};
 
 jni_wrapper_cliche_impl! { DocumentWrapper, "org/w3c/dom/Document"}
 
-impl<'a: 'b, 'b> DocumentWrapper<'a> {
+impl DocumentWrapper<'_> {
     /// # Errors
     ///
     /// if the JNI calls malfunction, they get propagated.
@@ -58,7 +58,7 @@ impl<'a: 'b, 'b> StitchContext<'a> {
 
 jni_wrapper_cliche_impl! { UseData, "com/purplefrog/batikExperiment/ParsedSVGThingy$UseData"}
 
-impl<'a: 'b, 'b> UseData<'a> {
+impl<'a> UseData<'a> {
     jni_field! { xform:AffineTransform<'a>}
     jni_field! { href:String }
 }
