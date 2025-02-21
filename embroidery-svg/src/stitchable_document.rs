@@ -105,21 +105,9 @@ impl<'a, 'b, 'c> SVGStitchableDocument<'a, 'b, 'c> {
         let (rtr, img) = self.image_for(env, theta_cw, svg_element_name)?;
 
         let img = postprocess_image(img);
-        let img = BoolImage::equals(&img, (0, 0, 255));
+        let img = Self::image_to_bool(&img);
 
-        let cfg = filler::ImageStitchParams {
-            plan: self.stitch_fill_plan.clone(),
-            x_scale: self.x_scale,
-            restrict_l2r,
-            do_baste_maze,
-        };
-
-        let stitches = filler::image_to_stitches(&cfg, &img, prev_xy);
-
-        let stitch_points: Vec<_> = stitches
-            .map(rtr.unrotator2(self.x_scale, self.pitch)?)
-            .collect();
-        Ok(stitch_points)
+        self.pixels_to_stitches(&img, prev_xy, restrict_l2r, do_baste_maze, &rtr)
     }
 
     pub fn image_for(
@@ -153,6 +141,77 @@ impl<'a, 'b, 'c> SVGStitchableDocument<'a, 'b, 'c> {
         Ok((rtr, img))
     }
 
+    pub fn image_for_multi<'d>(
+        &self,
+        env: &mut JNIEnv<'a>,
+        theta_cw: f32,
+        svg_element_name: impl IntoIterator<Item = &'d str>,
+    ) -> Result<(RenderTargetRect<'a>, BoolImage), jni::errors::Error> {
+        let (rtr, xform) = self.transform_factory.transform_for_me(env, theta_cw)?;
+
+        let mut rval = None;
+        for element_name in svg_element_name {
+            let rgbs = self
+                .svg
+                .pixelsWhatever(&rtr, element_name, self.erode, &xform)?;
+            let rgbs = transmute_i8_to_u8(&rgbs);
+
+            if let Some(ppm_tag) = self.ppm_tag.borrow_mut().next_tag() {
+                let ppm_name = format!("/tmp/embroidery/{}.ppm", ppm_tag);
+                println!("saving {ppm_name}",);
+                let _ = filler::save_as_PPM(
+                    self.transform_factory.ncols,
+                    self.transform_factory.nrows,
+                    &rgbs,
+                    &ppm_name,
+                );
+            }
+
+            let img = RGBImage::new(
+                self.transform_factory.ncols,
+                self.transform_factory.nrows,
+                rgbs,
+            );
+            let img = Self::image_to_bool(&img);
+            match rval {
+                None => {
+                    rval = Some(img);
+                }
+                Some(old) => {
+                    rval = Some(old.union(&img).unwrap());
+                }
+            }
+        }
+        Ok((rtr, rval.unwrap()))
+    }
+
+    pub fn image_to_bool(rgb: &RGBImage) -> BoolImage {
+        BoolImage::equals(rgb, (0, 0, 255))
+    }
+
+    pub fn pixels_to_stitches(
+        &self,
+        img: &BoolImage,
+        prev_xy: Option<(f32, f32)>,
+        restrict_l2r: Option<bool>,
+        do_baste_maze: bool,
+        rtr: &RenderTargetRect,
+    ) -> Result<Vec<(f32, f32)>, jni::errors::Error> {
+        let cfg = filler::ImageStitchParams {
+            plan: self.stitch_fill_plan.clone(),
+            x_scale: self.x_scale,
+            restrict_l2r,
+            do_baste_maze,
+        };
+
+        let stitches = filler::image_to_stitches(&cfg, img, prev_xy);
+
+        let stitch_points: Vec<_> = stitches
+            .map(rtr.unrotator2(self.x_scale, self.pitch)?)
+            .collect();
+        Ok(stitch_points)
+    }
+
     pub fn render_target_rect(
         &self,
         jni_env: &mut JNIEnv<'a>,
@@ -182,7 +241,9 @@ impl<'a, 'b, 'c> SVGStitchableDocument<'a, 'b, 'c> {
 /// # See
 /// * [#transform_for_me()]
 pub struct TransformFactory {
+    /// number of pixel columns in the rasterization image destination
     pub ncols: i32,
+    /// number of pixel rows in the rasterization image destination
     pub nrows: i32,
     pub svg_width: f32,
     pub svg_height: f32,
@@ -266,17 +327,6 @@ impl TransformFactory {
         hoop_width: f32,
         hoop_height: f32,
     ) -> Self {
-        /*  let ncols = (hoop_width / x_scale).floor() as i32; // XXX
-        let nrows = (hoop_height / y_scale).floor() as i32; // XXX
-
-        TransformFactory {
-            ncols,
-            nrows,
-            hoop_width,
-            hoop_height,
-            cx: svg_width / 2.0,
-            cy: svg_height / 2.0,
-        };*/
         Self::scaled_with_center(
             x_scale,
             y_scale,
@@ -289,6 +339,9 @@ impl TransformFactory {
         )
     }
 
+    /// Returns a [`RenderTargetRect`] and an [`AffineTransform`] based on our parameters.
+    /// The `AffineTransform` can be applied to an SVG element to transform it into
+    /// rasterization space ( [`TransformFactory::ncols`] x [`TransformFactory::nrows`] ) to create a pixel image usable by the flood fill process.
     pub fn transform_for_me<'a>(
         &self,
         jni_env: &mut JNIEnv<'a>,
@@ -298,6 +351,20 @@ impl TransformFactory {
         let xform = rtr.affineFor(f64::from(self.svg_width), f64::from(self.svg_height))?;
 
         Ok((rtr, xform))
+    }
+
+    /// returns a [`RawTransform`] which can transform SVG-space coordinates (from a stroke) into hoop space.
+    pub fn non_image_transform(&self) -> RawTransform {
+        let s_x = self.hoop_width / self.svg_width;
+        let s_y = self.hoop_height / self.svg_height;
+        RawTransform {
+            m00: s_x,
+            m10: 0.0,
+            m01: 0.0,
+            m11: s_y,
+            m02: 0.0,
+            m12: 0.0,
+        }
     }
 }
 
@@ -322,5 +389,23 @@ impl TagSupplier for SequenceTagSupplier {
         let rval = format!("{}{}", self.prefix, self.cursor);
         self.cursor += 1;
         Some(rval)
+    }
+}
+
+#[cfg(test)]
+pub mod test {
+    use super::*;
+    #[test]
+    pub fn test1() {
+        let f =
+            TransformFactory::scaled_with_center(0.27, 0.27, 40.0, 50.0, 80.0, 100.0, 10.0, 10.0);
+        let xform = f.non_image_transform();
+
+        let (x, y) = xform.apply2(0.0, 0.0);
+        assert_eq!(0.0, x);
+        assert_eq!(0.0, y);
+        let (x, y) = xform.apply2(40.0, 50.0);
+        assert_eq!(80.0, x);
+        assert_eq!(100.0, y);
     }
 }

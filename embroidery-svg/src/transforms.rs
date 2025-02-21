@@ -140,10 +140,21 @@ impl<'a, 'b> AffineTransform<'a> {
     jni_instance_method! {'a, 'b, getScaleY()->f64 }
     jni_instance_method! {'a, 'b, getTranslateX()->f64 }
     jni_instance_method! {'a, 'b, getTranslateY()->f64 }
+    jni_instance_method! {'a, 'b, transform(&Point2D_java<'a>, &Point2D_java<'a>)-> Point2D_java<'a> }
 
     jni_instance_method! {'a, 'b, createInverse() -> AffineTransform<'a>}
     jni_instance_method! {'a, 'b, concatenate(&AffineTransform<'a>) }
     jni_static_method! {'a, 'b, getScaleInstance(f64, f64) -> AffineTransform<'a>}
+    pub fn apply(&self, point: &Point2D) -> Result<Point2D, Error> {
+        let mut je = self.jni_env.borrow_mut();
+        let dst = Point2Df32_java::new(&mut je, 0.0, 0.0)?;
+        let src = point.to_java(&mut je)?;
+        drop(je);
+        let tmp = self.transform(&src, &dst.downcast())?;
+        let x = tmp.getX()? as f32;
+        let y = tmp.getY()? as f32;
+        Ok(Point2D { x, y })
+    }
 }
 
 impl std::fmt::Display for AffineTransform<'_> {

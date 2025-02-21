@@ -22,7 +22,9 @@ use std::marker::PhantomData;
 pub use stitchable_document::{
     SVGStitchableDocument, SequenceTagSupplier, TagSupplier, TransformFactory,
 };
-pub use svg_document::{DocumentWrapper, ParsedSVGThingy, StitchContext, UseData};
+pub use svg_document::{
+    DocumentWrapper, ParsedSVGThingy, StitchContext, UseData, ViewBox, ViewBoxPlus,
+};
 pub use transforms::{rotated, AffineTransform, JRawTransform, RawTransform, ThingAndTransform};
 
 mod byte_jars_class_loader;

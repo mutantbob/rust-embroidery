@@ -12,3 +12,4 @@ jni_boilerplate = { version = "0.3", path = "../../jni_boilerplate/jni_boilerpla
 jni_boilerplate_helper = { version = "0.3", path = "../../jni_boilerplate/jni_boilerplate_helper" }
 filler = { path = "../filler" }
 maybe-owned = "*"
+regex = "1.11.1"
