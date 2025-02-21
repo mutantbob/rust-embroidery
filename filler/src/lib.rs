@@ -315,6 +315,23 @@ impl BoolImage {
             pixels,
         }
     }
+
+    pub fn union(&self, arg: &BoolImage) -> Result<BoolImage, &'static str> {
+        if arg.width != self.width || arg.height != self.height {
+            return Err("width/height mismatch in union");
+        }
+        let mut pixels = self.pixels.clone();
+        for (dst, arg) in pixels.iter_mut().zip(arg.pixels.iter()) {
+            if *arg {
+                *dst = true;
+            }
+        }
+        Ok(BoolImage {
+            width: self.width,
+            height: self.height,
+            pixels,
+        })
+    }
 }
 
 impl std::ops::Index<(i32, i32)> for BoolImage {
