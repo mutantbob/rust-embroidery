@@ -39,7 +39,7 @@ jni_wrapper_cliche_impl! { Node, "org/w3c/dom/Node"}
 impl<'a> Node<'a> {
     jni_instance_method! { getChildNodes()->NodeList<'a> }
 
-    pub fn as_element(self) -> Result<Element<'a>, Self> {
+    pub fn get_element(self) -> Result<Element<'a>, Self> {
         Ok(Element {
             java_this: self.java_this,
             jni_env: self.jni_env,
@@ -51,6 +51,7 @@ impl<'a> Node<'a> {
 
 jni_wrapper_cliche_impl! { ParsedSVGThingy, "com/purplefrog/batikExperiment/ParsedSVGThingy"}
 
+#[allow(clippy::too_many_arguments)]
 impl<'a: 'b, 'b> ParsedSVGThingy<'a> {
     /// # Errors
     ///
@@ -67,6 +68,9 @@ impl<'a: 'b, 'b> ParsedSVGThingy<'a> {
     jni_constructor! { 'a, 'b, com.purplefrog.batikExperiment.ParsedSVGThingy(&DocumentWrapper<'a>) }
     jni_static_method! { 'a, 'b,  toSVGDoc(&str)-> DocumentWrapper<'a>}
     jni_instance_method! {'a, 'b, pixelsWhatever100x100(&RenderTargetRect<'a>, &str, i32) -> Vec<i8> }
+    /// the AffineTransform should transform from SVG coordinate space into rendered image space.
+    /// `left_x` becomes 0; `right_x` becomes `rtr.width`;
+    /// `top_y` becomes 0; `bottom_y` becomes `rtr.height`.
     jni_instance_method! {'a, 'b, pixelsWhatever(&RenderTargetRect<'a>, &str, i32, &AffineTransform<'a>) -> Vec<i8> }
     //    public List<List<Point2D.Double>> stitchAlongPath(String elementId, StitchContext ctx)
     jni_instance_method! {'a, 'b, stitchAlongPath(&str, &StitchContext<'a>) -> ThingAndTransform<'a, JavaList<'a, JavaList<'a, Point2D>>>}
@@ -85,6 +89,7 @@ impl<'a: 'b, 'b> ParsedSVGThingy<'a> {
         ViewBoxPlus::from_svg_element(&root)
     }
 
+    #[allow(clippy::type_complexity)]
     /// returns a function that will transform a coordinate from SVG reference frame to the viewbox reference frame
     pub fn unvewbox_transform(&self) -> Result<impl Fn((f32, f32)) -> (f32, f32), Box<dyn Error>> {
         let ViewBoxPlus {
@@ -162,7 +167,8 @@ impl ViewBoxPlus {
 jni_wrapper_cliche_impl! { StitchContext, "com/purplefrog/batikExperiment/ParsedSVGThingy$StitchContext"}
 
 impl<'a: 'b, 'b> StitchContext<'a> {
-    //public StitchContext(AffineTransform xform, double satinPitch, double spineJump)
+    /// public StitchContext(AffineTransform xform, double satinPitch, double spineJump)
+    /// The xform attribute should ???
     jni_constructor! {'a, 'b, com.purplefrog.batikExperiment.ParsedSVGThingy$StitchContext(&AffineTransform<'a>, f64,f64)}
 }
 

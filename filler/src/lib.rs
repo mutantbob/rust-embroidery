@@ -12,7 +12,7 @@ use flood_stitch_plan::{FloodStitchPlan, StitchTreeNode};
 use optimize::optimize_stitches;
 use std::convert::TryFrom;
 use std::fs::File;
-use std::io::{ErrorKind, Write};
+use std::io::Write;
 // #[cfg(not(feature = "canyon-debug"))]
 // use svg_diag::SVGCanyonDiagram;
 
@@ -541,7 +541,7 @@ pub fn baste_and_stitches_for_flood_plan(
             Some((*x0, *y0)),
         );
 
-        if true {
+        if false {
             match tack.last() {
                 Some(end) => println!("end of bridge {end:?} -vs- {x0},{y0}"),
                 None => println!("no baste bridge"),
@@ -947,7 +947,7 @@ impl<'c> Narrator<'c> {
 
     pub fn none() -> Narrator<'static> {
         Narrator {
-            file_handle: Err(std::io::Error::new(ErrorKind::Other, "never mind")),
+            file_handle: Err(std::io::Error::other("never mind")),
         }
     }
 

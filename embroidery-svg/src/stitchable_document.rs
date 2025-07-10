@@ -3,10 +3,11 @@ use filler::{BoolImage, RGBImage, StitchFillPlan};
 use jni::JNIEnv;
 use maybe_owned::MaybeOwned;
 use std::cell::RefCell;
+use std::rc::Rc;
 
 /// This exists to wrap up stitching parameters that are usually common across a project.
 /// It then provides methods with a smaller argument count for converting individual shapes into stitches.
-pub struct SVGStitchableDocument<'a, 'b, 'c> {
+pub struct SVGStitchableDocument<'a, 'b, F: TagSupplier> {
     pub svg: MaybeOwned<'b, ParsedSVGThingy<'a>>,
     /// line pitch, a.k.a. y_scale
     pub pitch: f32,
@@ -14,7 +15,7 @@ pub struct SVGStitchableDocument<'a, 'b, 'c> {
     pub erode: i32,
     pub transform_factory: TransformFactory,
     pub stitch_fill_plan: StitchFillPlan,
-    pub ppm_tag: RefCell<Box<dyn TagSupplier + 'c>>,
+    pub ppm_tag: Rc<RefCell<F>>,
 }
 
 pub trait TagSupplier {
@@ -52,8 +53,8 @@ impl TagSupplier for &str {
     }
 }
 
-impl<'a, 'b, 'c> SVGStitchableDocument<'a, 'b, 'c> {
-    pub fn new<F: TagSupplier + 'c>(
+impl<'a, 'b, F: TagSupplier> SVGStitchableDocument<'a, 'b, F> {
+    pub fn new(
         svg: impl Into<MaybeOwned<'b, ParsedSVGThingy<'a>>>,
         x_scale: f32,
         erode: i32,
@@ -68,7 +69,26 @@ impl<'a, 'b, 'c> SVGStitchableDocument<'a, 'b, 'c> {
             erode,
             transform_factory,
             stitch_fill_plan,
-            ppm_tag: RefCell::new(Box::new(ppm_tag)),
+            ppm_tag: Rc::new(RefCell::new(ppm_tag)),
+        }
+    }
+
+    pub fn new2(
+        svg: impl Into<MaybeOwned<'b, ParsedSVGThingy<'a>>>,
+        x_scale: f32,
+        erode: i32,
+        transform_factory: TransformFactory,
+        stitch_fill_plan: StitchFillPlan,
+        ppm_tag: Rc<RefCell<F>>,
+    ) -> Self {
+        Self {
+            svg: svg.into(),
+            pitch: stitch_fill_plan.pitch,
+            x_scale,
+            erode,
+            transform_factory,
+            stitch_fill_plan,
+            ppm_tag,
         }
     }
 
@@ -92,6 +112,7 @@ impl<'a, 'b, 'c> SVGStitchableDocument<'a, 'b, 'c> {
         )
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn stitch_postprocessed(
         &self,
         env: &mut JNIEnv<'a>,
@@ -217,10 +238,7 @@ impl<'a, 'b, 'c> SVGStitchableDocument<'a, 'b, 'c> {
         jni_env: &mut JNIEnv<'a>,
         theta_cw: f32,
     ) -> Result<RenderTargetRect<'a>, jni::errors::Error> {
-        Ok(self
-            .transform_factory
-            .transform_for_me(jni_env, theta_cw)?
-            .0)
+        self.transform_factory.render_target_rect(jni_env, theta_cw)
     }
 
     pub fn affine_transform(
@@ -295,6 +313,7 @@ impl TransformFactory {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn scaled_with_center(
         x_scale: f32,
         y_scale: f32,
@@ -339,6 +358,14 @@ impl TransformFactory {
         )
     }
 
+    pub fn render_target_rect<'a>(
+        &self,
+        jni_env: &mut JNIEnv<'a>,
+        theta: f32,
+    ) -> Result<RenderTargetRect<'a>, Error> {
+        RenderTargetRect::new(jni_env, self.ncols, self.nrows, theta, self.cx, self.cy)
+    }
+
     /// Returns a [`RenderTargetRect`] and an [`AffineTransform`] based on our parameters.
     /// The `AffineTransform` can be applied to an SVG element to transform it into
     /// rasterization space ( [`TransformFactory::ncols`] x [`TransformFactory::nrows`] ) to create a pixel image usable by the flood fill process.
@@ -347,7 +374,7 @@ impl TransformFactory {
         jni_env: &mut JNIEnv<'a>,
         theta: f32,
     ) -> Result<(RenderTargetRect<'a>, AffineTransform<'a>), jni::errors::Error> {
-        let rtr = RenderTargetRect::new(jni_env, self.ncols, self.nrows, theta, self.cx, self.cy)?;
+        let rtr = self.render_target_rect(jni_env, theta)?;
         let xform = rtr.affineFor(f64::from(self.svg_width), f64::from(self.svg_height))?;
 
         Ok((rtr, xform))
@@ -365,6 +392,17 @@ impl TransformFactory {
             m02: 0.0,
             m12: 0.0,
         }
+    }
+
+    pub fn non_image_affine_transform<'a>(
+        &self,
+        jni_env: &mut JNIEnv<'a>,
+        ncols: i32,
+        nrows: i32,
+    ) -> Result<AffineTransform<'a>, Error> {
+        let rtr = RenderTargetRect::new(jni_env, ncols, nrows, 0.0, self.cx, self.cy)?;
+        // println!("niat {rtr:?}");
+        rtr.affineFor(f64::from(self.svg_width), f64::from(self.svg_height))
     }
 }
 

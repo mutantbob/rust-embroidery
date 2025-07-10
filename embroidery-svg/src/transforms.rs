@@ -134,6 +134,7 @@ jni_wrapper_cliche_impl! { AffineTransform, "java/awt/geom/AffineTransform"}
 
 impl<'a, 'b> AffineTransform<'a> {
     jni_constructor! { 'a, 'b, java.awt.geom.AffineTransform() }
+    jni_constructor! { 'a, 'b, from_scalars=java.awt.geom.AffineTransform(f32,f32,f32,f32,f32,f32,) }
     jni_instance_method! {'a, 'b, getScaleX()->f64 }
     jni_instance_method! {'a, 'b, getShearX()->f64 }
     jni_instance_method! {'a, 'b, getShearY()->f64 }

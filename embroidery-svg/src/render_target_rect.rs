@@ -6,6 +6,7 @@ use std::fmt::{Debug, Formatter};
 
 use crate::AffineTransform;
 
+/// XXX stop using this directly in applications and use [TransformFactory]
 jni_wrapper_cliche_impl! { RenderTargetRect, "com/purplefrog/batikExperiment/RenderTargetRect" }
 
 impl<'a> RenderTargetRect<'a> {
