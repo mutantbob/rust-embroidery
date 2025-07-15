@@ -258,6 +258,7 @@ impl<'a, 'b, F: TagSupplier> SVGStitchableDocument<'a, 'b, F> {
 /// This stores the parameters necessary to construct a [`RenderTargetRect`] and [`AffineTransform`] for use by the various methods that convert SVG objects to stitches.
 /// # See
 /// * [#transform_for_me()]
+#[derive(Clone, Copy)]
 pub struct TransformFactory {
     /// number of pixel columns in the rasterization image destination
     pub ncols: i32,
@@ -291,9 +292,7 @@ impl TransformFactory {
             cy,
         }
     }
-}
 
-impl TransformFactory {
     pub fn simple(x_scale: f32, y_scale: f32, x_mm: f32, y_mm: f32) -> Self {
         Self::with_center(x_scale, y_scale, x_mm, y_mm, x_mm / 2.0, y_mm / 2.0)
     }
@@ -356,6 +355,16 @@ impl TransformFactory {
             svg_width * 0.5,
             svg_height * 0.5,
         )
+    }
+
+    //
+
+    pub fn x_scale(&self) -> f32 {
+        self.hoop_width / self.ncols as f32
+    }
+
+    pub fn y_scale(&self) -> f32 {
+        self.hoop_height / self.nrows as f32
     }
 
     pub fn render_target_rect<'a>(
