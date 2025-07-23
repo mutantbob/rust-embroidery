@@ -13,7 +13,7 @@ use std::fmt::{Debug, Formatter};
 pub struct FloodStitchRegion {
     pub min_row: i32,
     pub row_count: usize,
-    /// these spans are inclusive, so max_x = x_spans[i].1 is included in the region
+    /// these spans are inclusive, so `max_x = x_spans[i].1` is included in the region
     pub x_spans: Vec<(i32, i32)>,
 }
 

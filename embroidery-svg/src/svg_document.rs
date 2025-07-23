@@ -39,11 +39,11 @@ jni_wrapper_cliche_impl! { Node, "org/w3c/dom/Node"}
 impl<'a> Node<'a> {
     jni_instance_method! { getChildNodes()->NodeList<'a> }
 
-    pub fn get_element(self) -> Result<Element<'a>, Self> {
-        Ok(Element {
+    pub fn get_element(self) -> Element<'a> {
+        Element {
             java_this: self.java_this,
             jni_env: self.jni_env,
-        })
+        }
     }
 }
 

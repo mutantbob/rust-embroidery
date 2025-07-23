@@ -3,6 +3,7 @@ use crate::flood_fill::{FloodStitchRegion, ScaleInfo};
 use crate::flood_stitch_plan::FloodStitchIdea;
 use crate::pixel_run::PixelRun;
 use std::convert::TryFrom;
+use std::fmt::Write as W2;
 use std::fs::File;
 use std::io::{Error, Write};
 
@@ -93,18 +94,22 @@ impl SVGRegionDebug {
         };
 
         for i in 0..region.x_spans.len() {
-            d.push_str(&format!(
+            write!(
+                &mut d,
                 " {},{}",
                 x_func(region.x_spans[i].0 as f32),
                 region.min_row + i32::try_from(i).expect("wrap")
-            ));
+            )
+            .unwrap();
         }
         for i in (0..region.x_spans.len()).rev() {
-            d.push_str(&format!(
+            write!(
+                &mut d,
                 " {},{}",
                 x_func(region.x_spans[i].1 as f32),
                 region.min_row + i32::try_from(i).expect("wrap")
-            ));
+            )
+            .unwrap();
         }
         d.push_str(" Z");
 
@@ -254,9 +259,10 @@ impl SVGCanyonDiagram {
     where
         I: IntoIterator<Item = (f32, f32)>,
     {
+        use std::fmt::Write;
         let mut rval = String::new();
         for xy in xy_iter {
-            rval.push_str(&format!(" {},{}", xy.0, xy.1));
+            write!(&mut rval, " {},{}", xy.0, xy.1).unwrap();
         }
         rval
     }

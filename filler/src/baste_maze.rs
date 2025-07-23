@@ -134,8 +134,8 @@ impl MazeFiller {
         rval
     }
 
-    pub fn map_at(&self, u: usize, v: usize) -> &Option<Cell> {
-        &self.map[u + v * self.ncols]
+    pub fn map_at(&self, u: usize, v: usize) -> Option<&Cell> {
+        self.map[u + v * self.ncols].as_ref()
     }
 
     pub fn map_at_mut(&mut self, u: usize, v: usize) -> &mut Option<Cell> {

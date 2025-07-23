@@ -462,6 +462,7 @@ pub fn image_to_stitches4(
     stitch_points.extend(stitches);
 }
 
+#[must_use]
 pub fn image_to_stitches<'a>(
     cfg: &'a ImageStitchParams,
     img: &BoolImage,

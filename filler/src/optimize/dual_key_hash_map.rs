@@ -6,7 +6,7 @@ use std::hash::{BuildHasher, Hash};
 use std::mem;
 
 /// copy of `hashbrown::hash_map::make_hash()`
-#[cfg_attr(feature = "inline-more", inline)]
+// #[cfg_attr(feature = "inline-more", inline)]
 pub(crate) fn make_hash<Q, S>(hash_builder: &S, val: &Q) -> u64
 where
     // K: Borrow<Q>,
@@ -20,7 +20,7 @@ where
 }
 
 /// copy of `hashbrown::hash_map::make_hasher()`
-#[cfg_attr(feature = "inline-more", inline)]
+// #[cfg_attr(feature = "inline-more", inline)]
 pub(crate) fn make_hasher<Q, V, S>(hash_builder: &S) -> impl Fn(&(Q, V)) -> u64 + '_
 where
     // K: Borrow<Q>,
@@ -32,7 +32,7 @@ where
 
 /// Ensures that a single closure type across uses of this which, in turn prevents multiple
 /// instances of any functions like `RawTable::reserve` from being generated
-#[cfg_attr(feature = "inline-more", inline)]
+// #[cfg_attr(feature = "inline-more", inline)]
 fn equivalent_key<Q, K, V>(k: &Q) -> impl Fn(&(K, V)) -> bool + '_
 where
     K: Borrow<Q>,

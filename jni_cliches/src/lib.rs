@@ -18,7 +18,7 @@ pub enum ErrorPile {
 
 impl Display for ErrorPile {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{:?}", self)
+        write!(f, "{self:?}")
     }
 }
 
@@ -43,6 +43,7 @@ error_from! { JSTART, StartJvmError }
 //
 //
 
+#[must_use]
 pub fn replace_repo(src: &str) -> String {
     let home = std::env::var("HOME").expect("missing HOME environment variable");
     let repo = format!("{home}/.m2/repository");
@@ -58,7 +59,7 @@ fn heinous_classpath() -> String {
     let x = &x[0..x.len() - 1];
     let class_path = String::from_utf8(x.to_vec()).unwrap();
     let rval = replace_repo(&class_path);
-    println!("{}", rval);
+    println!("{rval}");
 
     rval
 }

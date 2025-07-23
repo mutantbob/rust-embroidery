@@ -18,7 +18,7 @@ pub struct CanyonGeometry {
     pub min_row: i32,
     pub row_count: usize,
     pub x_spans: Vec<(i32, i32)>,
-    /// will the x_spans be stitched from row 0..row_count ?
+    /// will the `x_spans` be stitched from row `0..row_count` instead of backwards ?
     pub row_increasing: bool,
     pub row0_left_to_right: bool,
 }

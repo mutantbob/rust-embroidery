@@ -9,10 +9,10 @@ use std::rc::Rc;
 /// It then provides methods with a smaller argument count for converting individual shapes into stitches.
 pub struct SVGStitchableDocument<'a, 'b, F: TagSupplier> {
     pub svg: MaybeOwned<'b, ParsedSVGThingy<'a>>,
-    /// line pitch, a.k.a. y_scale
+    /// line pitch, a.k.a. `y_scale`
     pub pitch: f32,
     pub x_scale: f32,
-    pub erode: i32,
+    pub erode: i32, // I am beginning to regret putting this in here.
     pub transform_factory: TransformFactory,
     pub stitch_fill_plan: StitchFillPlan,
     pub ppm_tag: Rc<RefCell<F>>,
@@ -48,7 +48,7 @@ impl TagSupplier for &String {
 
 impl TagSupplier for &str {
     fn next_tag(&mut self) -> Option<String> {
-        let x = self.to_string();
+        let x = (*self).to_string();
         Some(x)
     }
 }
@@ -144,7 +144,7 @@ impl<'a, 'b, F: TagSupplier> SVGStitchableDocument<'a, 'b, F> {
         let rgbs = transmute_i8_to_u8(&rgbs);
 
         if let Some(ppm_tag) = self.ppm_tag.borrow_mut().next_tag() {
-            let ppm_name = format!("/tmp/embroidery/{}.ppm", ppm_tag);
+            let ppm_name = format!("/tmp/embroidery/{ppm_tag}.ppm",);
             println!("saving {ppm_name}",);
             let _ = filler::save_as_PPM(
                 self.transform_factory.ncols,
@@ -178,7 +178,7 @@ impl<'a, 'b, F: TagSupplier> SVGStitchableDocument<'a, 'b, F> {
             let rgbs = transmute_i8_to_u8(&rgbs);
 
             if let Some(ppm_tag) = self.ppm_tag.borrow_mut().next_tag() {
-                let ppm_name = format!("/tmp/embroidery/{}.ppm", ppm_tag);
+                let ppm_name = format!("/tmp/embroidery/{ppm_tag}.ppm");
                 println!("saving {ppm_name}",);
                 let _ = filler::save_as_PPM(
                     self.transform_factory.ncols,
@@ -206,6 +206,7 @@ impl<'a, 'b, F: TagSupplier> SVGStitchableDocument<'a, 'b, F> {
         Ok((rtr, rval.unwrap()))
     }
 
+    #[must_use]
     pub fn image_to_bool(rgb: &RGBImage) -> BoolImage {
         BoolImage::equals(rgb, (0, 0, 255))
     }
@@ -257,7 +258,7 @@ impl<'a, 'b, F: TagSupplier> SVGStitchableDocument<'a, 'b, F> {
 
 /// This stores the parameters necessary to construct a [`RenderTargetRect`] and [`AffineTransform`] for use by the various methods that convert SVG objects to stitches.
 /// # See
-/// * [#transform_for_me()]
+/// * [#`Self::transform_for_me()`]
 #[derive(Clone, Copy)]
 pub struct TransformFactory {
     /// number of pixel columns in the rasterization image destination
@@ -273,6 +274,7 @@ pub struct TransformFactory {
 }
 
 impl TransformFactory {
+    #[must_use]
     pub fn from_rtr(
         width: i32,
         height: i32,
@@ -293,10 +295,13 @@ impl TransformFactory {
         }
     }
 
+    #[must_use]
     pub fn simple(x_scale: f32, y_scale: f32, x_mm: f32, y_mm: f32) -> Self {
         Self::with_center(x_scale, y_scale, x_mm, y_mm, x_mm / 2.0, y_mm / 2.0)
     }
 
+    #[must_use]
+    #[allow(clippy::cast_possible_truncation)]
     pub fn with_center(x_scale: f32, y_scale: f32, x_mm: f32, y_mm: f32, cx: f32, cy: f32) -> Self {
         let nrows = (y_mm / y_scale).ceil() as i32;
         let ncols = (x_mm / x_scale).ceil() as i32;
@@ -312,6 +317,9 @@ impl TransformFactory {
         }
     }
 
+    #[must_use]
+    #[allow(clippy::cast_precision_loss)]
+    #[allow(clippy::cast_possible_truncation)]
     #[allow(clippy::too_many_arguments)]
     pub fn scaled_with_center(
         x_scale: f32,
@@ -328,15 +336,16 @@ impl TransformFactory {
         TransformFactory {
             ncols,
             nrows,
-            hoop_width,
-            hoop_height,
             svg_width,
             svg_height,
+            hoop_width,
+            hoop_height,
             cx,
             cy,
         }
     }
 
+    #[must_use]
     pub fn scaled(
         x_scale: f32,
         y_scale: f32,
@@ -359,10 +368,14 @@ impl TransformFactory {
 
     //
 
+    #[must_use]
+    #[allow(clippy::cast_precision_loss)]
     pub fn x_scale(&self) -> f32 {
         self.hoop_width / self.ncols as f32
     }
 
+    #[must_use]
+    #[allow(clippy::cast_precision_loss)]
     pub fn y_scale(&self) -> f32 {
         self.hoop_height / self.nrows as f32
     }
@@ -389,6 +402,7 @@ impl TransformFactory {
         Ok((rtr, xform))
     }
 
+    #[must_use]
     /// returns a [`RawTransform`] which can transform SVG-space coordinates (from a stroke) into hoop space.
     pub fn non_image_transform(&self) -> RawTransform {
         let s_x = self.hoop_width / self.svg_width;

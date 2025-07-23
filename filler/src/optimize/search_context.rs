@@ -21,6 +21,7 @@ use core::sync::atomic::Ordering;
 use pathfinding::directed::astar::astar;
 use std::cell::RefCell;
 use std::convert::TryFrom;
+use std::fmt::Write;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
@@ -324,7 +325,7 @@ impl SearchContext {
         plans: &[Option<RegionPlanCandidate>],
         sink: &mut String,
     ) {
-        sink.push_str(&format!("{root}",));
+        write!(sink, "{root}").unwrap();
         let plan = plans[root].as_ref().unwrap();
         sink.push(if plan.left_to_right0 { 'L' } else { 'R' });
         sink.push(if plan.row_increasing { '+' } else { '-' });

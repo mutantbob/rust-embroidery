@@ -1,5 +1,6 @@
 #![allow(clippy::enum_glob_use)]
 use std::convert::TryFrom;
+use std::fmt::Write as W2;
 use std::fs::File;
 use std::io::ErrorKind::*;
 use std::io::Write;
@@ -164,7 +165,7 @@ pub struct EmbroideryStitcher {
     colors: Vec<ThreadColor>,
 
     csv_fname: String,
-    csv_stream: File,
+    pub csv_stream: File,
     color_index: usize,
 
     svg_fname: Option<String>,
@@ -396,7 +397,7 @@ impl StitchSink for EmbroideryStitcher {
             if self.svg_path.is_empty() {
                 self.svg_path = String::from("M");
             }
-            self.svg_path.push_str(&format!(" {},{}", x, -y));
+            write!(&mut self.svg_path, " {},{}", x, -y).unwrap();
         }
 
         Ok(())
@@ -407,7 +408,7 @@ impl StitchSink for EmbroideryStitcher {
         self.output_csv("*", "JUMP", x, y)?;
 
         if self.svg_stream.is_ok() {
-            self.svg_path.push_str(&format!(" M {}, {}", x, -y));
+            write!(&mut self.svg_path, " M {}, {}", x, -y).unwrap();
         }
 
         Ok(())
@@ -418,7 +419,7 @@ impl StitchSink for EmbroideryStitcher {
         self.output_csv("*", "TRIM", x, y)?;
 
         if self.svg_stream.is_ok() {
-            self.svg_path.push_str(&format!(" M {}, {}", x, -y));
+            write!(&mut self.svg_path, " M {}, {}", x, -y).unwrap();
         }
 
         Ok(())
@@ -531,7 +532,7 @@ impl RotatedStitcher {
                     }
                 }
             },
-        };
+        }
     }
 }
 

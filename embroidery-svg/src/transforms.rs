@@ -146,6 +146,8 @@ impl<'a, 'b> AffineTransform<'a> {
     jni_instance_method! {'a, 'b, createInverse() -> AffineTransform<'a>}
     jni_instance_method! {'a, 'b, concatenate(&AffineTransform<'a>) }
     jni_static_method! {'a, 'b, getScaleInstance(f64, f64) -> AffineTransform<'a>}
+
+    #[allow(clippy::cast_possible_truncation)]
     pub fn apply(&self, point: &Point2D) -> Result<Point2D, Error> {
         let mut je = self.jni_env.borrow_mut();
         let dst = Point2Df32_java::new(&mut je, 0.0, 0.0)?;
