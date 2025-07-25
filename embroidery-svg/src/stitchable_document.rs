@@ -9,7 +9,6 @@ use std::rc::Rc;
 /// It then provides methods with a smaller argument count for converting individual shapes into stitches.
 pub struct SVGStitchableDocument<'a, 'b, F: TagSupplier> {
     pub svg: MaybeOwned<'b, ParsedSVGThingy<'a>>,
-    pub erode: i32, // I am beginning to regret putting this in here.
     pub transform_factory: TransformFactory,
     pub ppm_tag: Rc<RefCell<F>>,
     pub stitch_optimization_context: StitchOptimizationContext,
@@ -53,14 +52,12 @@ impl TagSupplier for &str {
 impl<'a, 'b, F: TagSupplier> SVGStitchableDocument<'a, 'b, F> {
     pub fn new(
         svg: impl Into<MaybeOwned<'b, ParsedSVGThingy<'a>>>,
-        erode: i32,
         transform_factory: TransformFactory,
         stitch_fill_plan: StitchFillPlan,
         ppm_tag: F,
     ) -> Self {
         Self {
             svg: svg.into(),
-            erode,
             transform_factory,
             ppm_tag: Rc::new(RefCell::new(ppm_tag)),
             stitch_optimization_context: StitchOptimizationContext::new(
@@ -72,14 +69,12 @@ impl<'a, 'b, F: TagSupplier> SVGStitchableDocument<'a, 'b, F> {
 
     pub fn new2(
         svg: impl Into<MaybeOwned<'b, ParsedSVGThingy<'a>>>,
-        erode: i32,
         transform_factory: TransformFactory,
         stitch_fill_plan: StitchFillPlan,
         ppm_tag: Rc<RefCell<F>>,
     ) -> Self {
         Self {
             svg: svg.into(),
-            erode,
             transform_factory,
             ppm_tag,
             stitch_optimization_context: StitchOptimizationContext::new(
@@ -89,6 +84,7 @@ impl<'a, 'b, F: TagSupplier> SVGStitchableDocument<'a, 'b, F> {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn stitch(
         &self,
         env: &mut JNIEnv<'a>,
@@ -97,6 +93,7 @@ impl<'a, 'b, F: TagSupplier> SVGStitchableDocument<'a, 'b, F> {
         prev_xy: Option<(f32, f32)>,
         restrict_l2r: Option<bool>,
         do_baste_maze: bool,
+        erode: i32,
     ) -> Result<Vec<(f32, f32)>, jni::errors::Error> {
         self.stitch_postprocessed(
             env,
@@ -106,6 +103,7 @@ impl<'a, 'b, F: TagSupplier> SVGStitchableDocument<'a, 'b, F> {
             restrict_l2r,
             do_baste_maze,
             |x| x,
+            erode,
         )
     }
 
@@ -119,9 +117,15 @@ impl<'a, 'b, F: TagSupplier> SVGStitchableDocument<'a, 'b, F> {
         restrict_l2r: Option<bool>,
         do_baste_maze: bool,
         postprocess_image: impl Fn(RGBImage) -> RGBImage,
+        erode: i32,
     ) -> Result<Vec<(f32, f32)>, jni::errors::Error> {
-        let (rtr, img) =
-            self.image_bool_postprocessed_for(env, theta_cw, svg_element_name, postprocess_image)?;
+        let (rtr, img) = self.image_bool_postprocessed_for(
+            env,
+            theta_cw,
+            svg_element_name,
+            postprocess_image,
+            erode,
+        )?;
 
         self.pixels_to_stitches(
             &img,
@@ -138,8 +142,9 @@ impl<'a, 'b, F: TagSupplier> SVGStitchableDocument<'a, 'b, F> {
         theta_cw: f32,
         svg_element_name: &str,
         postprocess_image: impl Fn(RGBImage) -> RGBImage,
+        erode: i32,
     ) -> Result<(RenderTargetRect<'a>, BoolImage), Error> {
-        let (rtr, img) = self.image_color_for(env, theta_cw, svg_element_name)?;
+        let (rtr, img) = self.image_color_for(env, theta_cw, svg_element_name, erode)?;
 
         let img = postprocess_image(img);
         let img = Self::image_to_bool(&img);
@@ -151,8 +156,9 @@ impl<'a, 'b, F: TagSupplier> SVGStitchableDocument<'a, 'b, F> {
         env: &mut JNIEnv<'a>,
         theta_cw: f32,
         svg_element_name: &str,
+        erode: i32,
     ) -> Result<(RenderTargetRect<'a>, BoolImage), Error> {
-        let (rtr, img) = self.image_color_for(env, theta_cw, svg_element_name)?;
+        let (rtr, img) = self.image_color_for(env, theta_cw, svg_element_name, erode)?;
         let img = Self::image_to_bool(&img);
         Ok((rtr, img))
     }
@@ -162,11 +168,12 @@ impl<'a, 'b, F: TagSupplier> SVGStitchableDocument<'a, 'b, F> {
         env: &mut JNIEnv<'a>,
         theta_cw: f32,
         svg_element_name: &str,
+        erode: i32,
     ) -> Result<(RenderTargetRect<'a>, RGBImage), jni::errors::Error> {
         let (rtr, xform) = self.transform_factory.transform_for_me(env, theta_cw)?;
         let rgbs = self
             .svg
-            .pixelsWhatever(&rtr, svg_element_name, self.erode, &xform)?;
+            .pixelsWhatever(&rtr, svg_element_name, erode, &xform)?;
         let rgbs = transmute_i8_to_u8(&rgbs);
 
         if let Some(ppm_tag) = self.ppm_tag.borrow_mut().next_tag() {
@@ -193,14 +200,13 @@ impl<'a, 'b, F: TagSupplier> SVGStitchableDocument<'a, 'b, F> {
         env: &mut JNIEnv<'a>,
         theta_cw: f32,
         svg_element_name: impl IntoIterator<Item = &'d str>,
+        erode: i32,
     ) -> Result<(RenderTargetRect<'a>, BoolImage), jni::errors::Error> {
         let (rtr, xform) = self.transform_factory.transform_for_me(env, theta_cw)?;
 
         let mut rval = None;
         for element_name in svg_element_name {
-            let rgbs = self
-                .svg
-                .pixelsWhatever(&rtr, element_name, self.erode, &xform)?;
+            let rgbs = self.svg.pixelsWhatever(&rtr, element_name, erode, &xform)?;
             let rgbs = transmute_i8_to_u8(&rgbs);
 
             if let Some(ppm_tag) = self.ppm_tag.borrow_mut().next_tag() {
@@ -264,7 +270,7 @@ impl<'a, 'b, F: TagSupplier> SVGStitchableDocument<'a, 'b, F> {
     }
 }
 
-impl<'a, 'b, F: TagSupplier> std::ops::Deref for SVGStitchableDocument<'a, 'b, F> {
+impl<F: TagSupplier> std::ops::Deref for SVGStitchableDocument<'_, '_, F> {
     type Target = StitchOptimizationContext;
 
     fn deref(&self) -> &Self::Target {
@@ -480,6 +486,7 @@ pub struct StitchOptimizationContext {
 }
 
 impl StitchOptimizationContext {
+    #[must_use]
     pub fn new(x_scale: f32, stitch_fill_plan: StitchFillPlan) -> Self {
         Self {
             pitch: stitch_fill_plan.pitch,
