@@ -59,8 +59,9 @@ fn heinous_classpath() -> String {
     let x = &x[0..x.len() - 1];
     let class_path = String::from_utf8(x.to_vec()).unwrap();
     let rval = replace_repo(&class_path);
-    println!("{rval}");
-
+    if false {
+        println!("{rval}");
+    }
     rval
 }
 

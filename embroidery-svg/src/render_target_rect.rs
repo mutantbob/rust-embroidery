@@ -27,7 +27,7 @@ impl<'a> RenderTargetRect<'a> {
         &self,
         x_scale: f32,
         y_scale: f32,
-    ) -> Result<Box<dyn Fn(&(f32, f32)) -> (f32, f32)>, jni::errors::Error> {
+    ) -> Result<impl Fn(&(f32, f32)) -> (f32, f32) + Send + Sync, jni::errors::Error> {
         //XXX rewrite as impl?
         let ncols = self.get_width()?;
         let nrows = self.get_height()?;
@@ -43,7 +43,7 @@ impl<'a> RenderTargetRect<'a> {
         &self,
         x_scale: f32,
         y_scale: f32,
-    ) -> Result<Box<dyn Fn((f32, f32)) -> (f32, f32)>, jni::errors::Error> {
+    ) -> Result<impl Fn((f32, f32)) -> (f32, f32) + Send + Sync, jni::errors::Error> {
         //XXX rewrite as impl?
         let ncols = self.get_width()?;
         let nrows = self.get_height()?;

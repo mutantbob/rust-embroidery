@@ -9,13 +9,10 @@ use std::rc::Rc;
 /// It then provides methods with a smaller argument count for converting individual shapes into stitches.
 pub struct SVGStitchableDocument<'a, 'b, F: TagSupplier> {
     pub svg: MaybeOwned<'b, ParsedSVGThingy<'a>>,
-    /// line pitch, a.k.a. `y_scale`
-    pub pitch: f32,
-    pub x_scale: f32,
     pub erode: i32, // I am beginning to regret putting this in here.
     pub transform_factory: TransformFactory,
-    pub stitch_fill_plan: StitchFillPlan,
     pub ppm_tag: Rc<RefCell<F>>,
+    pub stitch_optimization_context: StitchOptimizationContext,
 }
 
 pub trait TagSupplier {
@@ -56,7 +53,6 @@ impl TagSupplier for &str {
 impl<'a, 'b, F: TagSupplier> SVGStitchableDocument<'a, 'b, F> {
     pub fn new(
         svg: impl Into<MaybeOwned<'b, ParsedSVGThingy<'a>>>,
-        x_scale: f32,
         erode: i32,
         transform_factory: TransformFactory,
         stitch_fill_plan: StitchFillPlan,
@@ -64,18 +60,18 @@ impl<'a, 'b, F: TagSupplier> SVGStitchableDocument<'a, 'b, F> {
     ) -> Self {
         Self {
             svg: svg.into(),
-            pitch: stitch_fill_plan.pitch,
-            x_scale,
             erode,
             transform_factory,
-            stitch_fill_plan,
             ppm_tag: Rc::new(RefCell::new(ppm_tag)),
+            stitch_optimization_context: StitchOptimizationContext::new(
+                transform_factory.x_scale(),
+                stitch_fill_plan,
+            ),
         }
     }
 
     pub fn new2(
         svg: impl Into<MaybeOwned<'b, ParsedSVGThingy<'a>>>,
-        x_scale: f32,
         erode: i32,
         transform_factory: TransformFactory,
         stitch_fill_plan: StitchFillPlan,
@@ -83,12 +79,13 @@ impl<'a, 'b, F: TagSupplier> SVGStitchableDocument<'a, 'b, F> {
     ) -> Self {
         Self {
             svg: svg.into(),
-            pitch: stitch_fill_plan.pitch,
-            x_scale,
             erode,
             transform_factory,
-            stitch_fill_plan,
             ppm_tag,
+            stitch_optimization_context: StitchOptimizationContext::new(
+                transform_factory.x_scale(),
+                stitch_fill_plan,
+            ),
         }
     }
 
@@ -123,15 +120,44 @@ impl<'a, 'b, F: TagSupplier> SVGStitchableDocument<'a, 'b, F> {
         do_baste_maze: bool,
         postprocess_image: impl Fn(RGBImage) -> RGBImage,
     ) -> Result<Vec<(f32, f32)>, jni::errors::Error> {
-        let (rtr, img) = self.image_for(env, theta_cw, svg_element_name)?;
+        let (rtr, img) =
+            self.image_bool_postprocessed_for(env, theta_cw, svg_element_name, postprocess_image)?;
+
+        self.pixels_to_stitches(
+            &img,
+            prev_xy,
+            restrict_l2r,
+            do_baste_maze,
+            rtr.unrotator2(self.x_scale, self.pitch)?,
+        )
+    }
+
+    pub fn image_bool_postprocessed_for(
+        &self,
+        env: &mut JNIEnv<'a>,
+        theta_cw: f32,
+        svg_element_name: &str,
+        postprocess_image: impl Fn(RGBImage) -> RGBImage,
+    ) -> Result<(RenderTargetRect<'a>, BoolImage), Error> {
+        let (rtr, img) = self.image_color_for(env, theta_cw, svg_element_name)?;
 
         let img = postprocess_image(img);
         let img = Self::image_to_bool(&img);
-
-        self.pixels_to_stitches(&img, prev_xy, restrict_l2r, do_baste_maze, &rtr)
+        Ok((rtr, img))
     }
 
-    pub fn image_for(
+    pub fn image_bool_for(
+        &self,
+        env: &mut JNIEnv<'a>,
+        theta_cw: f32,
+        svg_element_name: &str,
+    ) -> Result<(RenderTargetRect<'a>, BoolImage), Error> {
+        let (rtr, img) = self.image_color_for(env, theta_cw, svg_element_name)?;
+        let img = Self::image_to_bool(&img);
+        Ok((rtr, img))
+    }
+
+    pub fn image_color_for(
         &self,
         env: &mut JNIEnv<'a>,
         theta_cw: f32,
@@ -211,29 +237,6 @@ impl<'a, 'b, F: TagSupplier> SVGStitchableDocument<'a, 'b, F> {
         BoolImage::equals(rgb, (0, 0, 255))
     }
 
-    pub fn pixels_to_stitches(
-        &self,
-        img: &BoolImage,
-        prev_xy: Option<(f32, f32)>,
-        restrict_l2r: Option<bool>,
-        do_baste_maze: bool,
-        rtr: &RenderTargetRect,
-    ) -> Result<Vec<(f32, f32)>, jni::errors::Error> {
-        let cfg = filler::ImageStitchParams {
-            plan: self.stitch_fill_plan.clone(),
-            x_scale: self.x_scale,
-            restrict_l2r,
-            do_baste_maze,
-        };
-
-        let stitches = filler::image_to_stitches(&cfg, img, prev_xy);
-
-        let stitch_points: Vec<_> = stitches
-            .map(rtr.unrotator2(self.x_scale, self.pitch)?)
-            .collect();
-        Ok(stitch_points)
-    }
-
     pub fn render_target_rect(
         &self,
         jni_env: &mut JNIEnv<'a>,
@@ -251,6 +254,21 @@ impl<'a, 'b, F: TagSupplier> SVGStitchableDocument<'a, 'b, F> {
             .transform_factory
             .transform_for_me(jni_env, theta_cw)?
             .1)
+    }
+
+    pub fn unrotator2(
+        &self,
+        rtr: &RenderTargetRect,
+    ) -> Result<impl Fn((f32, f32)) -> (f32, f32) + Send + Sync, jni::errors::Error> {
+        rtr.unrotator2(self.x_scale, self.pitch)
+    }
+}
+
+impl<'a, 'b, F: TagSupplier> std::ops::Deref for SVGStitchableDocument<'a, 'b, F> {
+    type Target = StitchOptimizationContext;
+
+    fn deref(&self) -> &Self::Target {
+        &self.stitch_optimization_context
     }
 }
 
@@ -450,6 +468,44 @@ impl TagSupplier for SequenceTagSupplier {
         let rval = format!("{}{}", self.prefix, self.cursor);
         self.cursor += 1;
         Some(rval)
+    }
+}
+
+#[derive(Clone)]
+pub struct StitchOptimizationContext {
+    /// line pitch, a.k.a. `y_scale`
+    pub pitch: f32,
+    pub x_scale: f32,
+    pub stitch_fill_plan: StitchFillPlan,
+}
+
+impl StitchOptimizationContext {
+    pub fn new(x_scale: f32, stitch_fill_plan: StitchFillPlan) -> Self {
+        Self {
+            pitch: stitch_fill_plan.pitch,
+            x_scale,
+            stitch_fill_plan,
+        }
+    }
+    pub fn pixels_to_stitches(
+        &self,
+        img: &BoolImage,
+        prev_xy: Option<(f32, f32)>,
+        restrict_l2r: Option<bool>,
+        do_baste_maze: bool,
+        unrotator: impl Fn((f32, f32)) -> (f32, f32) + Send + Sync,
+    ) -> Result<Vec<(f32, f32)>, jni::errors::Error> {
+        let cfg = filler::ImageStitchParams {
+            plan: self.stitch_fill_plan.clone(),
+            x_scale: self.x_scale,
+            restrict_l2r,
+            do_baste_maze,
+        };
+
+        let stitches = filler::image_to_stitches(&cfg, img, prev_xy);
+
+        let stitch_points: Vec<_> = stitches.map(unrotator).collect();
+        Ok(stitch_points)
     }
 }
 

@@ -20,7 +20,8 @@ pub use point2d::*;
 pub use render_target_rect::RenderTargetRect;
 use std::marker::PhantomData;
 pub use stitchable_document::{
-    SVGStitchableDocument, SequenceTagSupplier, TagSupplier, TransformFactory,
+    SVGStitchableDocument, SequenceTagSupplier, StitchOptimizationContext, TagSupplier,
+    TransformFactory,
 };
 pub use svg_document::{
     DocumentWrapper, ParsedSVGThingy, StitchContext, UseData, ViewBox, ViewBoxPlus,
