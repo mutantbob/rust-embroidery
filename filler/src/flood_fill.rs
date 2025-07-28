@@ -256,7 +256,7 @@ pub fn regionize_bw(img: &BoolImage) -> Vec<FloodStitchRegion> {
         //for runs in &multi {
         println!("horiz_runs {{");
         for run in &runs {
-            println!("    {run:?}",);
+            println!("    {run:?}");
         }
         println!("}}");
         //}
@@ -264,7 +264,7 @@ pub fn regionize_bw(img: &BoolImage) -> Vec<FloodStitchRegion> {
 
     match SVGRegionDebug::dump_strips(&runs, "/tmp/runs.svg") {
         Ok(()) => {}
-        Err(e) => println!("disappointment {e}",),
+        Err(e) => println!("disappointment {e}"),
     }
 
     RegionAssembler::assemble_regions(runs)

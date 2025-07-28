@@ -262,11 +262,11 @@ fn search_for_more_runs_row_increasing(
         if img.match_at(x1, y, color) && !visited.at(prev.src.min_x, y) {
             let min_x = scan_left(img, x1, y, color, visited);
             if verbose {
-                println!("scan_left(,{x1},{y},,) = {min_x}");
+                println!("scan_left(,{x1},{y},) = {min_x}");
             }
             let max_x = scan_right(img, x1, y, color, visited);
             if verbose {
-                println!("scan_right(,{x1},{y},,) = {max_x}");
+                println!("scan_right(,{x1},{y},) = {max_x}");
             }
             let new_run = PixelRun {
                 row: y,
@@ -289,7 +289,7 @@ fn search_for_more_runs_row_increasing(
             x1 = max_x + 1;
         }
         if verbose {
-            println!("sweep right from {x1},{y}",);
+            println!("sweep right from {x1},{y}");
         }
         // sweep right
         while x1 < prev.src.max_x {
@@ -302,11 +302,11 @@ fn search_for_more_runs_row_increasing(
                 }
                 Some(x2) => {
                     if verbose {
-                        println!("skip_gap_right(,{x1},{y},,,{}) = {x2}", prev.max_x,);
+                        println!("skip_gap_right(,{x1},{y},,,{}) = {x2}", prev.max_x);
                     }
                     let max_x = scan_right(img, x2, y, color, visited);
                     if verbose {
-                        println!("scan_right(,{x2},{y},,) = {max_x}");
+                        println!("scan_right(,{x2},{y},) = {max_x}");
                     }
 
                     let new_run = PixelRun {
@@ -363,7 +363,7 @@ fn search_for_more_runs_row_decreasing(
         if img.match_at(x1, y, color) && !visited.at(x1, y) {
             let min_x = scan_left(img, x1, y, color, visited);
             if verbose {
-                println!("scan_left(,{x1},{y},,) = {min_x}",);
+                println!("scan_left(,{x1},{y},,) = {min_x}");
             }
             let max_x = scan_right(img, x1, y, color, visited);
             let new_run = PixelRun {
@@ -400,11 +400,11 @@ fn search_for_more_runs_row_decreasing(
                 }
                 Some(x2) => {
                     if verbose {
-                        println!("skip_gap_right(,{x1},{y},,,{}) = {x2}", prev.max_x,);
+                        println!("skip_gap_right(,{x1},{y},,,{}) = {x2}", prev.max_x);
                     }
                     let max_x = scan_right(img, x2, y, color, visited);
                     if verbose {
-                        println!("scan_right(,{x2},{y},,) = {max_x}");
+                        println!("scan_right(,{x2},{y},) = {max_x}");
                     }
 
                     let new_run = PixelRun {

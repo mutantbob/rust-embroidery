@@ -117,7 +117,7 @@ pub fn index_to_crack(stitch_points: &[(f32, f32)], crack: Crack) -> i32 {
                 CrackDirection::OrLesser => {
                     if crack.0 < x {
                         if i < 1 {
-                            println!("crack {crack:?} -vs- [{i}] ({x},{y}) ",);
+                            println!("crack {crack:?} -vs- [{i}] ({x},{y}) ");
                         }
                         return (i32::try_from(i).expect("wrap") - 1).max(0);
                     }
@@ -135,8 +135,8 @@ pub fn index_to_crack(stitch_points: &[(f32, f32)], crack: Crack) -> i32 {
                     }
                     if crack.0 > x {
                         if i < 1 {
-                            println!("stitch points {stitch_points:?}",);
-                            println!("crack {crack:?} -vs- [{i}] ({x},{y}) ",);
+                            println!("stitch points {stitch_points:?}");
+                            println!("crack {crack:?} -vs- [{i}] ({x},{y}) ");
                         }
                         return (i32::try_from(i).expect("wrap") - 1).max(0);
                     }
@@ -216,8 +216,8 @@ pub fn audit_directions(stitch_points: &[(f32, f32)], cracks: &[Crack]) {
             assert!(!x, "stitch points are not all increasing");
 
             if (1..cracks.len()).any(|i| cracks[i - 1].0 > cracks[i].0) {
-                println!("cracks = {cracks:?}",);
-                println!("stitches = {stitch_points:?}",);
+                println!("cracks = {cracks:?}");
+                println!("stitches = {stitch_points:?}");
                 panic!("cracks are not all increasing");
             } else {
                 //println!("{:?}", cracks);
@@ -228,8 +228,8 @@ pub fn audit_directions(stitch_points: &[(f32, f32)], cracks: &[Crack]) {
             assert!(!x, "stitch points are not all decreasing");
 
             if (1..cracks.len()).any(|i| cracks[i - 1].0 < cracks[i].0) {
-                println!("cracks = {cracks:?}",);
-                println!("stitches = {stitch_points:?}",);
+                println!("cracks = {cracks:?}");
+                println!("stitches = {stitch_points:?}");
                 panic!("cracks are not all decreasing");
             } else {
                 //println!("{:?}", cracks);

@@ -394,11 +394,11 @@ impl FloodStitchPlan {
         narrator.maybe_log(|| format!("forward_{} {{", self.tag));
         narrator.maybe_log(|| format!("  row0_left_to_right = {}", self.row0_left_to_right));
         narrator.maybe_log(|| format!("  canyon_pre = {:?}", canyon_pre.simple_summary()));
-        narrator.maybe_log(|| format!("  self = {self:#?}",));
+        narrator.maybe_log(|| format!("  self = {self:#?}"));
 
         {
             let (x, y) = self.region.debug_diagram_middle();
-            narrator.maybe_log(|| format!("region {x},{y}",));
+            narrator.maybe_log(|| format!("region {x},{y}"));
         }
 
         let mut canyon_pre = canyon_pre.combine_canyon_prelude_forward(
@@ -417,7 +417,7 @@ impl FloodStitchPlan {
             {
                 let cracked_runs = self.cracked_runs_for_row(0, x_scale, plan, &mut narrator);
 
-                narrator.maybe_log(|| format!("cracked_runs_for_row(0,...) = {cracked_runs:?}",));
+                narrator.maybe_log(|| format!("cracked_runs_for_row(0,...) = {cracked_runs:?}"));
                 let mut points = self.stitch_cracked_and_others(
                     plan,
                     x_scale,
@@ -426,7 +426,7 @@ impl FloodStitchPlan {
                     canyon_pre,
                     diag,
                 );
-                narrator.maybe_log(|| format!("stitches = {points:?}",));
+                narrator.maybe_log(|| format!("stitches = {points:?}"));
                 rval.append(&mut points);
                 canyon_pre = CanyonGeometryPlus::None;
             }
@@ -496,7 +496,7 @@ impl FloodStitchPlan {
         narrator.maybe_log(|| format!("backward_{} {{", self.tag));
         narrator.maybe_log(|| format!("  row0_left_to_right = {}", self.row0_left_to_right));
         narrator.maybe_log(|| format!("  canyon_pre = {}", canyon_pre.simple_summary()));
-        narrator.maybe_log(|| format!("  self = {self:#?}",));
+        narrator.maybe_log(|| format!("  self = {self:#?}"));
 
         let cracked_runs =
             self.cracked_runs_for_row(self.region.row_count - 1, x_scale, plan, &mut narrator);
@@ -685,9 +685,9 @@ impl FloodStitchPlan {
                 } else {
                     subplan.region.row_count - 1
                 };
-                narrator.maybe_log(|| format!("row={subrow}; other_row={other_row}",));
+                narrator.maybe_log(|| format!("row={subrow}; other_row={other_row}"));
                 let rval = subplan.crack(|col| col as f32 * x_scale, other_row);
-                narrator.maybe_log(|| format!("crack for #{} is {rval:?}", subplan.tag,));
+                narrator.maybe_log(|| format!("crack for #{} is {rval:?}", subplan.tag));
 
                 (rval, subplan)
             })
@@ -716,7 +716,7 @@ impl FloodStitchPlan {
                 self.tag,
             )
         });
-        narrator.maybe_log(|| format!("cracked_runs = {cracked_runs:#?}",));
+        narrator.maybe_log(|| format!("cracked_runs = {cracked_runs:#?}"));
         narrator.maybe_log(|| format!("canyon_pre = {}", canyon_pre.simple_summary()));
         let others = &cracked_runs.subregions;
         assert!(
@@ -789,7 +789,7 @@ impl FloodStitchPlan {
             narrator.maybe_log(|| format!(" cracked_runs.len() = {}", cracked_runs.runs.len()));
             let partial = cracked_runs.runs.remove(0);
             if partial.len() > 1 {
-                narrator.maybe_log(|| format!("after cracks : cracked run {partial:?}",));
+                narrator.maybe_log(|| format!("after cracks : cracked run {partial:?}"));
 
                 if let Some(tree) =
                     canyon_prelude.maybe_consume_canyon_pre(narrator, diag, partial.first())

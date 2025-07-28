@@ -48,7 +48,7 @@ impl SVGRegionDebug {
     pub fn dump_strip(&mut self, strip: &PixelRun) -> Result<(), std::io::Error> {
         let d = format!("M {},{} H {}", strip.min_x, strip.row, strip.max_x + 1);
         let svg =
-            format!(r#"<path d="{d}" style="fill:none; stroke:#000; stroke-width: 0.2px"/>\n"#,);
+            format!(r#"<path d="{d}" style="fill:none; stroke:#000; stroke-width: 0.2px"/>\n"#);
 
         self.f.write_all(svg.as_bytes())
     }
@@ -64,7 +64,7 @@ impl SVGRegionDebug {
         let mut svg = SVGRegionDebug::new(fname)?;
 
         for (i, region) in regions.iter().enumerate() {
-            svg.dump_region(region, Some(&format!("{i}",)), scale_info)?;
+            svg.dump_region(region, Some(&format!("{i}")), scale_info)?;
         }
 
         Ok(())
@@ -139,8 +139,7 @@ impl SVGRegionDebug {
     ) -> Result<(), std::io::Error> {
         let d = format!("M{}", Self::flood_plan_recurse(plan, scale_info).0);
 
-        let path =
-            format!(r#"<path style="fill:none; stroke:#00f; stroke-width:2px" d="{d}"/>\n"#,);
+        let path = format!(r#"<path style="fill:none; stroke:#00f; stroke-width:2px" d="{d}"/>\n"#);
 
         self.f.write_all(path.as_bytes())
     }
@@ -310,14 +309,14 @@ impl SVGCanyonDiagram {
         d.push_str(" Z");
 
         let style = "fill:none; stroke:#000; stroke-width:0.5px";
-        fh.write_all(format!("<path style=\"{style}\" d=\"{d}\"/>\n",).as_bytes())?;
+        fh.write_all(format!("<path style=\"{style}\" d=\"{d}\"/>\n").as_bytes())?;
 
         {
             let (x, y) = (xy.0, -xy.1);
             let style = "fill:none; stroke:#f00; stroke-width:0.3px";
             let (r, _) = map((3.0, 3.0));
             fh.write_all(
-                format!("<circle cx=\"{x}\" cy=\"{y}\" r=\"{r}\" style=\"{style}\" />\n",)
+                format!("<circle cx=\"{x}\" cy=\"{y}\" r=\"{r}\" style=\"{style}\" />\n")
                     .as_bytes(),
             )?;
         }
@@ -346,7 +345,7 @@ impl SVGCanyonDiagram {
         xy: (f32, f32),
         stroke_color: &str,
     ) -> Result<(), Error> {
-        let style = format!("fill:none; stroke:{stroke_color}; stroke-width:0.03px",);
+        let style = format!("fill:none; stroke:{stroke_color}; stroke-width:0.03px");
         let r = 0.3;
         fh.write_all(
             format!(

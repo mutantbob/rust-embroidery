@@ -30,7 +30,7 @@ impl CanyonParams {
         D: CanyonDiagnostic,
     {
         //println!("{:?}", meta);
-        narrator.maybe_log(|| format!("calculate_run({self:?}, start={start_xy:?},",));
+        narrator.maybe_log(|| format!("calculate_run({self:?}, start={start_xy:?},"));
         narrator.maybe_log(|| format!("\t{:?},...)", &meta));
 
         let mut point_list = Vec::new();
@@ -61,7 +61,7 @@ impl CanyonParams {
 
                     diag.log_one_stitch(start_xy, next_xy);
 
-                    narrator.maybe_log(|| format!("stitch point {next_xy:?}",));
+                    narrator.maybe_log(|| format!("stitch point {next_xy:?}"));
                     point_list.push(next_xy);
                     start_xy = next_xy;
                 }
@@ -74,7 +74,7 @@ impl CanyonParams {
                 CanyonResult::Jump(x2, y2) => {
                     let next_xy = (x2, y2);
                     diag.log_one_stitch(start_xy, next_xy);
-                    narrator.maybe_log(|| format!("stitch point {next_xy:?}",));
+                    narrator.maybe_log(|| format!("stitch point {next_xy:?}"));
                     point_list.push(next_xy);
                     start_xy = next_xy;
                 }
@@ -142,7 +142,7 @@ impl CanyonParams {
     where
         D: CanyonDiagnostic,
     {
-        narrator.maybe_log(|| format!("one_pass_increasing(,{start_xy:?},",));
+        narrator.maybe_log(|| format!("one_pass_increasing(,{start_xy:?},"));
 
         let (x0, y0) = start_xy;
         //println!("calculate_run(,{:?},", start_xy);
@@ -217,7 +217,7 @@ impl CanyonParams {
             if row0 < plan.row_count {
                 for i in (row0)..plan.row_count {
                     let (min, max) = dxdycalc.calc(i, diag, narrator).unwrap();
-                    narrator.maybe_log(|| format!("dx/dy in [{min} .. {max}]",));
+                    narrator.maybe_log(|| format!("dx/dy in [{min} .. {max}]"));
 
                     if max < min_dxdy {
                         let y2 = y_for_subrow(i32::try_from(i).expect("wrap") - 1);
@@ -230,8 +230,7 @@ impl CanyonParams {
                         return CanyonResult::HitCorner(min_dxdy, y2);
                     } else if min > max_dxdy {
                         let y2 = y_for_subrow(i32::try_from(i).expect("wrap") - 1);
-                        narrator
-                            .maybe_log(|| format!("hit corner min={min}>{max_dxdy} ; row={i}",));
+                        narrator.maybe_log(|| format!("hit corner min={min}>{max_dxdy} ; row={i}"));
                         return CanyonResult::HitCorner(max_dxdy, y2);
                     }
 
@@ -244,7 +243,7 @@ impl CanyonParams {
                 }
             }
 
-            narrator.maybe_log(|| format!("handle_tail({start_xy:?}, , {min_dxdy}, {max_dxdy})",));
+            narrator.maybe_log(|| format!("handle_tail({start_xy:?}, , {min_dxdy}, {max_dxdy})"));
             self.handle_tail(start_xy, plan, min_dxdy, max_dxdy, narrator)
         } else {
             let (x9, y9) = plan.first_stitch_point(|row| self.y_for_row(row), self.scale_x);
@@ -268,7 +267,7 @@ impl CanyonParams {
         D: CanyonDiagnostic,
     {
         let (x0, y0) = start_xy;
-        narrator.maybe_log(|| format!("one_pass_decreasing(,{start_xy:?},",));
+        narrator.maybe_log(|| format!("one_pass_decreasing(,{start_xy:?},"));
         let y_for_world = |row: i32| self.y_for_row(row);
         let y_for_subrow = |row| y_for_world(plan.min_row + row);
 
@@ -339,10 +338,10 @@ impl CanyonParams {
         // narrator.maybe_log(||format!("handle_tail({:?},,{},{}", start_xy, min_dxdy, max_dxdy));
 
         let (x9, y9) = plan.first_stitch_point(|row| self.y_for_row(row), self.scale_x);
-        narrator.maybe_log(|| format!("region first_stitch_point = {x9},{y9} / canyon end",));
+        narrator.maybe_log(|| format!("region first_stitch_point = {x9},{y9} / canyon end"));
 
         let dxdy = (x9 - start_xy.0) / (y9 - start_xy.1);
-        narrator.maybe_log(|| format!("dxdy   {min_dxdy} <=? {dxdy} <=? {max_dxdy}",));
+        narrator.maybe_log(|| format!("dxdy   {min_dxdy} <=? {dxdy} <=? {max_dxdy}"));
 
         if dxdy < min_dxdy {
             CanyonResult::HitCorner(min_dxdy, y9)

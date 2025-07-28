@@ -904,9 +904,9 @@ pub fn save_as_PPM(
 ) -> Result<(), std::io::Error> {
     use std::path::Path;
     let mut f = File::create(Path::new(file_name))?;
-    f.write_all(format!("P6\n{width} {height} 255\n",).as_bytes())?;
+    f.write_all(format!("P6\n{width} {height} 255\n").as_bytes())?;
     f.write_all(rgbs3)?;
-    println!("wrote {file_name}",);
+    println!("wrote {file_name}");
 
     Ok(())
 }
@@ -922,7 +922,7 @@ pub fn save_as_PBM(img: &BoolImage, ofname: &str) -> Result<(), std::io::Error> 
         write!(f, "{}", if *val { "1 " } else { "0 " })?;
     }
     writeln!(f)?;
-    println!("wrote {ofname}",);
+    println!("wrote {ofname}");
     Ok(())
 }
 

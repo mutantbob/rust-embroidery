@@ -80,13 +80,13 @@ pub fn sequence_regions(
 
     let n = handled.iter().filter(|&h| !h).count();
     if n > 0 {
-        println!("ugh, did not sequence all the regions ({n} remaining)",);
-        println!("handled = {handled:?}",);
+        println!("ugh, did not sequence all the regions ({n} remaining)");
+        println!("handled = {handled:?}");
     }
 
     if let Some(svg) = region_debug.as_mut() {
         for (i, region) in regions.iter().enumerate() {
-            let _ = svg.dump_region(region, Some(&format!("{i}",)), scale_info);
+            let _ = svg.dump_region(region, Some(&format!("{i}")), scale_info);
         }
 
         let _ = svg.dump_flood_plan(&rval, scale_info);
@@ -173,7 +173,7 @@ pub fn recurse_region_sequence(
 
             //predecessor_indices.sort_by(&cmp);
 
-            println!("  predecessors:\t{predecessor_indices:?}",);
+            println!("  predecessors:\t{predecessor_indices:?}");
 
             for idx2 in &predecessor_indices {
                 println!(
@@ -207,7 +207,7 @@ pub fn recurse_region_sequence(
                         a.crack(|x| x, row9, true)
                     };
                     for x in &successors {
-                        println!("crack is {:?} for {x:?}", crack_for(x),);
+                        println!("crack is {:?} for {x:?}", crack_for(x));
                     }
                 }
 
@@ -250,7 +250,7 @@ pub fn assemble_contiguous_regions(
         if let Some(first_idx) = first_idx {
             let idea = recurse_region_sequence(regions, &mut handled, first_idx);
             if degenerate(&idea) {
-                println!("skipping degenerate region {idea:?}",);
+                println!("skipping degenerate region {idea:?}");
             } else {
                 ideas.push(idea);
             }
@@ -261,7 +261,7 @@ pub fn assemble_contiguous_regions(
 
     if let Some(svg) = region_debug.as_mut() {
         for (i, region) in regions.iter().enumerate() {
-            let _ = svg.dump_region(region, Some(&format!("{i}",)), scale_info);
+            let _ = svg.dump_region(region, Some(&format!("{i}")), scale_info);
         }
 
         for idea in &ideas {
@@ -280,7 +280,7 @@ pub fn image_to_stitches(
 ) {
     println!("regionize");
     let regions = crate::flood_fill::regionize_bw(bool_image);
-    println!("{regions:?}",);
+    println!("{regions:?}");
 
     image_to_stitches2(
         stitch_points,

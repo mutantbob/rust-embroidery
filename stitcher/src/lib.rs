@@ -253,7 +253,7 @@ impl EmbroideryStitcher {
         if self.csv_fname.to_ascii_lowercase().ends_with(".csv") {
             let len = self.csv_fname.len();
             let basename = &self.csv_fname[..len - 4];
-            let svg_fname = format!("{basename}.svg",);
+            let svg_fname = format!("{basename}.svg");
             self.set_svg(&svg_fname)
         } else {
             Err(Error::new(
@@ -337,7 +337,7 @@ impl EmbroideryStitcher {
         x: f32,
         y: f32,
     ) -> Result<(), Error> {
-        let line = format!("\"{cmd}\", \"{stitch_type}\", \"{x}\", \"{y}\"",);
+        let line = format!("\"{cmd}\", \"{stitch_type}\", \"{x}\", \"{y}\"");
 
         self.csv_stream.write_all(line.as_bytes())?;
         self.csv_stream.write_all(b"\n")?;
@@ -351,7 +351,7 @@ impl EmbroideryStitcher {
     pub fn output_csv_(&mut self, elements: Vec<String>) -> Result<(), Error> {
         let mut quoted = Vec::new();
         for s in elements {
-            quoted.push(format!("\"{s}\"",));
+            quoted.push(format!("\"{s}\""));
         }
         let line = quoted.join(",");
         self.csv_stream.write_all(line.as_bytes())?;

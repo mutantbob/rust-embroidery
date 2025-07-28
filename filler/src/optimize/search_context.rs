@@ -1070,7 +1070,7 @@ impl SearchContext {
                     //first_stitch_point(&self.regions[*root0], &self.params, tmp.row_increasing, tmp.left_to_right0.unwrap());
                     let distance = L2(xy.0 - start_xy.0, xy.1 - start_xy.1);
                     let cost: PlanCostLog = PlanCostLog::Prefix(distance);
-                    narrator.maybe_log(|| format!("inter-adjacent cost {cost:?}",));
+                    narrator.maybe_log(|| format!("inter-adjacent cost {cost:?}"));
                     cost_log.push(cost);
                 }
 

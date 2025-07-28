@@ -56,7 +56,7 @@ fn main() -> Result<(), Error> {
     }
 
     if let Err(e) = mission_backfill_test_3b("/tmp/backfill3b.csv", "/tmp/backfill3b.svg") {
-        println!("malfunction during mission_backfill_test_3\n{e:?}",);
+        println!("malfunction during mission_backfill_test_3\n{e:?}");
     }
 
     go!(mission_canyon_test_1(

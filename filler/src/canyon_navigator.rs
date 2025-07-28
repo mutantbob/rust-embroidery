@@ -87,7 +87,7 @@ impl CanyonGeometry {
         row0_left_to_right: bool,
     ) -> CanyonGeometry {
         if next_region.min_row != self.min_row + i32::try_from(self.row_count).expect("wrap") {
-            println!("self = {self:#?}",);
+            println!("self = {self:#?}");
             println!("next = {:#?}", &next_region);
             panic!(
                 "concatenation incorrect; {} != {}+{}",
@@ -128,7 +128,7 @@ impl CanyonGeometry {
         row0_left_to_right: bool,
     ) -> CanyonGeometry {
         if region.min_row + i32::try_from(region.row_count).expect("wrap") != self.min_row {
-            println!("self {self:#?}\nregion{region:#?}",);
+            println!("self {self:#?}\nregion{region:#?}");
             panic!(
                 "preconcatenation incorrect; {}+{} != {}",
                 region.min_row, region.row_count, self.min_row
@@ -375,7 +375,7 @@ impl CanyonGeometryPlus {
                 geom.row_count,
                 geom.min_row + i32::try_from(geom.row_count).expect("wrap")
             ),
-            CanyonGeometryPlus::Start(start_xy) => format!("canyon_pre : {start_xy:?} ",),
+            CanyonGeometryPlus::Start(start_xy) => format!("canyon_pre : {start_xy:?} "),
             CanyonGeometryPlus::None => "no canyon_pre".to_string(),
         }
     }
@@ -426,7 +426,7 @@ impl CanyonGeometryPlus {
                 )
             }
             CanyonGeometryPlus::Complex(start_xy, canyon_pre) => {
-                narrator.maybe_log(|| format!("canyon_pre is {canyon_pre:#?}",));
+                narrator.maybe_log(|| format!("canyon_pre is {canyon_pre:#?}"));
                 narrator.maybe_log(|| {
                     format!(
                         "canyon_pre := ({start_xy:?}, canyon_pre.preconcatenated({region:#?}, {row_increasing}) )",
@@ -469,7 +469,7 @@ impl CanyonGeometryPlus {
                 )
             }
             CanyonGeometryPlus::Complex(start_xy, canyon_pre) => {
-                narrator.maybe_log(|| format!("canyon_pre is {canyon_pre:#?}",));
+                narrator.maybe_log(|| format!("canyon_pre is {canyon_pre:#?}"));
                 narrator.maybe_log(|| {
                     format!(
                         "canyon_pre := ({start_xy:?}, canyon_pre.concatenated({region:#?}, {row_increasing}, {row0_left_to_right}) )",

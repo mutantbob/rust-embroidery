@@ -82,7 +82,7 @@ pub fn build_simple_jvm8(classpath: &str) -> StartJvmResult<JavaVM> {
 /// if the construction of the JVM initialization arguments malfunctions
 #[must_use]
 pub fn jvm8_args_with_classpath(classpath: &str) -> InitArgs {
-    let java_class_path = format!("-Djava.class.path={classpath}",);
+    let java_class_path = format!("-Djava.class.path={classpath}");
     InitArgsBuilder::new()
         .version(JNIVersion::V8)
         .option("-Xcheck:jni")
@@ -104,7 +104,7 @@ pub fn copy_from_bytearray(je: &JNIEnv, rgbs: &JByteArray) -> Result<Vec<i8>, jn
     let blen = je.get_array_length(rgbs)?.try_into().expect("wrap");
     je.exception_check()?;
     let mut rgbs3: Vec<i8> = vec![0; blen];
-    println!("byte array length = {blen}",);
+    println!("byte array length = {blen}");
 
     je.get_byte_array_region(rgbs, 0, &mut rgbs3)?;
     je.exception_check()?;
@@ -128,7 +128,7 @@ pub fn copy_from_floatarray(
         .expect("wrap");
     je.exception_check()?;
     let mut float_array: Vec<f32> = vec![0.; blen];
-    println!("float array length = {blen}",);
+    println!("float array length = {blen}");
 
     je.get_float_array_region(src_float_array, 0, &mut float_array)?;
     je.exception_check()?;

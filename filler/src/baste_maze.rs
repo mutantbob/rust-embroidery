@@ -462,7 +462,7 @@ impl<'a> BasteCanyonOptimizer<'a> {
         );
 
         let duration = start.elapsed();
-        println!("baste optimization {duration:?}",);
+        println!("baste optimization {duration:?}");
 
         // XXX finish me
 

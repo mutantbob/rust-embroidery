@@ -74,7 +74,7 @@ fn sequence_regular(params: &CanyonParams, cols: usize, rows: usize) -> Result<(
     let win = solution_trace.pop().unwrap();
     //println!("win {:#?}", win);
 
-    stitch_to_file(&ctx, win, params, &format!("/tmp/hole_{cols}x{rows}.csv",))
+    stitch_to_file(&ctx, win, params, &format!("/tmp/hole_{cols}x{rows}.csv"))
 }
 
 fn node_to_plan(ctx: &SearchContext, x: Node) -> Vec<FloodStitchPlan2> {

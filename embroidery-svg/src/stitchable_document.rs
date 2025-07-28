@@ -177,8 +177,8 @@ impl<'a, 'b, F: TagSupplier> SVGStitchableDocument<'a, 'b, F> {
         let rgbs = transmute_i8_to_u8(&rgbs);
 
         if let Some(ppm_tag) = self.ppm_tag.borrow_mut().next_tag() {
-            let ppm_name = format!("/tmp/embroidery/{ppm_tag}.ppm",);
-            println!("saving {ppm_name}",);
+            let ppm_name = format!("/tmp/embroidery/{ppm_tag}.ppm");
+            println!("saving {ppm_name}");
             let _ = filler::save_as_PPM(
                 self.transform_factory.ncols,
                 self.transform_factory.nrows,
@@ -211,7 +211,7 @@ impl<'a, 'b, F: TagSupplier> SVGStitchableDocument<'a, 'b, F> {
 
             if let Some(ppm_tag) = self.ppm_tag.borrow_mut().next_tag() {
                 let ppm_name = format!("/tmp/embroidery/{ppm_tag}.ppm");
-                println!("saving {ppm_name}",);
+                println!("saving {ppm_name}");
                 let _ = filler::save_as_PPM(
                     self.transform_factory.ncols,
                     self.transform_factory.nrows,
