@@ -1,5 +1,5 @@
 use crate::*;
-use filler::{BoolImage, RGBImage, StitchFillPlan};
+use filler::{BoolImage, RGBImage, RegionOptimizationFlavor, StitchFillPlan};
 use jni::JNIEnv;
 use maybe_owned::MaybeOwned;
 use std::cell::RefCell;
@@ -91,7 +91,7 @@ impl<'a, 'b, F: TagSupplier> SVGStitchableDocument<'a, 'b, F> {
         theta_cw: f32,
         svg_element_name: &str,
         prev_xy: Option<(f32, f32)>,
-        restrict_l2r: Option<bool>,
+        restrict_l2r: impl Into<RegionOptimizationFlavor>,
         do_baste_maze: bool,
         erode: i32,
     ) -> Result<Vec<(f32, f32)>, jni::errors::Error> {
@@ -114,7 +114,7 @@ impl<'a, 'b, F: TagSupplier> SVGStitchableDocument<'a, 'b, F> {
         theta_cw: f32,
         svg_element_name: &str,
         prev_xy: Option<(f32, f32)>,
-        restrict_l2r: Option<bool>,
+        restrict_l2r: impl Into<RegionOptimizationFlavor>,
         do_baste_maze: bool,
         postprocess_image: impl Fn(RGBImage) -> RGBImage,
         erode: i32,
@@ -130,7 +130,7 @@ impl<'a, 'b, F: TagSupplier> SVGStitchableDocument<'a, 'b, F> {
         self.pixels_to_stitches(
             &img,
             prev_xy,
-            restrict_l2r,
+            restrict_l2r.into(),
             do_baste_maze,
             rtr.unrotator2(self.x_scale, self.pitch)?,
         )
@@ -498,7 +498,7 @@ impl StitchOptimizationContext {
         &self,
         img: &BoolImage,
         prev_xy: Option<(f32, f32)>,
-        restrict_l2r: Option<bool>,
+        restrict_l2r: RegionOptimizationFlavor,
         do_baste_maze: bool,
         unrotator: impl Fn((f32, f32)) -> (f32, f32) + Send + Sync,
     ) -> Result<Vec<(f32, f32)>, jni::errors::Error> {

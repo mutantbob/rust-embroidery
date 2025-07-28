@@ -393,6 +393,23 @@ impl std::ops::IndexMut<(i32, i32)> for BoolImage {
 
 //
 
+pub enum RegionOptimizationFlavor {
+    None,
+    Some(bool),
+    Simplified,
+}
+
+impl From<Option<bool>> for RegionOptimizationFlavor {
+    fn from(value: Option<bool>) -> Self {
+        match value {
+            Some(value) => RegionOptimizationFlavor::Some(value),
+            None => RegionOptimizationFlavor::None,
+        }
+    }
+}
+
+//
+
 pub fn image_to_stitches2(
     stitch_points: &mut Vec<(f32, f32)>,
     img: &RGBImage,
@@ -427,7 +444,7 @@ pub fn image_to_stitches3(
         plan,
         x_scale,
         prev_xy,
-        None,
+        RegionOptimizationFlavor::None,
         do_baste_maze,
     );
 }
@@ -435,7 +452,7 @@ pub fn image_to_stitches3(
 pub struct ImageStitchParams {
     pub plan: StitchFillPlan,
     pub x_scale: f32,
-    pub restrict_l2r: Option<bool>,
+    pub restrict_l2r: RegionOptimizationFlavor,
     pub do_baste_maze: bool,
 }
 
@@ -447,7 +464,7 @@ pub fn image_to_stitches4(
     plan: &StitchFillPlan,
     x_scale: f32,
     prev_xy: Option<(f32, f32)>,
-    restrict_l2r: Option<bool>,
+    restrict_l2r: RegionOptimizationFlavor,
     do_baste_maze: bool,
 ) {
     let cfg = ImageStitchParams {
@@ -474,12 +491,22 @@ pub fn image_to_stitches<'a>(
 
     //let region_debug = SVGRegionDebug::new("/tmp/sequence.svg").ok();
 
-    let flood_plans = optimize_stitches(
-        regions,
-        prev_xy,
-        (cfg.x_scale, cfg.plan.pitch),
-        cfg.restrict_l2r,
-    );
+    let flood_plans = match &cfg.restrict_l2r {
+        RegionOptimizationFlavor::None => {
+            optimize_stitches(regions, prev_xy, (cfg.x_scale, cfg.plan.pitch), None)
+        }
+        RegionOptimizationFlavor::Some(restrict_l2r) => optimize_stitches(
+            regions,
+            prev_xy,
+            (cfg.x_scale, cfg.plan.pitch),
+            Some(*restrict_l2r),
+        ),
+        RegionOptimizationFlavor::Simplified => {
+            let mut rval = vec![];
+            old::image_to_stitches(&mut rval, img, &cfg.plan, cfg.x_scale, cfg.do_baste_maze);
+            return Box::new(rval.into_iter());
+        }
+    };
 
     //println!("flood plans {:#?}", flood_plans);
 
