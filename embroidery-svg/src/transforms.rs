@@ -11,7 +11,7 @@ impl<'a> JRawTransform<'a> {
     jni_field! { m12: f64}
 }
 
-#[derive(Copy, Clone)]
+#[derive(Copy, Clone, Debug)]
 pub struct RawTransform {
     pub m00: f32,
     pub m10: f32,

@@ -283,7 +283,7 @@ impl<F: TagSupplier> std::ops::Deref for SVGStitchableDocument<'_, '_, F> {
 /// This stores the parameters necessary to construct a [`RenderTargetRect`] and [`AffineTransform`] for use by the various methods that convert SVG objects to stitches.
 /// # See
 /// * [#`Self::transform_for_me()`]
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct TransformFactory {
     /// number of pixel columns in the rasterization image destination
     pub ncols: i32,
@@ -439,6 +439,18 @@ impl TransformFactory {
             m02: 0.0,
             m12: 0.0,
         }
+    }
+
+    pub fn transform_for_stroke<'a>(
+        &self,
+        jni_env: &mut JNIEnv<'a>,
+    ) -> Result<AffineTransform<'a>, jni::errors::Error> {
+        let factory = self;
+        let x_scale = factory.hoop_width / factory.svg_width;
+        let y_scale = factory.hoop_height / factory.svg_height;
+        let dx = -factory.cx * x_scale + factory.hoop_width / 2.;
+        let dy = -factory.cy * y_scale + factory.hoop_height / 2.;
+        AffineTransform::from_scalars(jni_env, x_scale, 0.0, 0.0, y_scale, dx, dy)
     }
 
     pub fn non_image_affine_transform<'a>(
