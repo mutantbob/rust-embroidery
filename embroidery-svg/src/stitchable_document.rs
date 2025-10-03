@@ -136,6 +136,34 @@ impl<'a, 'b, F: TagSupplier> SVGStitchableDocument<'a, 'b, F> {
         )
     }
 
+    pub fn stitch_along_path(
+        &self,
+        env: &mut JNIEnv<'a>,
+        stitch_jump: f64,
+        svg_id: &str,
+    ) -> Result<Vec<Vec<(f32, f32)>>, jni::errors::Error> {
+        let xform = self.transform_factory.transform_for_stroke(env)?;
+        let svg = &self.svg;
+
+        let stitch_context = StitchContext::new(env, &xform, 999.0, stitch_jump)?;
+        svg.stitchAlongPath(svg_id, &stitch_context)?
+            .apply_transform()
+    }
+
+    pub fn stitch_satin_power_stroke(
+        &self,
+        env: &mut JNIEnv<'a>,
+        satin_pitch: f64,
+        spine_jump: f64,
+        svg_id: &str,
+    ) -> Result<Vec<Vec<(f32, f32)>>, jni::errors::Error> {
+        let xform =  self.transform_factory.transform_for_stroke(env)?;
+        let svg = &self.svg;
+        let satins = svg.satinPowerStrokeElement(svg_id, &xform, satin_pitch, spine_jump)?;
+
+        satins.apply_transform(spine_jump, false)
+    }
+
     pub fn image_bool_postprocessed_for(
         &self,
         env: &mut JNIEnv<'a>,
