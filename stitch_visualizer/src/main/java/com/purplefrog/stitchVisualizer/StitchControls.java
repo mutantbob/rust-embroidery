@@ -14,7 +14,18 @@ public class StitchControls
         this.canvas = canvas;
         VBox vbox = new VBox();
         {
-            HBox hbox = new HBox(new Button("+"), new Button("-"), new Label("zoom"));
+            Button plus = new Button("+");
+            Button minus = new Button("-");
+
+            plus.setOnMouseClicked(evt -> {
+                canvas.zoomIn();
+            });
+
+            minus.setOnMouseClicked(evt -> {
+                canvas.zoomOut();
+            });
+
+            HBox hbox = new HBox(plus, minus, new Label("zoom"));
             vbox.getChildren().add(hbox);
         }
         {

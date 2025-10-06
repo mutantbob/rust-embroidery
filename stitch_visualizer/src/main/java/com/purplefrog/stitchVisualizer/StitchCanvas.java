@@ -17,13 +17,11 @@ public class StitchCanvas
     private static final double AXIS_THICKNESS = 0.1;
     private final List<EmbroideryPattern.PerThread> perThread;
     private final int totalStitches;
+    private int limit;
     private Translate translate;
     private final Scale scale;
     double strokeThickness = 0.1;
     Group lines;
-
-    List<Polyline> polylines = new ArrayList<>();
-
 
     private DragState drag;
 
@@ -35,7 +33,7 @@ public class StitchCanvas
         lines = new Group();
 
         double frac = 0.3;
-        rebuildChildren((int) (frac*totalStitches));
+        limit = (int) (frac*totalStitches);
 
         this.setPickOnBounds(true);
 
@@ -68,6 +66,8 @@ public class StitchCanvas
         transforms.add(translate);
         transforms.add(scale);
         transforms.add(translate2);
+
+        rebuildChildren();
     }
 
     private void updateDrag(double x, double y)
@@ -83,22 +83,22 @@ public class StitchCanvas
 
     }
 
-    public void rebuildChildren(int limit)
+    public void rebuildChildren()
     {
+        int cursor = this.limit;
         List<Polyline> coordLines = axisPolylines();
-
 
         List<Polyline> color = new ArrayList<>();
         List<Polyline> grey = new ArrayList<>();
         for (EmbroideryPattern.PerThread perThread : perThread) {
             if (perThread.coordinates.length <= 0)
                 continue;
-            Polyline[] parts = polylineFor(perThread, strokeThickness, limit);
+            Polyline[] parts = polylineFor(perThread, strokeThickness, cursor);
             for (int i = 0; i < parts.length; i++) {
                 if (null != parts[i])
                     ((i+1 < parts.length) ? color : grey).add(parts[i]);
             }
-            limit -= perThread.stitchCount();
+            cursor -= perThread.stitchCount();
         }
 
         ObservableList<Node> children = getChildren();
@@ -108,27 +108,28 @@ public class StitchCanvas
         children.addAll(color);
     }
 
-    private static List<Polyline> axisPolylines()
+    private List<Polyline> axisPolylines()
     {
+        double axisThickness = 1/this.myMagnification();
         double HOOP_WIDTH = 100;
         double HOOP_HEIGHT = 100;
         List<Polyline> coordLines = new ArrayList<>();
         coordLines.add(simpleColoredPolyline(new Double[]{
             -10.0, 0.0,
             HOOP_WIDTH+10.0, 0.0,
-        }, AXIS_COLOR, AXIS_THICKNESS));
+        }, AXIS_COLOR, axisThickness));
         coordLines.add(simpleColoredPolyline(new Double[]{
             -10.0, -HOOP_HEIGHT,
             HOOP_WIDTH+10.0, -HOOP_HEIGHT,
-        }, AXIS_COLOR, AXIS_THICKNESS));
+        }, AXIS_COLOR, axisThickness));
         coordLines.add(simpleColoredPolyline(new Double[]{
             0.0, 10.0,
             0.0, -(HOOP_HEIGHT+10),
-        }, AXIS_COLOR, AXIS_THICKNESS));
+        }, AXIS_COLOR, axisThickness));
         coordLines.add(simpleColoredPolyline(new Double[]{
             HOOP_WIDTH, 10.0,
             HOOP_WIDTH, -(HOOP_HEIGHT+10),
-        }, AXIS_COLOR, AXIS_THICKNESS));
+        }, AXIS_COLOR, axisThickness));
 
         double SPACING = 10;
         for (int v = 0; v*SPACING <= HOOP_HEIGHT; v++) {
@@ -139,7 +140,7 @@ public class StitchCanvas
                     coordLines.add(simpleColoredPolyline(new Double[]{
                         x, y-1,
                         x, y+1,
-                    }, AXIS_COLOR, AXIS_THICKNESS));
+                    }, AXIS_COLOR, axisThickness));
                 }
                 if (v > 0 && v*SPACING < HOOP_HEIGHT) {
                     double x = u*SPACING;
@@ -147,7 +148,7 @@ public class StitchCanvas
                     coordLines.add(simpleColoredPolyline(new Double[]{
                         x-1, y,
                         x+1, y,
-                    }, AXIS_COLOR, AXIS_THICKNESS));
+                    }, AXIS_COLOR, axisThickness));
                 }
             }
         }
@@ -200,26 +201,45 @@ public class StitchCanvas
         return getCenter(bbox);
     }
 
+    private double myMagnification()
+    {
+        return scale.getMxx();
+    }
+
+    public void zoomIn()
+    {
+        double mag = myMagnification();
+        mag *= 1.26;
+        scale.setX(mag);
+        scale.setY(-mag);
+        rebuildChildren();
+    }
+
+    public void zoomOut()
+    {
+        double mag = myMagnification();
+        mag /= 1.26;
+        scale.setX(mag);
+        scale.setY(-mag);
+        rebuildChildren();
+    }
+
     public void increaseStrokeThickness()
     {
         strokeThickness *= 1.26;
-        for (Polyline pl1 : polylines) {
-            pl1.setStrokeWidth(strokeThickness);
-        }
+        rebuildChildren();
     }
 
     public void decreaseStrokeThickness()
     {
         strokeThickness /= 1.26;
-        for (Polyline pl1 : polylines) {
-            pl1.setStrokeWidth(strokeThickness);
-        }
+        rebuildChildren();
     }
 
     public double setProgressFrac(double frac)
     {
-        int limit = (int) Math.round(frac*totalStitches);
-        rebuildChildren(limit);
+        this.limit = (int) Math.round(frac*totalStitches);
+        rebuildChildren();
         return limit/(double) totalStitches;
     }
 
