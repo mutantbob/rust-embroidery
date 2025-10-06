@@ -21,11 +21,11 @@ public class StitchControls
             Button plus = new Button("+");
             Button minus = new Button("-");
 
-            plus.setOnMouseClicked(evt-> {
+            plus.setOnMouseClicked(evt -> {
                 canvas.increaseStrokeThickness();
             });
 
-            minus.setOnMouseClicked(evt-> {
+            minus.setOnMouseClicked(evt -> {
                 canvas.decreaseStrokeThickness();
             });
 
@@ -41,5 +41,7 @@ public class StitchControls
         bpane.setRight(new Label("right"));
 
         //getChildren().add(bpane);
+
+        this.setPickOnBounds(false);
     }
 }

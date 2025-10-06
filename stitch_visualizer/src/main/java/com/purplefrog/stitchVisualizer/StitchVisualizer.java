@@ -1,11 +1,10 @@
 package com.purplefrog.stitchVisualizer;
 
 import javafx.application.*;
-import javafx.geometry.*;
 import javafx.scene.*;
 import javafx.scene.control.*;
+import javafx.scene.input.*;
 import javafx.scene.layout.*;
-import javafx.scene.transform.*;
 import javafx.stage.*;
 
 import java.io.*;
@@ -71,7 +70,6 @@ public class StitchVisualizer
             stage.setTitle("thread visualizer");
 
             for (String fname : argv) {
-
                 add_tab_for_file(fname, width, height, tabPane);
             }
 
@@ -95,14 +93,6 @@ public class StitchVisualizer
         StitchControls controls = new StitchControls(canvas);
         root.getChildren().add(controls);
 
-        {
-            BoundingBox bbox = canvas.dataBoundingBox();
-            Point2D cxy = StitchCanvas.getCenter(bbox);
-            double mag = Math.min(width/bbox.getWidth(), height/bbox.getHeight());
-            mag = mag*0.875;
-            Scale scale = new Scale(mag, -mag, cxy.getX(), cxy.getY());
-            canvas.getTransforms().add(scale);
-        }
         Tab tab = new Tab(fname, root);
         tab.setOnClosed(event -> {
             handleTabClose(tabPane);
