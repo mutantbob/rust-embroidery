@@ -1,10 +1,10 @@
-use resvg::render::Context;
-use resvg::tiny_skia::{IntRect, IntSize, Pixmap, PixmapMut};
-use resvg::usvg::{Group, Node, NonZeroRect, Size, Transform, Tree, ViewBox};
-use resvg::{render, usvg};
+use resvg::tiny_skia::{IntSize, Pixmap, PixmapMut, Size};
+use resvg::usvg;
+use resvg::usvg::{Group, Node, NonZeroRect, Tree, ViewBox};
 use std::error::Error;
 use std::fs::File;
 use std::io::Read;
+use tiny_skia::FillRule;
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut f = File::open("/home/thoth/art/2019/dai-kenja/dai-kenja.svg")?;
@@ -42,6 +42,9 @@ fn main() -> Result<(), Box<dyn Error>> {
                         println!("    {}", c2.id())
                     }
                 }
+                Node::Path(_) => {
+                    println!("path");
+                }
                 _ => {}
             }
         }
@@ -50,21 +53,13 @@ fn main() -> Result<(), Box<dyn Error>> {
     let img_size = img_size.to_size();
     let my_transform = my_viewbox(view_rect).to_transform(img_size);
     println!(" transform {my_transform:?}");
+    let x = tree.node_by_id("layer6").expect("missing layer2");
     if true {
-        let x = tree.node_by_id("layer6").expect("missing layer2");
-        if true {
-            let tree2 = wrap_in_tree(x, &tree, view_rect, img_size);
-            let xform = my_transform;
-            resvg::render(&tree2, xform, &mut pixmap_mut);
-        } else {
-            println!("transform {:?}", x.abs_transform());
-            let ctx: Context = Context {
-                max_bbox: IntRect::from_xywh(0, 200, 512, 512).unwrap(),
-            };
-            my_render(&mut pixmap_mut, x, &ctx);
-        }
+        exp_paint(x, &view_rect, &img_size, &mut pixmap_mut);
     } else {
-        resvg::render(&tree, my_transform, &mut pixmap_mut);
+        let tree2 = wrap_in_tree(x, &tree);
+        let xform = my_transform;
+        resvg::render(&tree2, xform, &mut pixmap_mut);
     }
 
     let ofname = "/tmp/output.png";
@@ -74,23 +69,44 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn my_render(mut pixmap_mut: &mut PixmapMut, node: &Node, ctx: &Context) {
-    println!("transform {:?    }", node.abs_transform());
-    resvg::render::render_node(node, &ctx, node.abs_transform(), &mut pixmap_mut);
+fn exp_paint(node: &Node, view_box: &NonZeroRect, image_size: &Size, pixmap: &mut PixmapMut) {
+    match node {
+        Node::Path(path) => {
+            let xform = ViewBox {
+                rect: *view_box,
+                aspect: Default::default(),
+            };
+            let data = path.data();
+            data.segments();
+            let mut paint = tiny_skia::Paint::default();
+            paint.set_color_rgba8(0, 0, 255, 255);
+            let fill_rule = FillRule::Winding;
+            pixmap.fill_path(
+                path.data(),
+                &paint,
+                fill_rule,
+                xform.to_transform(*image_size),
+                None,
+            );
+        }
+        Node::Group(group) => {
+            for child in group.children() {
+                exp_paint(child, view_box, image_size, pixmap);
+            }
+        }
+        _ => {}
+    }
 }
 
-fn wrap_in_tree(node: &Node, orig_tree: &Tree, view_rect: NonZeroRect, img_size: Size) -> Tree {
+fn wrap_in_tree(node: &Node, orig_tree: &Tree) -> Tree {
     /* let svg = usvg::Svg {
         size: orig_tree.size(),
         view_box: orig_tree.root(),
     };*/
 
-    let viewbox = my_viewbox(view_rect);
-
     let mut root: Group = Group::empty();
     root.children.push(node.clone());
-    // root.transform = viewbox.to_transform(img_size);
-    // root.abs_transform = root.transform;
+
     usvg::Tree {
         size: orig_tree.size(),
         root,
