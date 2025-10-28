@@ -3,12 +3,41 @@ use std::fs::File;
 use std::io::Read;
 use tiny_skia::FillRule;
 use tiny_skia::{IntSize, Pixmap, PixmapMut, Size};
-use usvg::{Node, NonZeroRect, Transform};
+use usvg::{Node, NonZeroRect, Transform, Tree};
 
 fn main() -> Result<(), Box<dyn Error>> {
-    match 1 {
+    match 2 {
+        2 => mission_calibration1(),
         _ => mission_dai(),
     }
+}
+
+fn mission_calibration1() -> Result<(), Box<dyn Error>> {
+    let raw_svg = include_bytes!("../svg/calibration1.svg");
+    let tree = usvg::Tree::from_data(raw_svg, &usvg::Options::default())?;
+
+    let img_size = IntSize::from_wh(400, 400).unwrap();
+    let mut pixmap = Pixmap::new(img_size.width(), img_size.height()).unwrap();
+    let mut pixmap_mut = pixmap.as_mut();
+
+    let view_rect = extract_view_box(&tree);
+
+    let img_size = img_size.to_size();
+    let my_transform = transform_for(view_rect, img_size);
+    println!(" transform {my_transform:?}");
+    let x = tree.node_by_id("omni").expect("missing omni");
+    exp_paint(x, &view_rect, &img_size, &mut pixmap_mut);
+
+    let ofname = "/tmp/output.png";
+    pixmap.save_png(ofname)?;
+    println!("wrote to {ofname}");
+
+    Ok(())
+}
+
+fn extract_view_box(tree: &Tree) -> NonZeroRect {
+    let sz = tree.size();
+    NonZeroRect::from_xywh(0.0, 0.0, sz.width(), sz.height()).unwrap()
 }
 
 fn mission_dai() -> Result<(), Box<dyn Error>> {
@@ -99,13 +128,19 @@ fn exp_paint(node: &Node, view_box: &NonZeroRect, image_size: &Size, pixmap: &mu
             let mut paint = tiny_skia::Paint::default();
             paint.set_color_rgba8(0, 0, 255, 255);
             let fill_rule = FillRule::Winding;
-            pixmap.fill_path(
-                path.data(),
-                &paint,
-                fill_rule,
-                transform_for(*view_box, *image_size),
-                None,
-            );
+            let transform = if false {
+                transform_for(*view_box, *image_size)
+            } else {
+                path.abs_transform()
+                    .post_concat(transform_for(*view_box, *image_size))
+            };
+            if path.fill().is_some() {
+                pixmap.fill_path(path.data(), &paint, fill_rule, transform, None);
+            }
+            if let Some(stroke) = path.stroke() {
+                let stroke = stroke.to_tiny_skia();
+                pixmap.stroke_path(path.data(), &paint, &stroke, transform, None);
+            }
         }
         Node::Group(group) => {
             for child in group.children() {
