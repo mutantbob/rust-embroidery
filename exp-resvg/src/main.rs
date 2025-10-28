@@ -1,12 +1,18 @@
 use resvg::tiny_skia::{IntSize, Pixmap, PixmapMut, Size};
 use resvg::usvg;
-use resvg::usvg::{Group, Node, NonZeroRect, Tree, ViewBox};
+use resvg::usvg::{Group, Node, NonZeroRect, Transform, Tree, ViewBox};
 use std::error::Error;
 use std::fs::File;
 use std::io::Read;
 use tiny_skia::FillRule;
 
 fn main() -> Result<(), Box<dyn Error>> {
+    match 1 {
+        _ => mission_dai(),
+    }
+}
+
+fn mission_dai() -> Result<(), Box<dyn Error>> {
     let mut f = File::open("/home/thoth/art/2019/dai-kenja/dai-kenja.svg")?;
     let mut raw_svg = vec![];
     f.read_to_end(&mut raw_svg)?;
@@ -51,7 +57,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
 
     let img_size = img_size.to_size();
-    let my_transform = my_viewbox(view_rect).to_transform(img_size);
+    let my_transform = transform_for(view_rect, img_size);
     println!(" transform {my_transform:?}");
     let x = tree.node_by_id("layer6").expect("missing layer2");
     if true {
@@ -67,6 +73,29 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!("wrote to {ofname}");
 
     Ok(())
+}
+
+fn transform_for(vr: NonZeroRect, img_size: Size) -> Transform {
+    let sx = img_size.width() / vr.width();
+    let sy = img_size.height() / vr.height();
+
+    let (sx, sy) = {
+        let s = if sx > sy { sy } else { sx };
+
+        (s, s)
+    };
+
+    let x = -vr.x() * sx;
+    let y = -vr.y() * sy;
+    let w = img_size.width() - vr.width() * sx;
+    let h = img_size.height() - vr.height() * sy;
+
+    let (tx, ty) = my_aligned_pos(x, y, w, h);
+    Transform::from_row(sx, 0.0, 0.0, sy, tx, ty)
+}
+
+fn my_aligned_pos(x: f32, y: f32, w: f32, h: f32) -> (f32, f32) {
+    (x + w / 2.0, y + h / 2.0)
 }
 
 fn exp_paint(node: &Node, view_box: &NonZeroRect, image_size: &Size, pixmap: &mut PixmapMut) {
@@ -94,7 +123,9 @@ fn exp_paint(node: &Node, view_box: &NonZeroRect, image_size: &Size, pixmap: &mu
                 exp_paint(child, view_box, image_size, pixmap);
             }
         }
-        _ => {}
+
+        Node::Image(_) => todo!("image not supported"),
+        Node::Text(_) => todo!("text not supported"),
     }
 }
 
@@ -117,12 +148,5 @@ fn wrap_in_tree(node: &Node, orig_tree: &Tree) -> Tree {
         masks: orig_tree.masks().to_vec(),
         filters: orig_tree.filters().to_vec(),
         fontdb: orig_tree.fontdb().clone(),
-    }
-}
-
-fn my_viewbox(view_rect: NonZeroRect) -> ViewBox {
-    usvg::tree::geom::ViewBox {
-        rect: view_rect,
-        aspect: Default::default(),
     }
 }
