@@ -1,10 +1,9 @@
-use resvg::tiny_skia::{IntSize, Pixmap, PixmapMut, Size};
-use resvg::usvg;
-use resvg::usvg::{Group, Node, NonZeroRect, Transform, Tree, ViewBox};
 use std::error::Error;
 use std::fs::File;
 use std::io::Read;
 use tiny_skia::FillRule;
+use tiny_skia::{IntSize, Pixmap, PixmapMut, Size};
+use usvg::{Node, NonZeroRect, Transform};
 
 fn main() -> Result<(), Box<dyn Error>> {
     match 1 {
@@ -60,13 +59,7 @@ fn mission_dai() -> Result<(), Box<dyn Error>> {
     let my_transform = transform_for(view_rect, img_size);
     println!(" transform {my_transform:?}");
     let x = tree.node_by_id("layer6").expect("missing layer2");
-    if true {
-        exp_paint(x, &view_rect, &img_size, &mut pixmap_mut);
-    } else {
-        let tree2 = wrap_in_tree(x, &tree);
-        let xform = my_transform;
-        resvg::render(&tree2, xform, &mut pixmap_mut);
-    }
+    exp_paint(x, &view_rect, &img_size, &mut pixmap_mut);
 
     let ofname = "/tmp/output.png";
     pixmap.save_png(ofname)?;
@@ -101,10 +94,6 @@ fn my_aligned_pos(x: f32, y: f32, w: f32, h: f32) -> (f32, f32) {
 fn exp_paint(node: &Node, view_box: &NonZeroRect, image_size: &Size, pixmap: &mut PixmapMut) {
     match node {
         Node::Path(path) => {
-            let xform = ViewBox {
-                rect: *view_box,
-                aspect: Default::default(),
-            };
             let data = path.data();
             data.segments();
             let mut paint = tiny_skia::Paint::default();
@@ -114,7 +103,7 @@ fn exp_paint(node: &Node, view_box: &NonZeroRect, image_size: &Size, pixmap: &mu
                 path.data(),
                 &paint,
                 fill_rule,
-                xform.to_transform(*image_size),
+                transform_for(*view_box, *image_size),
                 None,
             );
         }
@@ -126,27 +115,5 @@ fn exp_paint(node: &Node, view_box: &NonZeroRect, image_size: &Size, pixmap: &mu
 
         Node::Image(_) => todo!("image not supported"),
         Node::Text(_) => todo!("text not supported"),
-    }
-}
-
-fn wrap_in_tree(node: &Node, orig_tree: &Tree) -> Tree {
-    /* let svg = usvg::Svg {
-        size: orig_tree.size(),
-        view_box: orig_tree.root(),
-    };*/
-
-    let mut root: Group = Group::empty();
-    root.children.push(node.clone());
-
-    usvg::Tree {
-        size: orig_tree.size(),
-        root,
-        linear_gradients: orig_tree.linear_gradients().to_vec(),
-        radial_gradients: orig_tree.radial_gradients().to_vec(),
-        patterns: orig_tree.patterns().to_vec(),
-        clip_paths: orig_tree.clip_paths().to_vec(),
-        masks: orig_tree.masks().to_vec(),
-        filters: orig_tree.filters().to_vec(),
-        fontdb: orig_tree.fontdb().clone(),
     }
 }
