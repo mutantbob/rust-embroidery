@@ -1,18 +1,18 @@
 use std::error::Error;
 use std::fs::File;
 use std::io::Read;
-use tiny_skia::FillRule;
+use tiny_skia::{FillRule, Stroke};
 use tiny_skia::{IntSize, Pixmap, PixmapMut, Size};
 use usvg::{Node, NonZeroRect, Transform, Tree};
 
 fn main() -> Result<(), Box<dyn Error>> {
-    match 2 {
-        2 => mission_calibration1(),
-        _ => mission_dai(),
-    }
+    mission_calibration1("/tmp/exp-svg/calibration1.png")?;
+    mission_calibration2("/tmp/exp-svg/calibration2.png")?;
+    mission_dai("/tmp/exp-svg/dai.png")?;
+    Ok(())
 }
 
-fn mission_calibration1() -> Result<(), Box<dyn Error>> {
+fn mission_calibration1(ofname: &str) -> Result<(), Box<dyn Error>> {
     let raw_svg = include_bytes!("../svg/calibration1.svg");
     let tree = usvg::Tree::from_data(raw_svg, &usvg::Options::default())?;
 
@@ -28,7 +28,29 @@ fn mission_calibration1() -> Result<(), Box<dyn Error>> {
     let x = tree.node_by_id("omni").expect("missing omni");
     exp_paint(x, &view_rect, &img_size, &mut pixmap_mut);
 
-    let ofname = "/tmp/output.png";
+    pixmap.save_png(ofname)?;
+    println!("wrote to {ofname}");
+
+    Ok(())
+}
+
+fn mission_calibration2(ofname: &str) -> Result<(), Box<dyn Error>> {
+    let raw_svg = include_bytes!("../svg/calibration2.svg");
+    let tree = usvg::Tree::from_data(raw_svg, &usvg::Options::default())?;
+
+    let img_size =
+        IntSize::from_wh(tree.size().width() as u32, tree.size().height() as u32).unwrap();
+    let mut pixmap = Pixmap::new(img_size.width(), img_size.height()).unwrap();
+    let mut pixmap_mut = pixmap.as_mut();
+
+    let view_rect = extract_view_box(&tree);
+
+    let img_size = img_size.to_size();
+    let my_transform = transform_for(view_rect, img_size);
+    println!(" transform {my_transform:?}");
+    let x = tree.node_by_id("omni").expect("missing omni");
+    exp_paint(x, &view_rect, &img_size, &mut pixmap_mut);
+
     pixmap.save_png(ofname)?;
     println!("wrote to {ofname}");
 
@@ -40,7 +62,7 @@ fn extract_view_box(tree: &Tree) -> NonZeroRect {
     NonZeroRect::from_xywh(0.0, 0.0, sz.width(), sz.height()).unwrap()
 }
 
-fn mission_dai() -> Result<(), Box<dyn Error>> {
+fn mission_dai(ofname: &str) -> Result<(), Box<dyn Error>> {
     let mut f = File::open("/home/thoth/art/2019/dai-kenja/dai-kenja.svg")?;
     let mut raw_svg = vec![];
     f.read_to_end(&mut raw_svg)?;
@@ -67,30 +89,12 @@ fn mission_dai() -> Result<(), Box<dyn Error>> {
     let mut pixmap = Pixmap::new(width, height).unwrap();
     let mut pixmap_mut = pixmap.as_mut();
 
-    if false {
-        for child in tree.root().children() {
-            println!("child {}", child.id());
-            match child {
-                Node::Group(g) => {
-                    for c2 in g.children() {
-                        println!("    {}", c2.id())
-                    }
-                }
-                Node::Path(_) => {
-                    println!("path");
-                }
-                _ => {}
-            }
-        }
-    }
-
     let img_size = img_size.to_size();
     let my_transform = transform_for(view_rect, img_size);
     println!(" transform {my_transform:?}");
     let x = tree.node_by_id("layer6").expect("missing layer2");
     exp_paint(x, &view_rect, &img_size, &mut pixmap_mut);
 
-    let ofname = "/tmp/output.png";
     pixmap.save_png(ofname)?;
     println!("wrote to {ofname}");
 
@@ -127,6 +131,7 @@ fn exp_paint(node: &Node, view_box: &NonZeroRect, image_size: &Size, pixmap: &mu
             data.segments();
             let mut paint = tiny_skia::Paint::default();
             paint.set_color_rgba8(0, 0, 255, 255);
+            paint.anti_alias = false;
             let fill_rule = FillRule::Winding;
             let transform = if false {
                 transform_for(*view_box, *image_size)
